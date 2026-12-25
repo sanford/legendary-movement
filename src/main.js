@@ -2,6 +2,7 @@ import { HU_TO_KMH, SPEC, TICK } from './params.js';
 import { add, cross, len2, norm, sub } from './world.js';
 import { buildLevel } from './level.js';
 import { WHIP, ropeMesh } from './rope.js';
+import { controls, grappleKey } from './controls.js';
 import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
@@ -89,7 +90,7 @@ function courseEvents(from) {
     if (e.type === 'fall') { place(e.spawn); return; }
   }
   const at = race.course.sections[race.section];
-  $('tip').textContent = at && !cleared.has(race.section) ? at.tip.replace('{grapple}', input.padName ? 'E or the grapple button' : 'E or right mouse') : '';
+  $('tip').textContent = at && !cleared.has(race.section) ? at.tip.replace('{grapple}', grappleKey(input.device, input.padLayout, input.padName)) : '';
   $('station').textContent = at ? `${race.section + 1}/${race.course.sections.length}  ${at.name}` : 'Speed course: the clock starts at the green line';
   $('timer').textContent = [at && race.time.toFixed(2), lapTimes.last, lapTimes.best && `Best ${lapTimes.best.toFixed(2)}`].filter(Boolean).join('   ');
 }
@@ -277,6 +278,27 @@ function render(alpha, dt) {
   renderer.draw(eye, forward, up, P.fov * cam.fov, lines, { time: glowTime, speed: Math.min(1, len2(player.vel) / 900), ribbon });
 }
 
+/** Upper right: what to press on whatever was used last. Rebuilt only when the device or layout changes. */
+let shown = '', caps = [];
+function showControls() {
+  const key = [input.device, input.padLayout, input.padName].join();
+  if (key !== shown) {
+    shown = key; caps = [];
+    $('keys').replaceChildren(...controls(input.device, input.padLayout, input.padName).flatMap(({ does, keys }) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = does;
+      for (const [label, action] of keys) {
+        const cap = document.createElement('kbd');
+        cap.textContent = label;
+        if (input.device === 'pad') cap.className = 'round';
+        dd.append(cap); caps.push([cap, action]);
+      }
+      return [dt, dd];
+    }));
+  }
+  for (const [cap, action] of caps) cap.classList.toggle('on', input.using(action));
+}
+
 const graph = $('graph'), ctx = graph.getContext('2d');
 function hud() {
   const speed = len2(player.vel);
@@ -296,7 +318,7 @@ function hud() {
   const ready = Math.max(0, (player.slideReadyTick - player.tick) * TICK);
   $('slide').textContent = ready > 0 ? `slide boost in ${ready.toFixed(1)} s` : 'slide boost ready';
   $('cross').classList.toggle('inrange', !player.grapple && !!aimGrapple(player, input.yaw, input.pitch, P, world));
-  for (const k of ['forward', 'left', 'back', 'right', 'crouch', 'jump']) $(`k-${k}`).classList.toggle('on', input.down(k));
+  showControls();
 
   const W = graph.width, H = graph.height, top = Math.max(600, peak * 1.1);
   const x = (i) => i / HISTORY * W, y = (v) => H - v / top * (H - 4) - 2;

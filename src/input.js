@@ -16,13 +16,14 @@ const MAX_PITCH = 89 * Math.PI / 180;
 
 export class Input {
   constructor(canvas, getParams) {
-    Object.assign(this, { P: getParams, yaw: 0, pitch: 0, held: new Set(), padLayout: 'Default', padName: '', active: false });
+    Object.assign(this, { P: getParams, yaw: 0, pitch: 0, held: new Set(), padLayout: 'Default', padName: '', active: false, device: 'keys', padButtons: [] }); // device: 'keys' or 'pad', whichever was used last
     this.reset();
     this.actionOf = Object.fromEntries(Object.entries(KEYS).flatMap(([a, codes]) => codes.map((c) => [c, a])));
 
     addEventListener('keydown', (e) => {
       const a = this.actionOf[e.code];
       if (!this.active || !a) return;
+      this.device = 'keys';
       e.preventDefault();
       if (!e.repeat) this.press(a, e.code);
     });
@@ -30,10 +31,12 @@ export class Input {
     addEventListener('blur', () => this.held.clear());
     canvas.addEventListener('mousemove', (e) => {
       if (!this.active) return;
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.device = 'keys'; // not the odd twitch of a mouse left on the desk
       const k = this.P().mouseSens * 0.022 * Math.PI / 180;
       this.look(-e.movementX * k, -e.movementY * k);
     });
-    canvas.addEventListener('mousedown', (e) => { if (this.active && e.button > 0) this.grapple = true; });
+    canvas.addEventListener('mousedown', (e) => { if (this.active && e.button > 0) { this.grapple = true; this.device = 'keys'; this.held.add('Mouse'); } });
+    addEventListener('mouseup', () => this.held.delete('Mouse'));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     // Wheel up taps forward: the usual binding for tap-strafing.
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (this.active && e.deltaY < 0) this.wheelTap = true; }, { passive: false });
@@ -43,7 +46,7 @@ export class Input {
   reset() {
     this.held.clear();
     Object.assign(this, { jump: false, grapple: false, crouchTap: false, tapped: new Set(), wheelTap: false, wheelLast: false,
-      padButtons: [], padCrouch: false, padSprint: false, padMove: [0, 0], turnTime: 0 });
+      padCrouch: false, padSprint: false, padMove: [0, 0], padLook: 0, turnTime: 0 });
   }
 
   press(action, code) {
@@ -59,15 +62,26 @@ export class Input {
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, this.pitch + dPitch));
   }
 
+  /** Is this action in use on the device being shown? For lighting up the controls display. */
+  using(action) {
+    if (this.device === 'pad') {
+      if (action === 'move') return Math.hypot(...this.padMove) > 0;
+      if (action === 'look') return this.padLook > 0;
+      return action === 'crouch' ? this.padCrouch : !!this.padButtons[PADS[this.padLayout][action]];
+    }
+    return !!KEYS[action] && (this.down(action) || (action === 'grapple' && this.held.has('Mouse')));
+  }
+
   down(action) { return KEYS[action].some((c) => this.held.has(c)); }
 
   /** Once per rendered frame. Returns true if Start was pressed. */
   pollPad(dt) {
     const pad = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected && g.mapping === 'standard');
     this.padName = pad?.id ?? '';
-    if (!pad) { this.padMove = [0, 0]; return false; }
+    if (!pad) { this.padMove = [0, 0]; this.padLook = 0; this.device = 'keys'; return false; }
     const was = this.padButtons, now = pad.buttons.map((b) => b.pressed), hit = (i) => now[i] && !was[i];
     this.padButtons = now;
+    if (now.some((down, i) => down && !was[i]) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.5)) this.device = 'pad';
     if (!this.active) return hit(9);
 
     const P = this.P(), map = PADS[this.padLayout];
@@ -84,6 +98,7 @@ export class Input {
     if (mm < 0.3) this.padSprint = false;
 
     const [lx, ly, lm] = stick(pad.axes[2], pad.axes[3]);
+    this.padLook = lm;
     const curve = lm ? lm ** P.padCurve / lm : 0;
     this.turnTime = Math.abs(lx) > 0.95 ? Math.min(P.padTurnTime, this.turnTime + dt) : 0;
     const f = this.turnTime / P.padTurnTime;
