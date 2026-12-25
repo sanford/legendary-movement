@@ -1,6 +1,7 @@
 import { HU_TO_KMH, SPEC, TICK } from './params.js';
 import { add, cross, len2, norm, sub } from './world.js';
 import { buildLevel } from './level.js';
+import { WHIP, ropeMesh } from './rope.js';
 import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
@@ -29,6 +30,7 @@ let trail = [], showTrail = true, peak = 0;
 const history = []; // { speed, mark } per tick, for the graph
 const HISTORY = 480;
 const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0, turn: 0 };
+let rope = null; // the grapple as drawn, which outlives the real one while it whips back
 const run = { startTick: null, best: null };
 
 /** Put the player somewhere, standing still. */
@@ -37,7 +39,7 @@ function place(st) {
   prev = [...player.pos];
   input.reset(); input.yaw = st.yaw; input.pitch = 0;
   Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0, turn: 0 });
-  trail = [];
+  trail = []; rope = null;
 }
 
 function setWorld(next) {
@@ -246,7 +248,7 @@ function render(alpha, dt) {
   } else if (showTrail) for (let i = 1; i < trail.length - 6; i++)
     lines.push(...trail[i - 1].p, ...heat(trail[i - 1].speed), ...trail[i].p, ...heat(trail[i].speed));
   // Grapple targets: a ring and dot facing you. They close up and brighten when a grapple would catch there.
-  for (const point of race?.course.targets ?? []) {
+  if (!player.grapple) for (const point of race?.course.targets ?? []) {
     const on = !!targetAim(point, input.yaw, input.pitch), at = add(point, norm(sub(eye, point)), 40); // clear of the beam
     const gap = sub(at, eye), dist = Math.hypot(...gap);
     const size = Math.max(22, dist * 0.045) * (on ? 0.8 : 1 + 0.12 * Math.sin(glowTime * 5));
@@ -257,12 +259,18 @@ function render(alpha, dt) {
       for (const p of [spot(a, 1), spot(b, 1), spot(b, 0.8), spot(a, 1), spot(b, 0.8), spot(a, 0.8), at, spot(a, 0.25), spot(b, 0.25)]) ribbon.push(...p, ...c);
     }
   }
-  const g = player.grapple;
-  if (g) {
-    const from = add(add(eye, r, -14), up, -16);
-    const k = g.attachTick != null ? 1 : Math.min(1, (player.tick - g.startTick + alpha) / Math.max(1, g.travel));
-    const c = race ? [0.7, 1, 0.4] : [0.1, 0.1, 0.12];
-    lines.push(...from, ...c, ...from.map((v, i) => v + (g.point[i] - v) * k), ...c);
+  const now = player.tick + alpha, g = player.grapple;
+  if (g) rope = { ...g, end: null, seen: now };
+  else if (rope && rope.end === null) rope.end = now;
+  if (rope && (now < rope.startTick || (rope.end !== null && (now - rope.end) * TICK > WHIP))) rope = null;
+  if (rope) {
+    const bit = rope.attachTick, since = (t) => (now - t) * TICK, last = rope.end ?? now;
+    ribbon.push(...ropeMesh({
+      eye, hand: add(add(add(eye, r, -13), up, -15), forward, 12), point: rope.point, look: world.look ?? 'day', still: calm.matches,
+      age: since(rope.startTick), fly: rope.travel * TICK, held: bit === null || rope.end !== null ? null : since(bit),
+      back: rope.end === null ? null : since(rope.end), reach: bit !== null ? 1 : Math.min(1, (last - rope.startTick) / Math.max(1, rope.travel)),
+      pull: bit === null ? 0 : Math.min(1, since(bit) / P.grappleRampTime),
+    }));
   }
   if (!calm.matches) glowTime += dt;
   renderer.draw(eye, forward, up, P.fov * cam.fov, lines, { time: glowTime, speed: Math.min(1, len2(player.vel) / 900), ribbon });

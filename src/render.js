@@ -178,7 +178,7 @@ export class Renderer {
     this.count = data.length / 15;
   }
 
-  /** lines: flat array of [x,y,z,r,g,b] vertices, two per segment. extra (neon only): { time, speed 0-1, ribbon: triangles in the same format }. */
+  /** lines: flat array of [x,y,z,r,g,b] vertices, two per segment. extra: { ribbon: triangles in the same format, and for neon time and speed 0-1 }. */
   draw(eye, forward, up, hfov, lines, extra = {}) {
     const { gl, canvas } = this, dpr = Math.min(2, devicePixelRatio || 1);
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
@@ -195,6 +195,7 @@ export class Renderer {
     gl.uniform3fv(gl.getUniformLocation(this.solid, 'uSky'), SKY);
     gl.bindVertexArray(this.mesh.v);
     gl.drawArrays(gl.TRIANGLES, 0, this.count);
+    this.drawLines(vp, extra.ribbon, gl.TRIANGLES);
     this.drawLines(vp, lines, gl.LINES);
   }
 
