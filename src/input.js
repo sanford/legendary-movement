@@ -12,12 +12,13 @@ export const PADS = {
   'Bumpers (jump LB, crouch RB)': { jump: 4, crouch: 5, grapple: 0 },
 };
 export const PAD_HOLD = 6; // crouch while held, in every layout. The layouts' own crouch button is a toggle
+const BACK = { hold: 17, jump: 18, grapple: 19 }; // back buttons come after the browser's own 17
 const MOVES = ['forward', 'back', 'left', 'right'];
 const MAX_PITCH = 89 * Math.PI / 180;
 
 export class Input {
   constructor(canvas, getParams) {
-    Object.assign(this, { P: getParams, yaw: 0, pitch: 0, held: new Set(), padLayout: 'Default', padName: '', active: false, device: 'keys', padButtons: [] }); // device: 'keys' or 'pad', whichever was used last
+    Object.assign(this, { P: getParams, yaw: 0, pitch: 0, held: new Set(), padLayout: 'Default', padName: '', active: false, device: 'keys', padButtons: [], hid: null, padKind: '' }); // device: 'keys' or 'pad', whichever was used last
     this.reset();
     this.actionOf = Object.fromEntries(Object.entries(KEYS).flatMap(([a, codes]) => codes.map((c) => [c, a])));
 
@@ -70,7 +71,7 @@ export class Input {
       if (action === 'move') return Math.hypot(...this.padMove) > 0;
       if (action === 'look') return this.padLook > 0;
       if (action === 'hold') return this.padHold;
-      return action === 'crouch' ? this.padCrouch : !!this.padButtons[PADS[this.padLayout][action]];
+      return action === 'crouch' ? this.padCrouch : !!(this.padButtons[PADS[this.padLayout][action]] || this.padButtons[BACK[action]]);
     }
     return !!KEYS[action] && (this.down(action) || (action === 'grapple' && this.held.has('Mouse')));
   }
@@ -84,10 +85,12 @@ export class Input {
 
   /** Once per rendered frame. Returns true if Start was pressed. */
   pollPad(dt) {
-    const pad = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected && g.mapping === 'standard');
+    const direct = this.hid?.latest(); // read straight from the controller, if you've allowed that. See hidpad.js
+    const pad = direct?.pad ?? [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected && g.mapping === 'standard');
+    this.padKind = direct?.kind ?? '';
     this.padName = pad?.id ?? '';
     if (!pad) { this.padMove = [0, 0]; this.padCrouch = false; this.padLook = 0; this.padHold = false; this.device = 'keys'; return false; }
-    const was = this.padButtons, now = pad.buttons.map((b) => b.pressed), hit = (i) => now[i] && !was[i];
+    const was = this.padButtons, now = [...Array.from({ length: 17 }, (_, i) => !!pad.buttons[i]?.pressed), ...Object.keys(BACK).map((k) => !!direct?.back[k])], hit = (i) => now[i] && !was[i];
     this.padButtons = now;
     if (now.some((down, i) => down && !was[i]) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.5)) this.device = 'pad';
     if (!this.active) return hit(9);
@@ -99,11 +102,11 @@ export class Input {
     };
     const [mx, my, mm] = stick(pad.axes[0], pad.axes[1]);
     this.padMove = [mx, my];
-    if (hit(map.jump)) this.jump = true;
+    if (hit(map.jump) || hit(BACK.jump)) this.jump = true;
     if (hit(map.crouch)) this.padCrouch = !this.padCrouch;     // toggle, as in the game's default
-    this.padHold = !!now[PAD_HOLD];
-    if (hit(PAD_HOLD)) { this.crouchTap = true; this.padCrouch = false; } // so letting go always stands you up
-    if (hit(map.grapple)) this.grapple = true;
+    this.padHold = now[PAD_HOLD] || now[BACK.hold];
+    if (hit(PAD_HOLD) || hit(BACK.hold)) { this.crouchTap = true; this.padCrouch = false; } // so letting go always stands you up
+    if (hit(map.grapple) || hit(BACK.grapple)) this.grapple = true;
     if (hit(10)) this.padSprint = true;
     if (mm < 0.3) this.padSprint = false;
 

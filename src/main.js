@@ -10,6 +10,7 @@ import { createTape, ghostAt, medal, nextMedal, openRecords } from './records.js
 import { ghost as drawGhost, pads, panel, text } from './neon.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
+import { HidPads } from './hidpad.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
 import { buildPanel, loadParams } from './panel.js';
@@ -153,7 +154,7 @@ function courseEvents(from) {
     if (e.type === 'fall') { place(e.spawn); return; }
   }
   const at = race.course.sections[race.section];
-  $('tip').textContent = at && !cleared.has(race.section) ? at.tip.replace('{grapple}', grappleKey(input.device, input.padLayout, input.padName)) : '';
+  $('tip').textContent = at && !cleared.has(race.section) ? at.tip.replace('{grapple}', grappleKey(input.device, input.padLayout, input.padName, input.padKind)) : '';
   $('station').textContent = at ? `${race.section + 1}/${race.course.sections.length}  ${at.name}` : 'Speed course: the clock starts at the line';
   $('timer').textContent = [at && race.time.toFixed(2), records.best && `Best ${records.best.time.toFixed(2)}`].filter(Boolean).join('   ');
 }
@@ -185,6 +186,11 @@ $('copy').onclick = copyTime;
 $('course').onclick = () => { startCourse(); play(); };
 $('own-rules').onchange = () => { if (race) startCourse(); };
 $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
+// Back buttons, for browsers that can read a controller directly.
+if (navigator.hid) {
+  input.hid = new HidPads(navigator.hid, (words) => { $('hid-note').textContent = words; });
+  $('hid').onclick = () => { $('hid').blur(); input.hid.connect(); }; // blur: the Steam Controller's A can act as Enter until it's connected
+} else { $('hid').hidden = true; $('hid-note').textContent = 'Back buttons need Chrome, Edge or Brave on a computer.'; }
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
 addEventListener('keydown', (e) => {
   if (!input.active || e.repeat) return;
@@ -372,10 +378,10 @@ function render(alpha, dt) {
 /** Upper right: what to press on whatever was used last. Rebuilt only when the device or layout changes. */
 let shown = '', caps = [];
 function showControls() {
-  const key = [input.device, input.padLayout, input.padName].join();
+  const key = [input.device, input.padLayout, input.padName, input.padKind].join();
   if (key !== shown) {
     shown = key; caps = [];
-    $('keys').replaceChildren(...controls(input.device, input.padLayout, input.padName).flatMap(({ does, keys }) => {
+    $('keys').replaceChildren(...controls(input.device, input.padLayout, input.padName, input.padKind).flatMap(({ does, keys }) => {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
       dt.textContent = does;
       for (const [label, action] of keys) {
