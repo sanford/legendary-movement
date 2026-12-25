@@ -288,7 +288,7 @@ function lights(out, eye, alpha) {
   });
   sections.forEach((s, i) => {
     const d = sub(s.at, eye), f = forwardVec(s.yaw), ahead = d[0] * f[0] + d[2] * f[2];
-    if (i && ahead > 0 && Math.hypot(...d) < 1800) text(out, `${i + 1} ${s.name}`, add(s.at, [0, 250, 0]), s.yaw, 30, ICE);
+    if (i && ahead > 0 && Math.hypot(...d) < 1800) text(out, `${i + 1}/${sections.length} ${s.name}`, add(s.at, [0, 250, 0]), s.yaw, 30, ICE);
   });
   pads(out, list, t);
   const then = showGhost && running && records.ghost && ghostAt(records.ghost, race.time - (1 - alpha) * TICK);
