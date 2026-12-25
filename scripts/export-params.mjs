@@ -6,7 +6,7 @@ import { PRESETS, SPEC, applyPreset } from '../src/params.js';
 export const build = () => JSON.stringify({
   units: { length: 'hammer unit (1 hu = 1 inch = 0.0254 m)', time: 'seconds', angle: 'degrees', tick: '1/60 s' },
   sources: {
-    game: "verified against Titanfall 2 settings",
+    game: "checked against Titanfall 2 settings",
     recon: 'community reconstruction or in-game measurement',
     guess: 'nothing published was found',
   },

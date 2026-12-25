@@ -1,7 +1,7 @@
 // Every movement number, with where it came from. Units: hammer units (hu), seconds, degrees.
 // 1 hu = 1 inch, which makes these speeds match Titanfall 2's speedometer (sprint 22 km/h).
 //
-//   game  = verified against Titanfall 2 settings (see docs/research.md)
+//   game  = checked against Titanfall 2 settings (see docs/research.md)
 //   recon = from community reconstruction or in-game measurement
 //   guess = nothing published was found, tune by feel
 export const HU_TO_KMH = 0.09144;

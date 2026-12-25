@@ -29,7 +29,7 @@ npm test
 
 | Tag | Meaning |
 |---|---|
-| **game** | Verified against Titanfall 2 settings |
+| **game** | Checked against Titanfall 2 settings |
 | **recon** | Community reconstruction or in-game measurement |
 | **guess** | Nothing published was found. Tune by feel |
 

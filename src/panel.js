@@ -2,7 +2,7 @@
 import { SPEC, PRESETS, applyPreset } from './params.js';
 
 const STORE = 'movement-params';
-const SOURCES = { game: 'Verified against Titanfall 2 settings', recon: 'From community reconstruction or measurement', guess: 'A guess: tune by feel' };
+const SOURCES = { game: 'Checked against Titanfall 2 settings', recon: 'From community reconstruction or measurement', guess: 'A guess: tune by feel' };
 
 export function loadParams() {
   const P = applyPreset(Object.keys(PRESETS)[0]);

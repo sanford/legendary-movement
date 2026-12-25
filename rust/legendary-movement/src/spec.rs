@@ -1,7 +1,7 @@
 /// How far to trust a default value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// Verified against Titanfall 2 settings.
+    /// Checked against Titanfall 2 settings.
     Game,
     /// Community reconstruction or in-game measurement.
     Recon,

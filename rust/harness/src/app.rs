@@ -29,7 +29,7 @@ const KEYS: [(&str, &str); 8] = [
 
 fn source(s: Source) -> (Color32, &'static str) {
     match s {
-        Source::Game => (TEAL, "Verified against Titanfall 2 settings"),
+        Source::Game => (TEAL, "Checked against Titanfall 2 settings"),
         Source::Recon => (YELLOW, "Community reconstruction or measurement"),
         Source::Guess => (CORAL, "A guess: tune by feel"),
     }

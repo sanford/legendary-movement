@@ -5,7 +5,7 @@ That scale is confirmed by a [player's guide] quoting the in-game meter (sprint 
 campaign sprint 243, wall run 340 and a slide of 350.
 Defaults in `src/params.js` are tagged `game`, `recon` or `guess` to match the sections below.
 
-## Verified against Titanfall 2 settings
+## Checked against Titanfall 2 settings
 
 Checked against publicly available Titanfall 2 settings.
 
