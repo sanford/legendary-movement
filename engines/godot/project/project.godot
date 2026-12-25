@@ -1,0 +1,13 @@
+config_version=5
+
+[application]
+config/name="smoovement"
+run/main_scene="res://demo.tscn"
+config/features=PackedStringArray("4.7")
+
+[physics]
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"

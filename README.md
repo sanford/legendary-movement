@@ -12,6 +12,7 @@ some guesswork, and it will differ from the real thing.
 
 - **Reference:** every move below, with its rules and values
 - **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
+- **Godot and Bevy:** [`engines/`](engines), ready to use and tested against each engine's own collision
 - **Rust:** [`rust/`](rust), a library with no dependencies, a C interface for other engines, and a native app for Windows, macOS and Linux
 - **Data:** [`params.json`](params.json), every value with its source, for any language
 - **Proof for ports:** [`conformance/`](conformance), recorded runs to check your version against
@@ -349,6 +350,7 @@ The same inputs always give the same result, which suits replays, ghosts, bots a
 | `src/world.js` | Collision. Replace with your engine's sweep test |
 | `src/level.js`, `input.js`, `main.js`, `render.js`, `panel.js`, `audio.js` | The practice world |
 | `rust/` | Rust library, C interface, native app |
+| `engines/` | Godot add-on and Bevy plugin |
 | `conformance/` | Recorded runs for checking ports |
 | `test/` | Tests for every move, including a bot that finishes the gauntlet |
 
@@ -368,8 +370,10 @@ need a port at all:
 
 | You use | Do this |
 |---|---|
-| Rust: Bevy, Fyrox, macroquad, your own | `cargo add smoovement --git https://github.com/sanford/smoovement`, then implement one method. [Guide](rust/smoovement/README.md) |
-| Unity, Unreal, Godot, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
+| Godot 4.7+ | Build the add-on and use the `SmoovementBody` node. [Guide](engines/README.md#godot) |
+| Bevy with Rapier | Add `SmoovementPlugin`. [Guide](engines/README.md#bevy) |
+| Rust: Fyrox, macroquad, your own | `cargo add smoovement --git https://github.com/sanford/smoovement`, then implement one method. [Guide](rust/smoovement/README.md) |
+| Unity, Unreal, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
 | The web | Use the JavaScript directly |
 | Anything else | Port it, using the steps below and [`conformance/`](conformance) |
 
@@ -393,7 +397,7 @@ Help wanted. These are guesses or missing:
 - Climb acceleration and slip rate
 - Titanfall 2 mantle timing and default stick deadzone
 - Apex weapon holstering, mantle hang, Mantle Boost, air-slide rules, ziplines
-- Ready-made plugins for Unity, Godot, Unreal and Bevy
+- Ready-made plugins for Unity and Unreal, and trying Godot and Bevy with triangle meshes and moving platforms
 
 ## Contributing
 

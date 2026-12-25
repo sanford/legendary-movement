@@ -3,3 +3,6 @@ target/
 .DS_Store
 .env*
 .claude/
+engines/**/bin/
+engines/godot/project/.godot/
+*.uid

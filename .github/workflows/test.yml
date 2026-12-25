@@ -12,6 +12,43 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm test
+  bevy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --release --locked --manifest-path engines/bevy/Cargo.toml -- --nocapture
+  godot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { working-directory: engines/godot, shell: bash }
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: |
+          cargo build --release --locked --manifest-path extension/Cargo.toml
+          mkdir -p project/addons/smoovement/bin
+          for f in libsmoovement_godot.so smoovement_godot.dll libsmoovement_godot.dylib; do
+            if [ -f extension/target/release/$f ]; then cp extension/target/release/$f project/addons/smoovement/bin/; fi
+          done
+          ls project/addons/smoovement/bin
+      - name: Replay the recorded runs in Godot
+        if: runner.os == 'Linux'
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          zip=Godot_v4.8-stable_linux.x86_64.zip
+          curl -sSfLO $base/$zip
+          curl -sSfLO $base/SHA512-SUMS.txt
+          grep " $zip$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q $zip
+          godot=$PWD/Godot_v4.8-stable_linux.x86_64
+          timeout 120 $godot --headless --path project --editor --quit-after 400
+          timeout 300 $godot --headless --path project --script test.gd
+          timeout 120 $godot --headless --path project --script demo_test.gd
   rust:
     strategy:
       fail-fast: false

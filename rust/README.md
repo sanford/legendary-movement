@@ -40,5 +40,6 @@ Convert in the callback and when reading the state:
 
 Unity's `BoxCast` ignores anything the box already touches, so check `Physics.CheckBox` as well and set `start_solid`.
 
-The C interface is tested. Ready-made Unity, Unreal and Godot plugins don't exist yet, and the table above hasn't been tried in
-those engines. If you get one working, please send it back.
+Godot and Bevy are ready-made and tested: see [`engines`](../engines), which also lists what to watch out for in any engine. The
+C interface is tested, but the Unity and Unreal steps above haven't been tried in those engines. If you get one working, please
+send it back.

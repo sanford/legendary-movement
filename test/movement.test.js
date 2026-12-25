@@ -283,3 +283,34 @@ test('a player placed exactly on the floor can move and jump', () => {
   step(player, { ...emptyInput(), forward: 1, jumpPressed: true }, params, world);
   assert.ok(player.vel[1] > 100);
 });
+
+// Ticks where the player is on a wall but goes nowhere, however fast the speedometer says.
+function wallTravel(world, pos, vel, yaw, ticks) {
+  const a = sim({ world, P: applyPreset('Titanfall-inspired, multiplayer') }), s = a.s;
+  Object.assign(s, createPlayer(pos), { vel });
+  let moved = 0, expected = 0;
+  for (let i = 0; i < ticks; i++) {
+    const from = [...s.pos], on = !!s.wall;
+    a.run(1, () => ({ forward: 1, yaw: s.wall ? Math.atan2(-s.vel[0], -s.vel[2]) : yaw }));
+    if (on && s.wall) { moved += Math.hypot(s.pos[0] - from[0], s.pos[2] - from[2]); expected += len2(s.vel) / 60; }
+  }
+  return { moved, expected };
+}
+
+test('a curved wall carries you around it without stalling, both ways', () => {
+  for (const [vz, yaw] of [[-350, -0.4], [350, Math.PI + 0.4]]) {
+    const { moved, expected } = wallTravel(buildLevel(), [2200, 60, -900], [260, 200, vz], yaw, 100);
+    assert.ok(expected > 200 && moved > expected * 0.95, `moved ${moved.toFixed(0)} of ${expected.toFixed(0)}`);
+  }
+});
+
+test('walls at any angle can be run at full speed', () => {
+  for (let deg = 0; deg < 360; deg += 7) {
+    const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
+    const at = (x, z) => [x * c + z * n, -x * n + z * c]; // the same turn box() applies
+    const [wx, wz] = at(60, 0), [vx, vz] = at(200, -350);
+    const world = new World([floor(), box(wx, 0, wz, 24, 600, 4000, 'wall', a)]);
+    const { moved, expected } = wallTravel(world, [0, 80, 0], [vx, 100, vz], a, 80);
+    assert.ok(expected > 350 && moved > expected * 0.98, `${deg}°: moved ${moved.toFixed(0)} of ${expected.toFixed(0)}`);
+  }
+});

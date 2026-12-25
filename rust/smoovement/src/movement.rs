@@ -160,7 +160,7 @@ pub struct WallAhead {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct WallRun { normal: Vec3, start_tick: i64, entry_speed: f64, push_ticks: i32 }
+struct WallRun { normal: Vec3, from: Option<Vec3>, start_tick: i64, entry_speed: f64, push_ticks: i32 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Climb { normal: Vec3, start_tick: i64, y: f64 }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -169,6 +169,10 @@ struct Touched { normal: Vec3, y: f64 }
 struct Mantle { from: Vec3, to: Vec3, t: f64, exit: Vec3, jump_tick: Option<i64>, told: bool }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, slow_ticks: i32, blocked_ticks: i32 }
+
+/// What to do after `slide_move` hits something.
+#[derive(Clone, Copy, PartialEq)]
+enum Hit { Slide, Stop, Turned }
 
 /// One player. Plain data: clone it to save a moment for replays or network rollback.
 #[derive(Clone, Debug, PartialEq)]
@@ -362,9 +366,9 @@ impl Player {
         self.vel[2] *= k;
     }
 
-    /// Move with velocity, sliding along whatever is hit. `on_hit` may return true to stop.
-    fn slide_move<W: World + ?Sized>(&mut self, c: &Ctx<W>, mut on_hit: impl FnMut(&mut Self, Vec3) -> bool) {
-        let primal = self.vel;
+    /// Move with velocity, sliding along whatever is hit. `on_hit` returns `Turned` if it changed the velocity itself.
+    fn slide_move<W: World + ?Sized>(&mut self, c: &Ctx<W>, mut on_hit: impl FnMut(&mut Self, Vec3) -> Hit) {
+        let mut primal = self.vel;
         let (mut planes, mut count) = ([ZERO; 4], 0);
         let (mut base, mut left) = (self.vel, TICK);
         for _ in 0..4 {
@@ -377,7 +381,11 @@ impl Player {
             }
             let Some(normal) = t.normal else { self.vel = ZERO; return }; // embedded
             left *= 1.0 - t.fraction;
-            if on_hit(self, normal) { return; }
+            match on_hit(self, normal) {
+                Hit::Slide => {}
+                Hit::Stop => return,
+                Hit::Turned => { primal = self.vel; base = self.vel; count = 0; continue; }
+            }
             if t.fraction > 0.0 { count = 0; }
             planes[count] = normal;
             count += 1;
@@ -392,7 +400,7 @@ impl Player {
         }
     }
 
-    fn slide_along<W: World + ?Sized>(&mut self, c: &Ctx<W>) { self.slide_move(c, |_, _| false); }
+    fn slide_along<W: World + ?Sized>(&mut self, c: &Ctx<W>) { self.slide_move(c, |_, _| Hit::Slide); }
 
     /// Bend horizontal momentum toward wish. Used by lurch and the double jump.
     fn redirect(&mut self, wish: Vec3, from: Vec3, max_delta: f64, strength: f64, target_speed: f64) {
@@ -604,7 +612,7 @@ impl Player {
             }
             if c.input.lurch { self.lurch(c); }
         }
-        self.slide_move(c, |s, n| s.try_mantle(c, n) || s.try_climb(c, n) || s.try_wall_run(c, n));
+        self.slide_move(c, |s, n| if s.try_mantle(c, n) || s.try_climb(c, n) || s.try_wall_run(c, n) { Hit::Stop } else { Hit::Slide });
     }
 
     fn lurch<W: ?Sized>(&mut self, c: &Ctx<W>) {
@@ -680,7 +688,7 @@ impl Player {
             self.vel[1] += clamp(p.wall_up_boost - self.vel[1], 0.0, p.wall_up_boost);
             self.wall_lift = false;
         }
-        self.wall = Some(WallRun { normal: n, start_tick: self.tick, entry_speed, push_ticks: 0 });
+        self.wall = Some(WallRun { normal: n, from: None, start_tick: self.tick, entry_speed, push_ticks: 0 });
         self.last_wall = Some(Touched { normal: n, y: self.pos[1] });
         self.air_jumps = p.air_jumps as i32;
         self.emit(EventKind::WallStart);
@@ -741,10 +749,11 @@ impl Player {
         self.vel = sub(self.vel, scale(n, dot(self.vel, n)));
         self.slide_move(c, |s, hit| {
             if hit[1] >= GROUND_NORMAL { s.wall = None; }
-            if s.wall.is_none() { return false; } // the floor can end the run and a corner follow in the same tick
-            let corner = hit[1].abs() < WALL_NORMAL && dot(hit, n) > 0.5; // inside curve
-            if corner { s.turn_onto(hit); }
-            corner
+            let Some(w) = s.wall else { return Hit::Slide }; // the floor can end the run and a corner follow in the same tick
+            let bend = dot(hit, w.normal);
+            if hit[1].abs() >= WALL_NORMAL || bend <= 0.5 || bend >= 0.9999 { return Hit::Slide; }
+            s.turn_onto(hit, Some(w.normal)); // inside curve
+            Hit::Turned
         });
         let Some(wall) = self.wall else { return };
 
@@ -752,19 +761,21 @@ impl Player {
         let t = self.trace(c.world, self.pos, add_scaled(self.pos, wall.normal, -p.wall_stick_dist));
         match t.normal.filter(|m| m[1].abs() < WALL_NORMAL && dot(*m, wall.normal) > 0.5) {
             Some(m) => {
+                // Just past an inside bend the panel you left is still in reach. Turning back onto it would stall you there.
+                if wall.from.is_some_and(|f| dot(m, f) > 0.9999) { return; }
                 self.pos = t.end;
-                if dot(m, wall.normal) < 0.9999 { self.turn_onto(m); }
+                if dot(m, wall.normal) < 0.9999 { self.turn_onto(m, None); }
             }
             None => self.leave_wall("ran out", 0.0, coyote),
         }
     }
 
     /// Carry speed around a bend rather than losing it to the corner.
-    fn turn_onto(&mut self, n: Vec3) {
+    fn turn_onto(&mut self, n: Vec3, from: Option<Vec3>) {
         let (speed, y) = (len2(self.vel), self.vel[1]);
         let along = norm(flat(sub(self.vel, scale(n, dot(self.vel, n)))));
         self.vel = [along[0] * speed, y, along[2] * speed];
-        if let Some(w) = &mut self.wall { w.normal = n; }
+        if let Some(w) = &mut self.wall { w.normal = n; w.from = from; }
         if let Some(w) = &mut self.last_wall { w.normal = n; }
     }
 
@@ -848,7 +859,7 @@ impl Player {
 
         if self.try_mantle(c, n) { return; }
         let mut floor = false;
-        self.slide_move(c, |_, hit| { floor |= hit[1] >= GROUND_NORMAL; false });
+        self.slide_move(c, |_, hit| { floor |= hit[1] >= GROUND_NORMAL; Hit::Slide });
         if floor { self.climb = None; return; }
 
         let y = self.pos[1];

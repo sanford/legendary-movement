@@ -1,0 +1,74 @@
+# smoovement in game engines
+
+| Folder | Engine | Recorded runs that match | Tried on |
+|---|---|---|---|
+| [`godot`](godot) | Godot 4.8, Jolt physics | 58 of 60 | Linux |
+| [`godot`](godot) | Godot 4.8, GodotPhysics3D | 59 of 60 | Linux |
+| [`bevy`](bevy) | Bevy 0.20 with Rapier (`bevy_rapier3d` 0.37) | 59 of 60 | Linux |
+
+"Match" means the same events in the same order, and never more than 1 inch from the [recording](../conformance), using the
+engine's own collision. The scripted run of every move matches in all three. The rest differ at the limit of 32-bit precision:
+
+- **random 27** (all three): one tick moves 9 micrometres into a wall, less than a 32-bit position can hold.
+- **slope slide** (Jolt only): the player clips the knife edge of a ramp by 1.6 mm, which isn't reported as a contact. The
+  events still match, and the position is off by at most 5.4 inches.
+
+Everything here collides with boxes and convex shapes in the tests. Triangle meshes and moving platforms haven't been tried.
+Unity and Unreal haven't either: use the [C interface](../rust/README.md#from-c-c-c-or-gdextension).
+
+## Godot
+
+Needs Godot 4.7 or newer, and Rust 1.94 or newer to build.
+
+```sh
+cd engines/godot
+cargo build --release --manifest-path extension/Cargo.toml
+mkdir -p project/addons/smoovement/bin
+cp extension/target/release/*smoovement_godot.{so,dll,dylib} project/addons/smoovement/bin/   # only one of the three exists
+godot --path project --editor     # press F5 for the practice world: WASD, mouse, Space, Ctrl, Q
+```
+
+Open the editor once before running the project any other way, so Godot finds the add-on. Without a screen, use
+`godot --headless --path project --editor --quit-after 400`. Don't use `--import` for that first time: with Godot 4.8 it crashes
+on exit with any Rust add-on, even an empty one. It does no harm, but scripts will see a failure.
+
+For your own game, copy `project/addons/smoovement` and [`player.gd`](godot/project/player.gd). `SmoovementBody` is a
+`CharacterBody3D` whose origin is at the feet. It makes its own collision shape. Set `move_input`, `yaw`, `pitch` and `crouch`, call
+`press_jump()` and friends, then `tick()` from `_physics_process` with the physics rate at 60. The `moved` signal reports
+slides, wall kicks, superglides and the rest. Don't call `move_and_slide()`.
+
+## Bevy
+
+```toml
+smoovement-bevy = { git = "https://github.com/sanford/smoovement" }
+```
+
+```rust
+app.add_plugins((RapierPhysicsPlugin::<NoUserData>::default(), SmoovementPlugin));
+commands.spawn((Smoovement::default(), Transform::from_xyz(0.0, 0.0, 0.0))); // the feet
+// each frame: body.input.forward = 1.0; if jump just went down: body.input.jump_pressed = true;
+// afterwards: body.player.events, body.player.eye_height()
+```
+
+`SmoovementPlugin` sets `FixedUpdate` to 60 Hz. If yours has to run at another rate, skip the plugin and schedule `tick` yourself.
+
+## Writing one for another engine
+
+These are the things that went wrong here, so you can skip them:
+
+- **Shrink, then sweep.** Engines ignore or misreport what the box already touches. Sweep `hull.shrunk(GAP)`.
+- **Use the engine for *what* was hit and `Trace::from_contacts` for *where*.** Godot only narrows a sweep to 1/256 of its length.
+- **Ask for every surface at the stop, not just one.** In corners, one answer hides the wall you are about to hit.
+- **Don't trust normals at edges.** Engines report a diagonal there, which trips players on stairs. Check for a real face with a
+  short ray, and use `Hull::edge_normal` if there is none.
+- **Clean up normals.** A tilt of 0.0001 on a straight wall is enough to stop a wall run.
+- **Test for overlap before returning early on a zero-length move.** Mantling and standing up ask "is there room here?" that way.
+- **Replay [`runs.json`](../conformance).** Every one of these looked fine by eye.
+
+## Tests
+
+```sh
+cargo test --release --manifest-path engines/bevy/Cargo.toml
+godot --headless --path engines/godot/project --script test.gd
+godot --headless --path engines/godot/project --script demo_test.gd
+```

@@ -5,6 +5,7 @@
 - Numbers: `params.json`. Each has a `src` tag: `game`, `recon` or `guess`. Tell your user when you rely on a `guess`.
 - Rules and timing for each move: `README.md`. Sources: `docs/research.md`.
 - Code: `src/movement.js`. Pure function, fixed 60 Hz, no DOM. Y is up, yaw 0 faces -Z, units are inches.
+- Godot or Bevy: use `engines/`. Any other engine: read "Writing one for another engine" in `engines/README.md` first.
 - Rust, or an engine that can load a C library: use `rust/` instead of porting. Guides: `rust/README.md`, `rust/smoovement/README.md`.
 - Porting: read "Porting to another engine" in the README before you start, and replay `conformance/runs.json` from the start.
 - This is *inspired by* Titanfall and Apex Legends, not an exact recreation. Describe it that way.

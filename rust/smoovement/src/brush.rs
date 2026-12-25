@@ -1,8 +1,6 @@
 //! A small built-in world of convex blocks, for tests, tools and games simple enough not to need more.
 use crate::math::{add_scaled, dot, norm, sub, Vec3};
-use crate::{Hull, Trace, World};
-
-const EPS: f64 = 1.0 / 32.0;
+use crate::{Hull, Trace, World, GAP, PARALLEL};
 
 /// What a brush is for. Only affects how it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,13 +114,13 @@ impl World for BrushWorld {
                 let (d1, d2) = (dot(n, from) - dist, dot(n, to) - dist);
                 if d1 >= 0.0 { start_out = true; } // exactly touching is not inside
                 if d2 > 0.0 { end_out = true; }
-                if d1 >= 0.0 && (d2 >= EPS || d2 >= d1) { continue 'brushes; }
+                if d1 >= 0.0 && (d2 >= GAP || d2 >= d1 || (d2 >= 0.0 && d2 >= d1 - PARALLEL)) { continue 'brushes; }
                 if d1 < 0.0 && d2 <= 0.0 { continue; }
                 if d1 > d2 {
-                    let f = ((d1 - EPS) / (d1 - d2)).max(0.0);
+                    let f = ((d1 - GAP) / (d1 - d2)).max(0.0);
                     if f > enter { enter = f; normal = Some(n); }
                 } else {
-                    leave = leave.min((d1 + EPS) / (d1 - d2));
+                    leave = leave.min((d1 + GAP) / (d1 - d2));
                 }
             }
             if !start_out {
@@ -157,5 +155,22 @@ mod tests {
         let wall = |z| BrushWorld::new(vec![Brush::block([0.0, 0.0, z], [100.0, 100.0, 10.0], Kind::Wall)]);
         let t = (wall(-200.0), wall(-100.0)).trace([0.0, 10.0, 0.0], [0.0, 10.0, -300.0], &Hull::POINT);
         assert!((t.end[2] + 95.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_contact_gives_the_same_stop_as_a_full_trace() {
+        let world = BrushWorld::new(vec![Brush::block([0.0, 0.0, -100.0], [400.0, 400.0, 24.0], Kind::Wall)]);
+        for to in [[0.0, 10.0, -90.0], [30.0, 5.0, -71.99], [0.0, 10.0, -71.0], [5.0, 10.0, 20.0]] {
+            let (from, hull) = ([0.0, 10.0, 0.0], Hull::STANDING);
+            let (a, b) = (world.trace(from, to, &hull), Trace::from_contact(from, to, &hull, [77.0, 3.0, -88.0], [0.0, 0.0, 1.0]));
+            assert!((a.fraction - b.fraction).abs() < 1e-12 && a.normal == b.normal, "{a:?} vs {b:?}");
+        }
+    }
+
+    #[test]
+    fn an_edge_pushes_back_on_the_side_that_reached_it_last() {
+        let (hull, lip) = (Hull::STANDING, [0.0, 16.0, -50.0]);
+        assert_eq!(hull.edge_normal([0.0, 0.0, 0.0], [0.0, 0.0, -60.0], lip), [0.0, 0.0, 1.0]); // walking into a step
+        assert_eq!(hull.edge_normal([0.0, 30.0, -40.0], [0.0, 10.0, -41.0], lip), [0.0, 1.0, 0.0]); // landing on it
     }
 }

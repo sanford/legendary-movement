@@ -1,5 +1,6 @@
 // Convex-brush world with Quake-style swept box traces. Y is up, forward at yaw 0 is -Z.
 const EPS = 1 / 32;
+const PARALLEL = 1e-5; // moving into a surface by less than this is rounding, not a hit. Without it, angled walls stop you dead
 
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
@@ -68,7 +69,7 @@ export class World {
         const d1 = dot(n, s) - dist, d2 = dot(n, e) - dist;
         if (d1 >= 0) startOut = true; // exactly touching is not inside
         if (d2 > 0) endOut = true;
-        if (d1 >= 0 && (d2 >= EPS || d2 >= d1)) { miss = true; break; }
+        if (d1 >= 0 && (d2 >= EPS || d2 >= d1 || (d2 >= 0 && d2 >= d1 - PARALLEL))) { miss = true; break; }
         if (d1 < 0 && d2 <= 0) continue;
         if (d1 > d2) {
           const f = Math.max(0, (d1 - EPS) / (d1 - d2));

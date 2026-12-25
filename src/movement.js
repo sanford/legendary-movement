@@ -116,10 +116,10 @@ function accelAlong(vel, wish, wishSpeed, accel) {
 
 const clip = (v, n) => add(v, n, -Math.min(0, dot(v, n)));
 
-/** Move with velocity, sliding along whatever is hit. onHit may return true to stop. */
+/** Move with velocity, sliding along whatever is hit. onHit may return true to stop, or 'turned' if it changed the velocity itself. */
 function slideMove(ctx, onHit) {
   const { s } = ctx;
-  const primal = [...s.vel];
+  let primal = [...s.vel];
   const planes = [];
   let base = [...s.vel], left = TICK;
   for (let bump = 0; bump < 4 && len(s.vel) > 0.01; bump++) {
@@ -127,7 +127,9 @@ function slideMove(ctx, onHit) {
     if (t.fraction === 0 && !t.normal) { s.vel = [0, 0, 0]; return; } // embedded
     if (t.fraction > 0) { s.pos = t.end; base = [...s.vel]; if (t.fraction === 1) return; }
     left *= 1 - t.fraction;
-    if (onHit?.(t.normal)) return;
+    const answer = onHit?.(t.normal);
+    if (answer === 'turned') { primal = base = [...s.vel]; planes.length = 0; continue; }
+    if (answer) return;
     if (t.fraction > 0) planes.length = 0;
     planes.push(t.normal);
     let next = null;
@@ -454,7 +456,12 @@ function wallMove(ctx) {
   slideMove(ctx, (hit) => {
     if (hit[1] >= GROUND_NORMAL) s.wall = null;
     if (!s.wall) return false; // the floor can end the run and a corner follow in the same tick
-    if (Math.abs(hit[1]) < WALL_NORMAL && dot(hit, n) > 0.5) { turnOnto(s, hit); return true; } // inside curve
+    if (Math.abs(hit[1]) < WALL_NORMAL && dot(hit, s.wall.normal) > 0.5 && dot(hit, s.wall.normal) < 0.9999) { // inside curve
+      const from = s.wall.normal;
+      turnOnto(s, hit);
+      s.wall.from = from;
+      return 'turned';
+    }
     return false;
   });
   if (!s.wall) return;
@@ -462,8 +469,10 @@ function wallMove(ctx) {
   // Hug the wall, following outside curves too.
   const t = trace(ctx, s.pos, add(s.pos, s.wall.normal, -P.wallStickDist));
   if (t.normal && Math.abs(t.normal[1]) < WALL_NORMAL && dot(t.normal, s.wall.normal) > 0.5) {
+    // Just past an inside bend the panel you left is still in reach. Turning back onto it would stall you there.
+    if (s.wall.from && dot(t.normal, s.wall.from) > 0.9999) return;
     s.pos = t.end;
-    if (dot(t.normal, s.wall.normal) < 0.9999) turnOnto(s, t.normal);
+    if (dot(t.normal, s.wall.normal) < 0.9999) { turnOnto(s, t.normal); s.wall.from = null; }
   } else leaveWall(ctx, 'ran out', 0);
 }
 
