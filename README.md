@@ -1,6 +1,6 @@
 # Legendary Movement
 
-**Addictive first-person movement for your game. Test your skill, then take the code.**
+**Addictive first-person movement for your game. Test your skill, then integrate the code.**
 
 Some shooters are great because it feels so good just to move. This is that part: wall runs, slides, grapples and superglides, with
 the numbers, the timing and working code.
