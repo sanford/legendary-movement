@@ -6,7 +6,8 @@ to make your own game feel better to move around in.
 This is our own interpretation, not a copy of either game. It is built from published values, community measurements and
 some guesswork, and it will differ from the real thing.
 
-**[Play the demo](https://sanford.github.io/legendary-movement/)** (needs a keyboard and mouse, or a gamepad)
+**[Run the speed course](https://sanford.github.io/legendary-movement/)** or **[practice single moves](https://sanford.github.io/legendary-movement/#practice)**
+(needs a keyboard and mouse, or a gamepad)
 
 ![A superglide in the practice world](docs/superglide.png)
 

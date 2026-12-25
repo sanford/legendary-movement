@@ -346,7 +346,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-if (location.hash === '#course') startCourse(); else respawn(0);
+// The course is the front door. #practice opens the practice world, and #practice-6 a station in it.
+const asked = /^#practice(?:-([1-8]))?$/.exec(location.hash);
+if (asked) respawn((asked[1] ?? 1) - 1); else startCourse();
 setActive(false);
 // For scripting runs from the console: harness.tick(input => …) etc.
 window.harness = { P: tuned, input, get world() { return world; }, get race() { return race; }, get player() { return player; }, respawn, startCourse, restart, setActive, simulate };
