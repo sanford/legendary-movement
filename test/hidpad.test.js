@@ -5,7 +5,7 @@ import { controls, grappleKey } from '../src/controls.js';
 import { HidPads, readElite, readSteam } from '../src/hidpad.js';
 
 globalThis.addEventListener = () => {};
-Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => [] } });
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'Macintosh', getGamepads: () => [] } });
 const { Input } = await import('../src/input.js');
 
 const steam = (bits = 0, shorts = {}) => {
@@ -64,5 +64,5 @@ test('connecting: a controller allowed before comes back, a refusal says what to
   d.dispatchEvent(Object.assign(new Event('inputreport'), { reportId: 0x42, data: steam(0x40000) }));
   assert.equal(h.latest().back.hold, true);
   on.disconnect({ device: d }); assert.equal(h.latest(), null, 'no button is left held');
-  assert.match((await start(make(true))).said.at(-1), /Input Monitoring/);
+  assert.match((await start(make(true))).said.at(-1), /refused to open it.*steps below/);
 });

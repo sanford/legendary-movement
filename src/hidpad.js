@@ -35,6 +35,9 @@ export function readElite(report, view) {
 /** What the back buttons are called, for the controls on screen. */
 export const BACK_NAMES = { steam: { hold: 'L5', jump: 'R4', grapple: 'R5' }, elite: { hold: 'Lower left paddle' } };
 
+const MAC_HELP = 'On a Mac, follow the steps below.'; // Macs keep browsers away from these controllers until you allow it. The steps are in index.html
+const onMac = () => /Mac/.test(globalThis.navigator?.userAgent ?? '');
+
 export class HidPads {
   /** say: called with a message for the menu whenever something changes. */
   constructor(hid, say = () => {}) {
@@ -50,7 +53,7 @@ export class HidPads {
   async connect() {
     let list;
     try { list = await this.hid.requestDevice({ filters: FILTERS }); } catch (e) { return this.say(`Couldn't ask for a controller: ${e.message}`); }
-    if (!list.length) return this.say('No controller chosen.');
+    if (!list.length) return this.say(`No controller chosen. If yours wasn't in the list, check that it's on and connected.${onMac() ? ` ${MAC_HELP}` : ''}`);
     for (const d of list) await this.attach(d);
   }
 
@@ -58,7 +61,7 @@ export class HidPads {
     const steam = device.vendorId === VALVE;
     if (this.open.has(device) || !FILTERS.some((f) => f.vendorId === device.vendorId && f.productId === device.productId)) return;
     try { if (!device.opened) await device.open(); } catch {
-      return this.say('Found the controller, but the computer refused to open it. On a Mac, turn on your browser in System Settings, Privacy & Security, Input Monitoring, then quit and reopen it. Quit Steam too, if it is running.');
+      return this.say('Found the controller, but the computer refused to open it. Quit Steam if it is running, then try again.' + (onMac() ? ` ${MAC_HELP}` : ''));
     }
     const state = { kind: steam ? 'steam' : 'elite', now: null, when: 0 }, read = steam ? readSteam : readElite;
     this.open.set(device, state);

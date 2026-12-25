@@ -368,7 +368,8 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle.
 Back buttons work in Chrome, Edge and Brave, without Steam, once you press **Connect controller** in the menu (`src/hidpad.js`): on a
 Steam Controller (2026) L5 holds crouch, R4 jumps and R5 grapples; on an Xbox Elite Series 2 over Bluetooth the lower left paddle
-holds crouch. On a Mac the browser also needs Input Monitoring, in Privacy & Security. Shift goes back to sprinting if you switch auto-sprint off.
+holds crouch. If a Mac doesn't detect
+it, turn on your browser in System Settings, Privacy & Security, Input Monitoring, then quit the browser completely and reopen it. Shift goes back to sprinting if you switch auto-sprint off.
 
 Bumper Jumper swaps A and LB, so you can jump and aim at once. Sticks use input squared ("Classic") or cubed ("Steady").
 Default-level turning is 240°/s, plus 220°/s more after 0.3 s at full stick. [All eight levels](docs/research.md#controls).

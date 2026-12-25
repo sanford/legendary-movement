@@ -56,7 +56,7 @@
   button { cursor: pointer; } button:hover { background: #36444c; }
   :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
   #play { font-size: 17px; font-weight: 600; padding: 10px 28px; background: var(--teal); border-color: var(--teal); color: #10211f; }
-  .start { display: flex; gap: 10px; align-items: stretch; } #hid { font-weight: 600; padding: 8px 20px; border-color: var(--teal); } #hid-note { margin-top: 10px; }
+  .start { display: flex; gap: 10px; align-items: stretch; } #hid { font-weight: 600; padding: 8px 20px; border-color: var(--teal); } #hid-note { margin-top: 10px; } #hid-mac { margin-top: 8px; }
   #course { font-weight: 600; padding: 8px 20px; border-color: var(--teal); }
   #lock-note { color: var(--coral); margin-top: 8px; }
   #stations { display: grid; gap: 4px; } #stations button { text-align: left; }
@@ -103,6 +103,7 @@
   <p id="dare" hidden></p>
   <div class="start"><button id="play" type="button">Play</button> <button id="hid" type="button">Connect controller</button></div>
   <p id="hid-note" role="status">Connect controller is for a Steam Controller (2026), or the back paddle on an Xbox Elite Series 2 over Bluetooth. Other gamepads just work: press any button.</p>
+  <p id="hid-mac" hidden><b>Steam Controller not detected on a Mac?</b> Open System Settings, Privacy &amp; Security, Input Monitoring, and turn on your browser. Then quit the browser completely (Cmd+Q), open it again and press Connect controller.</p>
   <p id="lock-note" role="status"></p>
   <h2>Speed course</h2>
   <p>A loop over a void, eleven sections. Fall and you go back to the start of that section, with the clock still running.</p>

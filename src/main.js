@@ -190,6 +190,7 @@ $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
 // Back buttons, for browsers that can read a controller directly.
 if (navigator.hid) {
   input.hid = new HidPads(navigator.hid, (words) => { $('hid-note').textContent = words; });
+  $('hid-mac').hidden = !/Mac/.test(navigator.userAgent);
   $('hid').onclick = () => { $('hid').blur(); input.hid.connect(); }; // blur: the Steam Controller's A can act as Enter until it's connected
 } else { $('hid').hidden = true; $('hid-note').textContent = 'Back buttons need Chrome, Edge or Brave on a computer.'; }
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
