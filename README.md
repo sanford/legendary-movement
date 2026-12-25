@@ -1,7 +1,9 @@
 # Legendary Movement
 
-First-person movement inspired by Titanfall® 2 and Apex Legends™: the moves, the numbers, the timing and working code. Use it
-to make your own game feel better to move around in.
+**Addictive first-person movement for your game. Run the course, then take the code.**
+
+Part of what makes games like Titanfall® 2 and Apex Legends™ great is how good it feels just to move. This is movement inspired
+by them: the moves, the numbers, the timing and working code.
 
 This is our own interpretation, not a copy of either game. It is built from published values, community measurements and
 some guesswork, and it will differ from the real thing.
