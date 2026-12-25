@@ -31,6 +31,7 @@
   #split { left: 50%; top: 12%; transform: translateX(-50%); font-size: 26px; font-weight: 700; text-align: center; white-space: nowrap; }
   #split:empty { display: none; } #split small { display: block; font-size: 14px; font-weight: 600; color: var(--dim); }
   .neon #split { color: #ffd2a8; text-shadow: 0 0 14px #ff7a2a; } .neon #split.good { color: #b8ffd9; text-shadow: 0 0 14px #1fe08a; }
+  #dare { padding: 10px 14px; border-radius: 5px; background: #10211f; box-shadow: inset 0 0 0 1px var(--teal); color: var(--ink); font-size: 16px; font-weight: 600; }
   #board { list-style: none; margin: 0 0 12px; padding: 0; font-variant-numeric: tabular-nums; } #board li { display: grid; grid-template-columns: 2em 5em 5em 1fr; padding: 3px 0; border-top: 1px solid var(--line); } #board span:first-child, #board span:last-child { color: var(--dim); }
   #cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1c252b; box-shadow: 0 0 0 1.5px #fff; }
   #cross.inrange { background: var(--coral); box-shadow: 0 0 0 1.5px #fff, 0 0 0 7px #ff8f6b66; }
@@ -98,6 +99,7 @@
   </header>
   <p>Movement inspired by Titanfall® and Apex Legends™. Practice the moves, then change the numbers on the right and feel the difference.</p>
   <p class="touch">This needs a keyboard and mouse, or a gamepad. It can't be played by touch.</p>
+  <p id="dare" hidden></p>
   <button id="play" type="button">Play</button>
   <p id="lock-note" role="status"></p>
   <h2>Speed course</h2>
@@ -106,6 +108,7 @@
   <p style="margin-top:8px"><label><input type="checkbox" id="own-rules"> Use my values from the panel instead of the course rules</label></p>
   <h2>Your best laps</h2>
   <p id="goal"></p>
+  <p id="share" hidden><button id="copy" type="button">Copy my time</button> <span id="copied" role="status"></span></p>
   <ol id="board"></ol>
   <h2>Practice stations</h2>
   <div id="stations"></div>
@@ -117,6 +120,7 @@
     <tr><td>Grapple, let go</td><td>E, Q or right mouse</td></tr>
     <tr><td>Tap forward</td><td>Wheel up, for tap-strafing</td></tr>
     <tr><td>Restart, trail, ghost</td><td>R, T, G</td></tr>
+    <tr><td>Copy my best time, with a link</td><td>L</td></tr>
     <tr><td>Change station, course</td><td>1 to 8, 0</td></tr>
     <tr><td>Pause and tune</td><td>Esc</td></tr>
   </table>

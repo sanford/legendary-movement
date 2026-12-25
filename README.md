@@ -346,6 +346,8 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 - A panel over the start line shows your time, your best, and the next medal: bronze 80 s, silver 64 s, gold 56 s. A scripted
   player taking the careful line does it in about 66 s. The gold time is a guess, and nobody has earned it yet.
 - Your ten best laps stay in your browser. A ghost of the best one runs with you (G hides it), and each section shows how far ahead or behind you are.
+- **Copy my time** (L while playing, or the button in the menu) copies your best lap with a link. Whoever opens it sees your time to beat
+  on the panel. The time is just a number in the link, so it's a dare, not proof.
 - Strips on the floor push you along, launch pads throw you, and the ring gives a second throw if you double jump through it. They
   are part of the course (`src/race.js`), not the movement. Their speeds are our own.
 - Changed values from the panel are fine to play with, but those laps don't go on the board.

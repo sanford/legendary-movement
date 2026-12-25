@@ -5,6 +5,7 @@ import { WHIP, ropeMesh } from './rope.js';
 import { controls, grappleKey } from './controls.js';
 import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
+import { beats, challengeLink, challengeText, readChallenge } from './challenge.js';
 import { createTape, ghostAt, medal, nextMedal, openRecords } from './records.js';
 import { ghost as drawGhost, pads, panel, text } from './neon.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
@@ -94,6 +95,7 @@ function flash(title, note = '', good = false) {
 function showBoard() {
   const { best, laps } = records, next = nextMedal(best?.time ?? null);
   $('goal').textContent = next ? `Next: ${next[0].toLowerCase()}, under ${next[1]} seconds. Kept in this browser only.` : 'You have gold. Now beat yourself. Kept in this browser only.';
+  $('share').hidden = !best;
   $('board').replaceChildren(...laps.map((l, i) => {
     const li = document.createElement('li');
     li.append(...[`${i + 1}`, l.time.toFixed(3), medal(l.time) ?? '', `${l.falls} fall${l.falls === 1 ? '' : 's'}, ${new Date(l.when).toLocaleDateString()}`].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
@@ -101,6 +103,28 @@ function showBoard() {
   }));
 }
 showBoard();
+
+// Somebody's time to beat, if you came by their link.
+const dare = readChallenge(location.search, course.course.version), target = dare?.current ? dare.time : null;
+function showDare() {
+  if (!dare) return;
+  const won = target !== null && records.best && beats(records.best.time, target);
+  $('dare').hidden = false;
+  $('dare').textContent = !dare.current ? `Your friend's ${dare.time.toFixed(3)} was set on a different version of the course, so it can't be compared.`
+    : won ? `You beat ${target.toFixed(3)} with ${records.best.time.toFixed(3)}. Send yours back.` : `Time to beat: ${target.toFixed(3)} seconds`;
+}
+showDare();
+
+/** Copy your best time and a link that dares someone to beat it. */
+async function copyTime() {
+  const best = records.best?.time;
+  if (!best) return flash('No time to copy yet', 'Finish a lap first');
+  const words = challengeText(best, challengeLink(best, course.course.version, location));
+  let ok = true;
+  try { await navigator.clipboard.writeText(words); } catch { ok = false; }
+  if (ok) { $('copied').textContent = `Copied ${best.toFixed(3)} and a link`; flash('Copied', `${best.toFixed(3)} and a link to beat it`, true); }
+  else { $('copied').textContent = words; flash('The browser blocked copying', 'Pause to see the text and copy it yourself'); } // selectable there
+}
 
 const cleared = new Set(); // sections you've got past this visit: no more tips there
 function courseEvents(from) {
@@ -119,9 +143,9 @@ function courseEvents(from) {
     if (e.type === 'lap') {
       cleared.add(race.course.sections.length - 1);
       lastLap = e.time; good = ranked && (!best || e.time < best.time);
-      const won = medal(e.time), note = [ranked ? won && `${won} medal` : 'Your own values, so not on the board', best && `${signed(e.time - best.time)} to your best`].filter(Boolean).join('. ');
+      const won = medal(e.time), note = [ranked ? won && `${won} medal` : 'Your own values, so not on the board', best && `${signed(e.time - best.time)} to your best`, ranked && target !== null && (beats(e.time, target) ? `You beat ${target.toFixed(3)}` : `${signed(e.time - target)} to the time to beat`), good && 'L copies a link'].filter(Boolean).join('. ');
       flash(`${good && best ? 'New best! ' : ''}${e.time.toFixed(3)}`, note, good);
-      if (ranked) { records.add({ time: e.time, splits: e.splits, falls: e.falls, when: Date.now() }, done); showBoard(); }
+      if (ranked) { records.add({ time: e.time, splits: e.splits, falls: e.falls, when: Date.now() }, done); showBoard(); showDare(); }
       ranked = P !== tuned; // each lap is judged on its own
       console.info(`Lap ${e.lap}: ${e.time.toFixed(2)} s, ${e.falls} falls, sections ${e.splits.map((t) => t.toFixed(2)).join(' ')}`);
     }
@@ -157,6 +181,7 @@ $('stations').append(...world.stations.map((s, i) => {
   b.onclick = () => { respawn(i); play(); };
   return b;
 }));
+$('copy').onclick = copyTime;
 $('course').onclick = () => { startCourse(); play(); };
 $('own-rules').onchange = () => { if (race) startCourse(); };
 $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
@@ -167,6 +192,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'Digit0') startCourse();
   else if (e.code === 'KeyT') showTrail = !showTrail;
   else if (e.code === 'KeyG') showGhost = !showGhost;
+  else if (e.code === 'KeyL') copyTime();
   else if (/^Digit[1-8]$/.test(e.code)) respawn(+e.code.at(-1) - 1);
 });
 
@@ -256,7 +282,8 @@ function lights(out, eye, alpha) {
       { text: running ? race.time.toFixed(2) : 'Ready', size: 62, color: WHITE },
       { text: `Best ${best?.toFixed(2) ?? '--.--'}`, size: 28, color: best ? METAL[medal(best)] ?? ICE : ICE },
       lastLap ? { text: `Last ${lastLap.toFixed(2)}`, size: 22, color: ICE } : { text: 'Cross to start', size: 22, color: ICE },
-      next ? { text: `${next[0]} ${next[1].toFixed(2)}`, size: 22, color: METAL[next[0]] } : { text: 'Beat yourself', size: 22, color: METAL.Gold },
+      target !== null && !(best && beats(best, target)) ? { text: `Beat ${target.toFixed(3)}`, size: 28, color: [1, 0.3, 0.75] }
+        : next ? { text: `${next[0]} ${next[1].toFixed(2)}`, size: 22, color: METAL[next[0]] } : { text: 'Beat yourself', size: 22, color: METAL.Gold },
     ],
   });
   sections.forEach((s, i) => {
