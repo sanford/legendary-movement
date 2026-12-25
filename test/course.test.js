@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCourse, route } from '../src/course.js';
+import { COURSE_RULES, buildCourse, route } from '../src/course.js';
 import { createRace, updateRace } from '../src/race.js';
 import { createPlayer, emptyInput, forwardVec, step } from '../src/movement.js';
-import { applyPreset } from '../src/params.js';
 import { len2 } from '../src/world.js';
 import { playCourse, safeBot } from '../scripts/course-bot.mjs';
 
@@ -72,7 +71,7 @@ test('every spawn point stands on solid ground, just past its own line', () => {
 });
 
 test('holding only W carries you round both bends at full speed, with the view following or not', () => {
-  const P = applyPreset('Forgiving');
+  const P = COURSE_RULES;
   // where you are just after jumping at the first wall of each bend, and which way you look
   for (const [pos, vel, look] of [[[-60, -330, -3930], [-150, 250, -260], 0], [[1660, 10, 1130], [150, 250, 260], -Math.PI]])
     for (const follow of [0, 1]) for (const off of [-0.2, 0, 0.17]) {
@@ -88,7 +87,7 @@ test('holding only W carries you round both bends at full speed, with the view f
 });
 
 test('holding only W off the end of each bend\'s first wall drops you on the island', () => {
-  const P = applyPreset('Forgiving');
+  const P = COURSE_RULES;
   for (const [pos, vel, look] of [[[-60, -330, -3930], [-150, 250, -260], 0], [[1660, 10, 1130], [150, 250, 260], -Math.PI]]) {
     const s = createPlayer(pos); s.vel = vel;
     let yaw = look;
@@ -98,7 +97,7 @@ test('holding only W off the end of each bend\'s first wall drops you on the isl
 });
 
 test('the big gap: hooking the beam and holding on gets you across, jumping alone never does', () => {
-  const P = applyPreset('Forgiving'), spawn = world.course.sections[5].spawn;
+  const P = COURSE_RULES, spawn = world.course.sections[5].spawn;
   const go = (speed, { fire, doubleJump, then = 1 }) => {
     const s = createPlayer(spawn); s.vel = [0, 0, speed];
     let air = 0, hooked = false;
@@ -133,7 +132,7 @@ test('the big gap has a slow way round without the grapple, and the grapple beat
 });
 
 test('at every low gate, jumping in with crouch held keeps your speed and earns the slide boost', () => {
-  const P = applyPreset('Forgiving');
+  const P = COURSE_RULES;
   for (const gate of [-1650, -2100, -2550]) for (let from = 360; from >= 150; from -= 30) for (const late of [3, 12]) {
     const s = createPlayer([0, -399, gate + from + 20]); s.vel = [0, 0, -260];
     let air = 0, boost = 0, slowest = 1e9;

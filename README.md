@@ -107,6 +107,11 @@ Apply deceleration to all motion only when you are above top speed or have no in
 sideways part. That keeps direction changes crisp without eating momentum. From sprint, a full stop takes 0.18 s
 (*simulated*). Apex sprints at 299 with the weapon holstered.
 
+Sprint only works forward, up to 45° to each side ([wiki][w-Sprint]). Sideways and backward you walk. You can't sprint while
+shooting, so in a fight every direction is about even. Without guns, circling with the movement keys creeps you
+forward by 28 hu/s (*simulated*). `sprintAnyWay` 1 evens it out, and the speed course uses it. If your game has guns, drop to
+walking speed while firing instead.
+
 ### Slide
 
 ![A slide from sprint, with the speed boost](docs/clips/slide.webp)

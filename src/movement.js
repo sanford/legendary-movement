@@ -277,7 +277,7 @@ function groundMove(ctx) {
   if (s.sliding) {
     if (len(wish)) s.vel = accelCapped(s.vel, wish, len(s.vel), P.slideSteer);
   } else {
-    const sprinting = !s.ducked && input.forward > 0.5 && (input.sprint || P.autoSprint);
+    const sprinting = !s.ducked && (P.sprintAnyWay ? wishAmount : input.forward) > 0.5 && (input.sprint || P.autoSprint);
     const max = (s.ducked ? P.crouchSpeed : sprinting ? P.sprintSpeed : P.walkSpeed) * wishAmount;
     // Linear friction. Along your input it only bites above top speed, so momentum bleeds instead of snapping.
     const along = dot(s.vel, wish), drop = P.groundDecel * TICK;

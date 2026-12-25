@@ -2,6 +2,7 @@
 //
 //   leg A runs toward -Z at x = 0, the first bend carries you round to leg B at x = 2R, which runs back toward +Z,
 //   and the last bend returns you to the start. It drops 400 down the launch ramp and climbs back up along leg B.
+import { applyPreset } from './params.js';
 import { World, box, hood, ramp } from './world.js';
 
 const R = 800;          // radius of the racing line round both bends
@@ -12,6 +13,9 @@ const LOW = -400, HIGH = -230;
 const BEAM = [B, 60, -300]; // the grapple across the big gap
 const HOOD = 300;       // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
+
+/** One set of rules for everyone, so times mean something. There is nothing to shoot yet, so you sprint whichever way you go. */
+export const COURSE_RULES = Object.freeze({ ...applyPreset('Forgiving'), sprintAnyWay: 1 });
 
 export const COURSE_VERSION = 1; // raise it whenever a change to the layout makes old times unfair
 

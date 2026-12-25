@@ -1,7 +1,7 @@
-import { HU_TO_KMH, SPEC, TICK, applyPreset } from './params.js';
+import { HU_TO_KMH, SPEC, TICK } from './params.js';
 import { add, cross, len2, norm, sub } from './world.js';
 import { buildLevel } from './level.js';
-import { buildCourse } from './course.js';
+import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
@@ -15,9 +15,9 @@ const practice = buildLevel(), course = buildCourse();
 let world = practice, race = null; // race: set while you're on the speed course
 
 // The course has one set of rules, so times mean something. Look and sound settings are always yours.
-const RULES = applyPreset('Forgiving'), PERSONAL = Object.keys(SPEC).filter((k) => ['Look', 'Harness'].includes(SPEC[k].group) && k !== 'timeScale');
+const PERSONAL = Object.keys(SPEC).filter((k) => ['Look', 'Harness'].includes(SPEC[k].group) && k !== 'timeScale');
 let P = tuned;
-const pickRules = () => { P = race && !$('own-rules').checked ? { ...RULES, ...Object.fromEntries(PERSONAL.map((k) => [k, tuned[k]])) } : tuned; };
+const pickRules = () => { P = race && !$('own-rules').checked ? { ...COURSE_RULES, ...Object.fromEntries(PERSONAL.map((k) => [k, tuned[k]])) } : tuned; };
 const canvas = $('view');
 const renderer = new Renderer(canvas, world);
 const input = new Input(canvas, () => P);

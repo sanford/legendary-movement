@@ -1,5 +1,5 @@
 // Scripted players for the speed course, used by the tests and for tuning.
-import { route } from '../src/course.js';
+import { COURSE_RULES, route } from '../src/course.js';
 import { createPlayer, emptyInput, step } from '../src/movement.js';
 import { applyPreset } from '../src/params.js';
 import { createRace, updateRace } from '../src/race.js';
@@ -61,8 +61,8 @@ export function safeBot(world, { without = [] } = {}) {
 }
 
 /** Play the course. Stops after `laps`, after `seconds`, or at the first fall if `stopOnFall`. */
-export function playCourse(world, bot, { laps = 1, seconds = 90, preset = 'Forgiving', stopOnFall = false, from, onTick } = {}) {
-  const P = applyPreset(preset), race = createRace(world.course), events = [];
+export function playCourse(world, bot, { laps = 1, seconds = 90, preset, stopOnFall = false, from, onTick } = {}) {
+  const P = preset ? applyPreset(preset) : COURSE_RULES, race = createRace(world.course), events = [];
   let s = createPlayer((from ?? world.course.start).pos);
   if (from) race.section = from.section;
   for (let t = 0; t < seconds * 60; t++) {

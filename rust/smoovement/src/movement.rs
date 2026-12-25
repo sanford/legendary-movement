@@ -552,7 +552,8 @@ impl Player {
         if self.sliding {
             if c.steering() { self.vel = accel_capped(self.vel, wish, len(self.vel), p.slide_steer); }
         } else {
-            let sprinting = !self.ducked && c.input.forward > 0.5 && (c.input.sprint || p.auto_sprint != 0.0);
+            let push = if p.sprint_any_way != 0.0 { c.wish_amount } else { c.input.forward };
+            let sprinting = !self.ducked && push > 0.5 && (c.input.sprint || p.auto_sprint != 0.0);
             let top = if self.ducked { p.crouch_speed } else if sprinting { p.sprint_speed } else { p.walk_speed } * c.wish_amount;
             // Linear friction. Along your input it only bites above top speed, so momentum bleeds instead of snapping.
             let (along, drop) = (dot(self.vel, wish), p.ground_decel * TICK);

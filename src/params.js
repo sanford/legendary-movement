@@ -17,6 +17,7 @@ export const SPEC = {
   groundDecel:      p('Ground', 'Deceleration', 1500, 100, 8000, 50, 'recon', 'Linear, so extra speed takes time to bleed off'),
   stepHeight:       p('Ground', 'Step height', 18, 0, 40, 1, 'game'),
   autoSprint:       p('Ground', 'Auto-sprint', 1, 0, 1, 1, 'guess', '1 = sprint whenever moving forward'),
+  sprintAnyWay:     p('Ground', 'Sprint in any direction', 0, 0, 1, 1, 'guess', '0 = forward only, as in the games. 1 = sideways and backward too: circling on the spot stays put'),
 
   gravityScale:     p('Jump', 'Gravity scale', 0.8, 0.2, 2, 0.01, 'game', '× 800 hu/s²'),
   jumpHeight:       p('Jump', 'Jump height', 60, 10, 200, 1, 'game', 'Computed at full gravity, so the real apex is higher'),

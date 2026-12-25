@@ -385,3 +385,18 @@ test('a ceiling that slopes down guides a jump under it without slowing you', ()
     assert.ok(s.pos[2] < -740 && a.last('slide')?.boost > 100, `jumped at ${from}: ended at ${s.pos[2].toFixed(0)}`);
   }
 });
+
+test('sprint any way: every direction is as fast as forward, and circling stays put', () => {
+  const circle = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+  const run = (sprintAnyWay) => {
+    const P = { ...applyPreset('Titanfall-inspired, multiplayer'), sprintAnyWay };
+    const speeds = circle.map(([forward, side]) => { const a = sim({ P }); a.run(60, { forward, side }); return Math.round(len2(a.s.vel)); });
+    const a = sim({ P });
+    const lap = () => { for (const [forward, side] of circle) a.run(12, { forward, side }); };
+    lap(); const z = a.s.pos[2]; lap();
+    return { speeds, drift: z - a.s.pos[2] };
+  };
+  assert.deepEqual([...new Set(run(1).speeds)], [260]);
+  near(run(1).drift, 0, 0.5);
+  assert.ok(run(0).drift > 30, 'forward only, as in the games, creeps forward');
+});

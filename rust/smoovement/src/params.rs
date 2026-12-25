@@ -18,6 +18,8 @@ pub struct Params {
     pub step_height: f64,
     /// Auto-sprint. 1 = sprint whenever moving forward (guess)
     pub auto_sprint: f64,
+    /// Sprint in any direction. 0 = forward only, as in the games. 1 = sideways and backward too: circling on the spot stays put (guess)
+    pub sprint_any_way: f64,
     /// Gravity scale. × 800 hu/s² (game)
     pub gravity_scale: f64,
     /// Jump height. Computed at full gravity, so the real apex is higher (game)
@@ -244,7 +246,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 117] = [
+pub const SPECS: [Spec; 118] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -252,6 +254,7 @@ pub const SPECS: [Spec; 117] = [
     Spec { name: "groundDecel", group: "Ground", label: "Deceleration", default: 1500.0, min: 100.0, max: 8000.0, step: 50.0, source: Source::Recon, note: "Linear, so extra speed takes time to bleed off" },
     Spec { name: "stepHeight", group: "Ground", label: "Step height", default: 18.0, min: 0.0, max: 40.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "autoSprint", group: "Ground", label: "Auto-sprint", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Guess, note: "1 = sprint whenever moving forward" },
+    Spec { name: "sprintAnyWay", group: "Ground", label: "Sprint in any direction", default: 0.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Guess, note: "0 = forward only, as in the games. 1 = sideways and backward too: circling on the spot stays put" },
     Spec { name: "gravityScale", group: "Jump", label: "Gravity scale", default: 0.8, min: 0.2, max: 2.0, step: 0.01, source: Source::Game, note: "× 800 hu/s²" },
     Spec { name: "jumpHeight", group: "Jump", label: "Jump height", default: 60.0, min: 10.0, max: 200.0, step: 1.0, source: Source::Game, note: "Computed at full gravity, so the real apex is higher" },
     Spec { name: "airJumps", group: "Jump", label: "Air jumps", default: 1.0, min: 0.0, max: 3.0, step: 1.0, source: Source::Game, note: "" },
@@ -374,6 +377,7 @@ impl Default for Params {
             ground_decel: 1500.0,
             step_height: 18.0,
             auto_sprint: 1.0,
+            sprint_any_way: 0.0,
             gravity_scale: 0.8,
             jump_height: 60.0,
             air_jumps: 1.0,
@@ -512,6 +516,7 @@ impl Params {
             "groundDecel" => self.ground_decel,
             "stepHeight" => self.step_height,
             "autoSprint" => self.auto_sprint,
+            "sprintAnyWay" => self.sprint_any_way,
             "gravityScale" => self.gravity_scale,
             "jumpHeight" => self.jump_height,
             "airJumps" => self.air_jumps,
@@ -636,6 +641,7 @@ impl Params {
             "groundDecel" => &mut self.ground_decel,
             "stepHeight" => &mut self.step_height,
             "autoSprint" => &mut self.auto_sprint,
+            "sprintAnyWay" => &mut self.sprint_any_way,
             "gravityScale" => &mut self.gravity_scale,
             "jumpHeight" => &mut self.jump_height,
             "airJumps" => &mut self.air_jumps,
