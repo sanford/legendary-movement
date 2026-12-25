@@ -7,7 +7,7 @@ This is our own interpretation, not a copy of either game. It is built from publ
 some guesswork, and it will differ from the real thing.
 
 **[Run the speed course](https://sanford.github.io/legendary-movement/)** or **[practice single moves](https://sanford.github.io/legendary-movement/#practice)**
-(needs a keyboard and mouse, or a gamepad)
+(needs a keyboard and mouse, or a controller)
 
 [![The neon speed course over a void: the two curved walls of the S-curve in front, with a glowing line showing the path of a run, and the rest of the loop behind](docs/speed-course.png)](https://sanford.github.io/legendary-movement/)
 
@@ -405,10 +405,12 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle. Shift goes back to
 sprinting if you switch auto-sprint off.
 
-Back buttons work without Steam in Chrome, and should in Edge and Brave. Press **Connect controller** in the menu first.
+Most controllers connect when you press a button on them. Two things need your permission first, and Chrome (Edge and Brave should
+work too). Neither needs Steam:
 
-- **Steam Controller (2026):** L5 holds crouch, R4 jumps, R5 grapples. Tried over a cable.
-- **Xbox Elite Series 2, over Bluetooth:** the lower left paddle holds crouch, with no profile on. Not tried on a real one yet.
+- **Steam Controller (2026):** press **Use a controller**, then **Connect it**. L5 holds crouch, R4 jumps, R5 grapples. Tried over a cable.
+- **Xbox Elite Series 2, over Bluetooth:** press **Turn it on** once it's connected, and the lower left paddle holds crouch, with no
+  profile on. Not tried on a real one yet.
 - **Not detected on a Mac?** Turn on your browser in System Settings, Privacy & Security, Input Monitoring. Then quit the browser
   completely and open it again.
 

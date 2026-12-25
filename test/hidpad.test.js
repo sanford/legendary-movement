@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COURSE_RULES } from '../src/course.js';
-import { controls, grappleKey } from '../src/controls.js';
+import { controls, grappleKey, padStatus } from '../src/controls.js';
 import { HidPads, readElite, readSteam } from '../src/hidpad.js';
 
 globalThis.addEventListener = () => {};
@@ -54,15 +54,32 @@ test('back buttons drive the game: hold crouches, jump and grapple fire once', (
   assert.equal(controls('pad', 'Default', '', 'elite').find((r) => r.does === 'Crouch, slide').keys[1][0], 'Lower left paddle');
 });
 
-test('connecting: a controller allowed before comes back, a refusal says what to do, unplugging lets go', async (t) => {
+test('connecting: a controller allowed before comes back, a refusal says why, unplugging lets go', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const on = {}, make = (fail) => { const d = new EventTarget(); return Object.assign(d, { vendorId: 0x28de, productId: 0x1302, opened: false, sent: [], open: async () => { if (fail) throw new Error('no'); d.opened = true; }, sendFeatureReport: async (id, b) => { d.sent.push([id, ...b.slice(0, 5)]); } }); };
-  const start = async (d) => { const said = [], h = new HidPads({ addEventListener: (k, f) => { on[k] = f; }, getDevices: async () => [d] }, (w) => said.push(w)); await h.ready; return { h, said }; };
-  const d = make(false), { h, said } = await start(d);
-  assert.match(said.at(-1), /connected/); assert.deepEqual(d.sent, [[1, 0x87, 3, 9, 0, 0]]);
+  const start = async (d, more = {}) => { const h = new HidPads({ addEventListener: (k, f) => { on[k] = f; }, getDevices: async () => (d ? [d] : []), ...more }); await h.ready; return h; };
+  const d = make(false), h = await start(d);
+  assert.ok(h.has('steam') && !h.has('elite') && !h.problem); assert.deepEqual(d.sent, [[1, 0x87, 3, 9, 0, 0]]);
   assert.equal(h.latest(), null, 'nothing heard yet');
+  assert.deepEqual(padStatus('', h), { label: 'Steam Controller: press any button', on: false, paddle: false });
   d.dispatchEvent(Object.assign(new Event('inputreport'), { reportId: 0x42, data: steam(0x40000) }));
   assert.equal(h.latest().back.hold, true);
-  on.disconnect({ device: d }); assert.equal(h.latest(), null, 'no button is left held');
-  assert.match((await start(make(true))).said.at(-1), /refused to open it.*steps below/);
+  assert.equal(padStatus(h.latest().pad.id, h).label, 'Steam Controller connected');
+  on.disconnect({ device: d }); assert.equal(h.latest(), null, 'no button is left held'); assert.equal(padStatus('', h).label, '');
+  assert.match((await start(make(true))).problem, /couldn't open it.*Quit Steam/);
+
+  let asked; const none = await start(null, { requestDevice: async (o) => { asked = o.filters; return []; } });
+  await none.connect('steam'); assert.ok(asked.every((f) => f.vendorId === 0x28de)); assert.match(none.problem, /Not in the list/);
+  await none.connect('elite'); assert.ok(asked.length === 2 && asked.every((f) => f.vendorId === 0x045e));
+});
+
+test('the menu says nothing about controllers until there is one, and offers the paddle only on an Elite over Bluetooth', () => {
+  const hid = (kind) => ({ has: (k) => k === kind }), xbox = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', elite = 'Xbox Elite (STANDARD GAMEPAD Vendor: 045e Product: 0b22)';
+  for (const h of [null, hid()]) assert.deepEqual(padStatus('', h), { label: '', on: false, paddle: false });
+  assert.deepEqual(padStatus(xbox, hid()), { label: 'Xbox controller connected', on: true, paddle: false });
+  assert.equal(padStatus('DualSense (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', null).label, 'PlayStation controller connected');
+  assert.equal(padStatus('Some Pad', null).label, 'Controller connected');
+  assert.equal(padStatus(elite, hid()).paddle, true);
+  assert.equal(padStatus(elite, hid('elite')).paddle, false, 'already on');
+  assert.equal(padStatus(elite, null).paddle, false, "the browser can't");
 });

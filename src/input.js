@@ -89,6 +89,7 @@ export class Input {
     const pad = direct?.pad ?? [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected && g.mapping === 'standard');
     this.padKind = direct?.kind ?? '';
     this.padName = pad?.id ?? '';
+    this.padOdd = !pad && [...(navigator.getGamepads?.() ?? [])].some((g) => g?.connected && g.buttons.length > 3); // there, but the browser doesn't know its layout
     if (!pad) { this.padMove = [0, 0]; this.padCrouch = false; this.padLook = 0; this.padHold = false; this.device = 'keys'; return false; }
     const was = this.padButtons, now = [...Array.from({ length: 17 }, (_, i) => !!pad.buttons[i]?.pressed), ...Object.keys(BACK).map((k) => !!direct?.back[k])], hit = (i) => now[i] && !was[i];
     this.padButtons = now;

@@ -33,3 +33,15 @@ export function controls(device, layout = 'Default', id = '', kind = '') {
 
 /** The grapple button in words, for hints. */
 export const grappleKey = (device, layout, id, kind) => controls(device, layout, id, kind).find((r) => r.does === 'Grapple').keys.map(([k]) => k.toLowerCase() === 'right mouse' ? 'right mouse' : k).join(' or ');
+
+const ELITE_BLUETOOTH = /045e.*(0b05|0b22)/i;
+const nameOf = (id) => (/steam/i.test(id) ? 'Steam Controller' : padNames(id) === PLAYSTATION ? 'PlayStation controller' : /045e|xbox|xinput/i.test(id) ? 'Xbox controller' : 'Controller');
+
+/**
+ * What the menu says about controllers. id: the gamepad in use, '' for none. hid: a HidPads, or null where the browser has no such thing.
+ * label: '' leaves the Connect button showing. paddle: offer the Elite's lower left paddle, which needs permission of its own.
+ */
+export function padStatus(id, hid) {
+  if (id) return { label: `${nameOf(id)} connected`, on: true, paddle: !!hid && ELITE_BLUETOOTH.test(id) && !hid.has('elite') };
+  return { label: hid?.has('steam') ? 'Steam Controller: press any button' : '', on: false, paddle: false };
+}

@@ -2,7 +2,7 @@ import { HU_TO_KMH, SPEC, TICK } from './params.js';
 import { add, cross, len2, norm, sub } from './world.js';
 import { buildLevel } from './level.js';
 import { WHIP, ropeMesh } from './rope.js';
-import { controls, grappleKey } from './controls.js';
+import { controls, grappleKey, padStatus } from './controls.js';
 import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
 import { beats, challengeLink, challengeText, readChallenge } from './challenge.js';
@@ -189,12 +189,28 @@ $('copy').onclick = copyTime;
 $('course').onclick = () => { startCourse(); play(); };
 $('own-rules').onchange = () => { if (race) startCourse(); };
 $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
-let padProblem = false; // the last try at connecting didn't work
-// Back buttons, for browsers that can read a controller directly.
-if (navigator.hid) {
-  input.hid = new HidPads(navigator.hid, (words) => { $('hid-note').textContent = words; padProblem = !input.hid.open.size; });
-  $('hid').onclick = () => { $('hid').blur(); input.hid.connect(); }; // blur: the Steam Controller's A can act as Enter until it's connected
-} else { $('hid').hidden = true; $('hid-note').textContent = 'Back buttons need Chrome, Edge or Brave on a computer.'; }
+// Controllers. Most connect by themselves; two need permission first. See hidpad.js
+if (navigator.hid) input.hid = new HidPads(navigator.hid);
+$('pad-steam').hidden = !input.hid; $('pad-steam-no').hidden = !!input.hid;
+$('pad-connect').onclick = () => { $('pad-help').hidden = !$('pad-help').hidden; };
+for (const kind of ['steam', 'elite']) $(`pad-${kind}`).onclick = (e) => { e.target.blur(); input.hid.connect(kind); }; // blur: the Steam Controller's A can act as Enter until it's connected
+let padShown = '';
+function showPad() {
+  const { label, on, paddle } = padStatus(input.padName, input.hid), problem = input.hid?.tried === (on ? 'elite' : 'steam') ? input.hid.problem : '', open = !$('pad-help').hidden;
+  const key = [label, paddle, problem, open, input.padOdd].join();
+  if (key === padShown) return;
+  padShown = key;
+  $('pad-status').textContent = on ? `✓ ${label}` : label;
+  $('pad-status').classList.toggle('on', on);
+  $('pad-connect').hidden = !!label;
+  if (label) $('pad-help').hidden = true;
+  $('pad-connect').setAttribute('aria-expanded', !$('pad-help').hidden);
+  $('pad-any').textContent = input.padOdd ? "Your browser can see a controller but doesn't know its buttons. Try Chrome or Edge, or another cable." : 'Press any button on your controller. Most connect by themselves.';
+  $('pad-paddle').hidden = !paddle;
+  $('pad-problem').hidden = !problem || !(paddle || open);
+  $('pad-why').textContent = problem;
+  $('pad-mac').hidden = !/Mac/.test(navigator.userAgent);
+}
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
 addEventListener('keydown', (e) => {
   if (!input.active || e.repeat) return;
@@ -446,13 +462,7 @@ function frame(now) {
   last = now;
   pickRules(); // the panel may have changed
   if (input.pollPad(dt)) { if (input.active) { document.exitPointerLock(); setActive(false); } else setActive(true); }
-  $('pad').textContent = input.padName ? `Gamepad: ${input.padName}. Start plays and pauses.` : 'No gamepad detected. Press any button on it to wake it.';
-  const state = input.padName || input.hid?.open.size ? 'on' : padProblem ? 'problem' : 'off';
-  if ($('hid-box').dataset.state !== state || !$('hid-box').dataset.ready) {
-    Object.assign($('hid-box').dataset, { state, ready: 1 });
-    $('hid-state').textContent = { on: 'Controller connected', problem: "Controller didn't connect", off: 'No controller connected' }[state];
-    $('hid-mac').hidden = state === 'on' || !navigator.hid || !/Mac/.test(navigator.userAgent);
-  }
+  showPad();
   if (input.active) {
     accumulator += dt * P.timeScale;
     while (accumulator >= TICK) { simulate(); accumulator -= TICK; }

@@ -35,25 +35,22 @@ export function readElite(report, view) {
 /** What the back buttons are called, for the controls on screen. */
 export const BACK_NAMES = { steam: { hold: 'L5', jump: 'R4', grapple: 'R5' }, elite: { hold: 'Lower left paddle' } };
 
-const MAC_HELP = 'On a Mac, follow the steps below.'; // Macs keep browsers away from these controllers until you allow it. The steps are in index.html
-const onMac = () => /Mac/.test(globalThis.navigator?.userAgent ?? '');
-
 export class HidPads {
-  /** say: called with a message for the menu whenever something changes. */
-  constructor(hid, say = () => {}) {
-    Object.assign(this, { hid, say, open: new Map() });
+  constructor(hid) {
+    Object.assign(this, { hid, open: new Map(), problem: '', tried: '' }); // problem: why the last try didn't work, in words for the menu. tried: which kind it was
     if (!hid) return;
     hid.addEventListener('connect', (e) => this.attach(e.device));
-    hid.addEventListener('disconnect', (e) => { if (this.open.delete(e.device)) this.say('Controller disconnected.'); });
+    hid.addEventListener('disconnect', (e) => this.open.delete(e.device));
     this.ready = hid.getDevices().then((list) => Promise.all(list.map((d) => this.attach(d))), () => {}); // allowed on an earlier visit
     setInterval(() => { if (document.hasFocus()) for (const d of this.open.keys()) this.quiet(d); }, 2000);
   }
 
-  /** Ask for a controller. Only works from a click. */
-  async connect() {
+  /** Ask for a 'steam' or 'elite' controller. Only works from a click. */
+  async connect(kind) {
+    this.problem = ''; this.tried = kind;
     let list;
-    try { list = await this.hid.requestDevice({ filters: FILTERS }); } catch (e) { return this.say(`Couldn't ask for a controller: ${e.message}`); }
-    if (!list.length) return this.say(`No controller chosen. If yours wasn't in the list, check that it's on and connected.${onMac() ? ` ${MAC_HELP}` : ''}`);
+    try { list = await this.hid.requestDevice({ filters: FILTERS.filter((f) => (f.vendorId === VALVE) === (kind === 'steam')) }); } catch { this.problem = "The browser couldn't ask for it. Try again."; return; }
+    if (!list.length) this.problem = "Not in the list? Check that it's on and connected.";
     for (const d of list) await this.attach(d);
   }
 
@@ -61,14 +58,19 @@ export class HidPads {
     const steam = device.vendorId === VALVE;
     if (this.open.has(device) || !FILTERS.some((f) => f.vendorId === device.vendorId && f.productId === device.productId)) return;
     try { if (!device.opened) await device.open(); } catch {
-      return this.say('Found the controller, but the computer refused to open it. Quit Steam if it is running, then try again.' + (onMac() ? ` ${MAC_HELP}` : ''));
+      this.tried = steam ? 'steam' : 'elite';
+      this.problem = `Found it, but couldn't open it.${steam ? ' Quit Steam if it is running, then try again.' : ' Try again.'}`;
+      return;
     }
-    const state = { kind: steam ? 'steam' : 'elite', now: null, when: 0 }, read = steam ? readSteam : readElite;
+    const state = { kind: steam ? 'steam' : 'elite', now: null, when: performance.now() }, read = steam ? readSteam : readElite;
     this.open.set(device, state);
+    this.problem = '';
     device.addEventListener('inputreport', (e) => { const now = read(e.reportId, e.data); if (now) Object.assign(state, { now, when: performance.now() }); });
     this.quiet(device);
-    this.say(steam ? 'Steam Controller connected. L5 holds crouch, R4 jumps, R5 grapples.' : 'Elite Series 2 connected. The lower left paddle holds crouch when no profile light is on.');
   }
+
+  /** Is one of this kind open? The Steam Controller's puck stays open while the controller itself is off, so check latest() too. */
+  has(kind) { return [...this.open.values()].some((s) => s.kind === kind); }
 
   /** The Steam Controller also acts as a mouse and keyboard. This turns that off for a few seconds; it comes back by itself. */
   quiet(device) {
