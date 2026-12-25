@@ -9,7 +9,7 @@ some guesswork, and it will differ from the real thing.
 **[Run the speed course](https://sanford.github.io/legendary-movement/)** or **[practice single moves](https://sanford.github.io/legendary-movement/#practice)**
 (needs a keyboard and mouse, or a gamepad)
 
-![A superglide in the practice world](docs/superglide.png)
+[![The neon speed course over a void: the two curved walls of the S-curve in front, with a glowing line showing the path of a run, and the rest of the loop behind](docs/speed-course.png)](https://sanford.github.io/legendary-movement/)
 
 - **Reference:** every move below, with its rules and values
 - **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
