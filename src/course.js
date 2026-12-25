@@ -15,7 +15,7 @@ const LEAD = 200;          // how far a curved wall reaches back beside the plat
 const LANE = 140;          // extra floor outside the curved walls, for running their backs
 const SIDE = 150;          // curved walls stand this far from the line
 const BEAM = [B, 90, -270]; // the grapple across the big gap
-const HOOKS = [[E, SKY + 320, 4020], [E, SKY + 330, 3330]]; // the two across the high gap
+const HOOKS = [[E, SKY + 320, 4020], [E, SKY + 330, 3370]]; // the two across the high gap. The second is near enough to catch from the first jump, for anyone who aims at it
 const HOOD = 300;          // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
 

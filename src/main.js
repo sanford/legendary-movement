@@ -11,6 +11,7 @@ import { ghost as drawGhost, pads, panel, text } from './neon.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
 import { HidPads } from './hidpad.js';
+import { GrappleAssist, targetAim } from './aim.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
 import { buildPanel, loadParams } from './panel.js';
@@ -244,18 +245,11 @@ function courseTimer() {
 }
 
 // ------------------------------------------------------------ simulate and draw
-/** Course grapple targets forgive a near miss: the look angles that hit one, if you're aiming within 12° of it. */
-function targetAim(at, yaw, pitch) {
-  const d = sub(at, add(player.pos, [0, eyeHeight(player), 0])), l = Math.hypot(...d), f = forwardVec(yaw, pitch);
-  if (l > P.grappleRange - 40 || (d[0] * f[0] + d[1] * f[1] + d[2] * f[2]) / l < Math.cos(12 * Math.PI / 180)) return null;
-  const aim = { yaw: Math.atan2(-d[0], -d[2]), pitch: Math.asin(d[1] / l) }, hit = aimGrapple(player, aim.yaw, aim.pitch, P, world);
-  return hit && Math.hypot(...sub(hit, at)) < 60 ? aim : null; // nothing in the way
-}
-
+const assist = new GrappleAssist();
 function simulate() {
   prev = [...player.pos];
   const now = input.sample();
-  if (now.grapplePressed && !player.grapple) for (const at of race?.course.targets ?? []) Object.assign(now, targetAim(at, now.yaw, now.pitch));
+  if (race) assist.apply(player, now, race.course.targets, P, world);
   step(player, now, P, world);
   if (player.stepOffset) cam.step -= player.stepOffset;
   cam.turn += player.wallTurn * P.wallFollow;
@@ -347,7 +341,7 @@ function render(alpha, dt) {
   if (race) lights(ribbon, eye, alpha);
   // Grapple targets: a ring and dot facing you. They close up and brighten when a grapple would catch there.
   if (!player.grapple) for (const point of race?.course.targets ?? []) {
-    const on = !!targetAim(point, input.yaw, input.pitch), at = add(point, norm(sub(eye, point)), 40); // clear of the beam
+    const on = !!targetAim(player, point, input.yaw, input.pitch, P, world), at = add(point, norm(sub(eye, point)), 40); // clear of the beam
     const gap = sub(at, eye), dist = Math.hypot(...gap);
     const size = Math.max(22, dist * 0.045) * (on ? 0.8 : 1 + 0.12 * Math.sin(glowTime * 5));
     const side = norm([-gap[2], 0, gap[0]]), rise = norm(cross(side, gap)), c = on ? [1, 1, 1] : [1, 0.62, 0.12];

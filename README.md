@@ -327,7 +327,7 @@ starts it 80 inches short, which is the yank. We found no published numbers for 
 turns the rope off and leaves a plain winch.
 
 A wall can keep you from ever getting close enough to its hook to arrive. So if you were being pulled in and then slide past the
-hook along its own wall, the rope lets go and you keep your speed. Otherwise it hauls you back. Our own rule, tuned by feel.
+hook along its own wall, or up over the top of it, the rope lets go and you keep your speed. Otherwise it hauls you back. Our own rule, tuned by feel.
 
 Let go and your forward speed is all yours. Land running and it eases down to a sprint; land crouched and you carry it into a
 slide. Only the climb is trimmed: 30% of the upward speed the grapple added eases off, at the rate extra speed does when

@@ -2,9 +2,11 @@
 // See conformance/README.md for the format.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { PART, PATH, buildCourse } from '../src/course.js';
 import { buildLevel } from '../src/level.js';
 import { createPlayer, emptyInput, stateName, step } from '../src/movement.js';
 import { PRESETS, applyPreset } from '../src/params.js';
+import { along } from '../src/path.js';
 import { World, box, hood } from '../src/world.js';
 import { CLIPS, TF, floor, gauntletBot } from './scenes.mjs';
 
@@ -44,6 +46,14 @@ function fuzz(seed, yaw) {
   };
 }
 
+/** The first bend of the speed course, hooked near the top of its outside face. */
+function upTheBack() {
+  const at = (deg, left) => along(PATH, PART.bend, deg * Math.PI / 180 * PATH.segs[PART.bend].r, left), [x, z, yaw] = at(20, 312), [hx, hz] = at(34, 162);
+  const aim = { yaw: Math.atan2(x - hx, z - hz), pitch: Math.atan2(260, Math.hypot(hx - x, hz - z)) };
+  const near = (b) => Math.hypot((b.min[0] + b.max[0]) / 2 - hx, (b.min[2] + b.max[2]) / 2 - hz) < 400;
+  return { brushes: buildCourse().brushes.filter(near), pos: [x, -320, z], vel: [-Math.sin(yaw) * 250, 0, -Math.cos(yaw) * 250], input: (s, i) => ({ ...aim, grapplePressed: i === 0 }) };
+}
+
 export function build() {
   const practice = buildLevel(), runs = [];
   for (const [name, c] of Object.entries(CLIPS)) {
@@ -62,6 +72,7 @@ export function build() {
     record({ name: 'grapple past a hook on the wall beside you', preset: TF, brushes: [floor, box(72, 0, -2000, 24, 2000, 6000)], pos: [0, 600, 0], vel: [0, 0, -500], ticks: 120, input: (s, i) => ({ forward: 1, yaw: i ? 0 : -0.2, grapplePressed: i === 0 }) }),
     record(at(4, { name: 'grapple along a curved wall', preset: 'Forgiving', pos: [2200, 60, -900], vel: [260, 200, -350], ticks: 200, input: (s, i) => ({ forward: 1, yaw: i < 40 ? -0.4 : i === 40 ? Math.atan2(-s.vel[0], -s.vel[2]) - 0.12 : Math.atan2(-s.vel[0], -s.vel[2]), pitch: 0.1, grapplePressed: i === 40 }) })),
     record({ name: 'grapple past a hook in the open', preset: TF, brushes: [floor, box(0, 900, -300, 60, 60, 60)], pos: [0, 600, 0], vel: [0, 0, -500], ticks: 120, input: (s, i) => ({ forward: 1, pitch: i ? 0 : 0.767, grapplePressed: i === 0 }) }),
+    record({ name: 'grapple up the back of a curved wall and over the top', preset: 'Forgiving', ...upTheBack(), ticks: 120 }),
     ...[[13, 13], [14, 17], [2, 3], [99, 14]].map(([j, c], n) => record({ ...CLIPS.superglide, name: `superglide miss ${n + 1}`, preset: TF, brushes: [floor, ...CLIPS.superglide.brushes], pos: [0, 0, 0], ticks: 130,
       input: (s, i, m) => { if (s.mantle || m.t) m.t = (m.t ?? 0) + 1; return { forward: 1, jumpPressed: i === 40 || m.t === j, crouch: m.t >= c }; } })),
   );

@@ -39,7 +39,7 @@ export function createPlayer(pos = [0, 0, 0]) {
     wall: null,                 // { normal, startTick } while wall-running
     lastWall: null,             // { normal, y } since last touching ground
     wallCoyoteUntil: -1, wallLift: true,
-    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, entryRise, rope, closing, slowTicks, blockedTicks }
+    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, entryRise, rope, closing, reeled, slowTicks, blockedTicks }
     grappleReadyTick: 0,
     launch: 0,                  // upward speed from the last grapple still to ease off
     mantle: null,
@@ -759,7 +759,7 @@ function grappleInput(ctx) {
     if (s.tick < s.grappleReadyTick) return;
     const point = aimGrapple(s, input.yaw, input.pitch, P, world);
     if (!point) { emit('grapple miss'); return; }
-    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, entryRise: 0, rope: 0, closing: false, slowTicks: 0, blockedTicks: 0 };
+    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, entryRise: 0, rope: 0, closing: false, reeled: false, slowTicks: 0, blockedTicks: 0 };
   }
   const g = s.grapple;
   if (g && g.attachTick == null && s.tick - g.startTick >= g.travel) {
@@ -803,7 +803,11 @@ function grappleMove(ctx) {
   // The wall can keep you from ever reaching the hook. Once you slide past it, let go, or the rope hauls you back the way you came.
   const closing = dot(s.vel, norm([now[0], 0, now[2]]));
   if (closing > 100) g.closing = true;
-  const passed = g.closing && against && closing < -100 && dot(s.vel, now) < 0;
+  // The same goes for being pulled up over the top of it.
+  const toward = dot(s.vel, norm(now));
+  if (toward > 100) g.reeled = true;
+  const over = g.reeled && now[1] < 0 && s.vel[1] > 0 && toward < -100;
+  const passed = against && toward < 0 && (over || (g.closing && closing < -100));
   const from = add(s.pos, [0, eyeHeight(s), 0]);
   const los = world.trace(from, add(from, sub(g.point, from), 0.95));
   g.blockedTicks = los.fraction < 1 ? g.blockedTicks + 1 : 0;
@@ -815,7 +819,7 @@ function grappleMove(ctx) {
     if (speed) s.vel = scale(s.vel, kept / speed);
     s.vel[1] = Math.max(s.vel[1], Math.min(s.vel[1] + P.grappleDetachUp, P.grappleDetachUp));
   }
-  if (arrived || passed || dot(s.vel, norm(now)) < -500 || g.slowTicks * TICK > 1.5 || g.blockedTicks > 12 || nowDist > P.grappleRange * 1.3) {
+  if (arrived || passed || toward < -500 || g.slowTicks * TICK > 1.5 || g.blockedTicks > 12 || nowDist > P.grappleRange * 1.3) {
     endGrapple(ctx);
     emit('grapple end', { reason: arrived ? 'arrived' : passed ? 'passed' : 'broke' });
   }
