@@ -247,3 +247,24 @@ test('holding crouch against a wall in the air keeps your speed along it, instea
   for (let i = 0; i < 20; i++) { step(s, { ...emptyInput(), forward: 1, crouch: true }, COURSE_RULES, world); assert.equal(s.wall, null); }
   assert.ok(len2(s.vel) > 850, `slowed to ${len2(s.vel).toFixed(0)}`);
 });
+
+test('running over the join between a straight wall and its bend never costs speed, front or back', () => {
+  for (const [name, part, y] of [['first bend', PART.bend, -400], ['S-curve', PART.sLeft, -60], ['broken wall', PART.sky, 640]]) for (const back of [false, true]) {
+    const side = Math.sign(PATH.segs[part].turn), before = PATH.segs[part - 1], f = forwardVec(before.yaw), left = [f[2], 0, -f[0]];
+    let crossed = 0;
+    for (const d of [190, 130, 70]) for (const speed of [260, 420, 800]) for (const off of [-0.2, 0, 0.2]) for (const follow of [0, 1]) for (const up of [0, 200]) {
+      const [x, z] = along(PATH, part - 1, before.len - d, (150 + (back ? 40 : -40)) * side), s = createPlayer([x, y + 60, z]);
+      const q = (back ? -150 : 150) * side;
+      s.vel = [f[0] * speed + left[0] * q, up, f[2] * speed + left[2] * q];
+      let yaw = before.yaw + off * side;
+      for (let i = 0; i < 90; i++) {
+        const was = len2(s.vel), on = !!s.wall;
+        step(s, { ...emptyInput(), forward: 1, yaw }, COURSE_RULES, world);
+        yaw += s.wallTurn * follow;
+        assert.ok(!on || len2(s.vel) > was * 0.75, `${name} ${back ? 'back' : 'front'}: ${was.toFixed(0)} to ${len2(s.vel).toFixed(0)} at ${s.pos.map(Math.round)}`);
+        if (on && route(s.pos).part === part) { crossed++; break; }
+      }
+    }
+    assert.ok(crossed > 80, `${name}: only ${crossed} runs crossed the join`);
+  }
+});

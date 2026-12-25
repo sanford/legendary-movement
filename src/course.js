@@ -45,12 +45,12 @@ function arc(part, from, to, left, y, w, h, kind) {
   });
 }
 
-/** The straight start of a curved wall. It stands beside the platform, so you pick a side before you jump. */
-function lead(part, y) {
-  const g = PATH.segs[part], before = PATH.segs[part - 1], step = Math.abs(g.turn) / Math.ceil(Math.abs(g.turn) / RAD / 5 - 1e-9);
+/** The straight start of a curved wall that runs round to `to` degrees. It stands beside the platform, so you pick a side before you jump. */
+function lead(part, to, y) {
+  const g = PATH.segs[part], before = PATH.segs[part - 1], step = to / Math.ceil(to / 5) * RAD; // the same pieces as arc()
   const out = ((g.r + SIDE) / Math.cos(step / 2) - g.r) * Math.sign(g.turn); // in line with the corner of the bend's first piece, so there's no lip to catch on
   const [x, z] = along(PATH, part - 1, before.len - LEAD / 2, out);
-  const piece = box(x, y, z, 24, 600, LEAD + 2, 'wall', before.yaw);
+  const piece = box(x, y, z, 24.12, 600, LEAD + 2, 'wall', before.yaw); // a hair thicker than the bend, so the join never has an edge facing you
   piece.seams = [5];
   return piece;
 }
@@ -103,7 +103,7 @@ export function buildCourse() {
     slab(A, LOW, -3100, -3350), slab(A - LANE / 2, LOW, -3600, BEND_1, 400 + LANE),
 
     // 3 Curved wall over the void, with one island halfway
-    lead(PART.bend, LOW - 150), ...arc(PART.bend, 0, 74, SIDE, LOW - 150, 24, 600, 'wall'),
+    lead(PART.bend, 74, LOW - 150), ...arc(PART.bend, 0, 74, SIDE, LOW - 150, 24, 600, 'wall'),
     ...arc(PART.bend, 79, 109, LANE / 2 - 20, LOW - 64, 360 + LANE, 64, 'floor'), ...arc(PART.bend, 101, 176, SIDE, LOW - 150, 24, 600, 'wall'),
 
     // 4 Kick corridor: left, right, left. No wall reaches across alone
@@ -121,13 +121,13 @@ export function buildCourse() {
     slab(B + 400, -190, -640, -500, 180), slab(B + 330, -130, -360, -190, 180),
 
     // 7 S-curve: a wall on the right, then kick across to one on the left. No floor at all
-    lead(PART.sLeft, OVER - 150), ...arc(PART.sLeft, 0, 80, -SIDE, OVER - 150, 24, 600, 'wall'), ...arc(PART.sRight, 8, 90, SIDE, OVER - 150, 24, 640, 'wall'),
+    lead(PART.sLeft, 80, OVER - 150), ...arc(PART.sLeft, 0, 80, -SIDE, OVER - 150, 24, 600, 'wall'), ...arc(PART.sRight, 8, 90, SIDE, OVER - 150, 24, 640, 'wall'),
 
     // 8 Launch pads: up to the high road in two throws, or in one if you make the ring
     slab(D, OVER, S_END, 2960), slab(D, HALFWAY, 3540, 3960, 340), slab(D, SKY, 4480, TOP - 200), slab(D + LANE / 2, SKY, TOP - 200, TOP, 400 + LANE),
 
     // 9 Broken wall: kick off before each gap, and the bend carries you back out to the next piece
-    lead(PART.sky, SKY - 150), ...[[0, 46], [62, 110], [126, 178]].flatMap(([from, to]) => arc(PART.sky, from, to, SIDE, SKY - 150, 24, 640, 'wall')),
+    lead(PART.sky, 46, SKY - 150), ...[[0, 46], [62, 110], [126, 178]].flatMap(([from, to]) => arc(PART.sky, from, to, SIDE, SKY - 150, 24, 640, 'wall')),
 
     // 10 Twin hooks: let go of the first in time to catch the second
     slab(E, SKY, TOP, 4500), ...HOOKS.map(([x, y, z]) => box(x, y - 20, z, 420, 40, 60, 'hook')), slab(E, SKY, 2960, S_END), ramp(E, SKY - 200, 2960, 3260, 400, 200), // a sloped lip, so coming in low doesn't stop you dead
