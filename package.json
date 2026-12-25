@@ -1,0 +1,13 @@
+{
+  "name": "smoovement",
+  "version": "0.1.0",
+  "description": "First-person movement inspired by Titanfall and Apex Legends: documented, tested, and free to use",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node --test",
+    "params": "node scripts/export-params.mjs"
+  }
+}

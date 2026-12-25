@@ -1,0 +1,91 @@
+// Convex-brush world with Quake-style swept box traces. Y is up, forward at yaw 0 is -Z.
+const EPS = 1 / 32;
+
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const scale = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+export const len = (a) => Math.hypot(a[0], a[1], a[2]);
+export const len2 = (a) => Math.hypot(a[0], a[2]);
+export const norm = (a) => { const l = len(a); return l > 1e-9 ? scale(a, 1 / l) : [0, 0, 0]; };
+export const flat = (a) => [a[0], 0, a[2]];
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+function brush(faces, kind) {
+  const pts = faces.flatMap((f) => f.pts);
+  const min = [0, 1, 2].map((i) => Math.min(...pts.map((q) => q[i])));
+  const max = [0, 1, 2].map((i) => Math.max(...pts.map((q) => q[i])));
+  const planes = faces.map((f) => ({ n: f.n, d: dot(f.n, f.pts[0]) }));
+  // Axial bevels stop an expanded box from catching on phantom corners.
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
+    const n = [0, 0, 0]; n[i] = s;
+    if (!planes.some((q) => dot(q.n, n) > 0.9999)) planes.push({ n, d: s > 0 ? max[i] : -min[i] });
+  }
+  return { faces, planes, min, max, kind };
+}
+
+/** Box by centre-of-base position and full size, optionally turned about Y (radians). */
+export function box(x, y, z, w, h, d, kind = 'floor', yaw = 0) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (lx, ly, lz) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
+  const dir = (lx, ly, lz) => [lx * c + lz * s, ly, -lx * s + lz * c];
+  const a = w / 2, b = d / 2;
+  return brush([
+    { n: [0, 1, 0], pts: [at(-a, h, b), at(a, h, b), at(a, h, -b), at(-a, h, -b)] },
+    { n: [0, -1, 0], pts: [at(-a, 0, -b), at(a, 0, -b), at(a, 0, b), at(-a, 0, b)] },
+    { n: dir(1, 0, 0), pts: [at(a, 0, b), at(a, 0, -b), at(a, h, -b), at(a, h, b)] },
+    { n: dir(-1, 0, 0), pts: [at(-a, 0, -b), at(-a, 0, b), at(-a, h, b), at(-a, h, -b)] },
+    { n: dir(0, 0, 1), pts: [at(-a, 0, b), at(a, 0, b), at(a, h, b), at(-a, h, b)] },
+    { n: dir(0, 0, -1), pts: [at(a, 0, -b), at(-a, 0, -b), at(-a, h, -b), at(a, h, -b)] },
+  ], kind);
+}
+
+/** Ramp of width w centred on x, full height h at zHigh falling to y at zLow. */
+export function ramp(x, y, zHigh, zLow, w, h, kind = 'ramp') {
+  const l = x - w / 2, r = x + w / 2, run = zLow - zHigh, t = y + h, sgn = Math.sign(run);
+  return brush([
+    { n: norm([0, Math.abs(run), h * sgn]), pts: [[l, y, zLow], [r, y, zLow], [r, t, zHigh], [l, t, zHigh]] },
+    { n: [0, -1, 0], pts: [[l, y, zHigh], [r, y, zHigh], [r, y, zLow], [l, y, zLow]] },
+    { n: [0, 0, -sgn], pts: [[l, y, zHigh], [r, y, zHigh], [r, t, zHigh], [l, t, zHigh]] },
+    { n: [1, 0, 0], pts: [[r, y, zHigh], [r, y, zLow], [r, t, zHigh]] },
+    { n: [-1, 0, 0], pts: [[l, y, zHigh], [l, y, zLow], [l, t, zHigh]] },
+  ], kind);
+}
+
+export class World {
+  constructor(brushes) { this.brushes = brushes; }
+
+  /** Sweep a box (offsets mins/maxs from the point) from s to e. */
+  trace(s, e, mins = [0, 0, 0], maxs = [0, 0, 0]) {
+    const out = { fraction: 1, normal: null, startSolid: false, brush: null, end: e };
+    const lo = [0, 1, 2].map((i) => Math.min(s[i], e[i]) + mins[i] - 1);
+    const hi = [0, 1, 2].map((i) => Math.max(s[i], e[i]) + maxs[i] + 1);
+    for (const b of this.brushes) {
+      if (lo[0] > b.max[0] || hi[0] < b.min[0] || lo[1] > b.max[1] || hi[1] < b.min[1] || lo[2] > b.max[2] || hi[2] < b.min[2]) continue;
+      let enter = -1, leave = 1, normal = null, startOut = false, endOut = false, miss = false;
+      for (const { n, d } of b.planes) {
+        const dist = d - (n[0] * (n[0] > 0 ? mins[0] : maxs[0]) + n[1] * (n[1] > 0 ? mins[1] : maxs[1]) + n[2] * (n[2] > 0 ? mins[2] : maxs[2]));
+        const d1 = dot(n, s) - dist, d2 = dot(n, e) - dist;
+        if (d1 > 0) startOut = true;
+        if (d2 > 0) endOut = true;
+        if (d1 > 0 && (d2 >= EPS || d2 >= d1)) { miss = true; break; }
+        if (d1 <= 0 && d2 <= 0) continue;
+        if (d1 > d2) {
+          const f = Math.max(0, (d1 - EPS) / (d1 - d2));
+          if (f > enter) { enter = f; normal = n; }
+        } else {
+          leave = Math.min(leave, (d1 + EPS) / (d1 - d2));
+        }
+      }
+      if (miss) continue;
+      if (!startOut) {
+        out.startSolid = true;
+        if (!endOut) { out.fraction = 0; out.brush = b; }
+        continue;
+      }
+      if (enter > -1 && enter < leave && enter < out.fraction) { out.fraction = enter; out.normal = normal; out.brush = b; }
+    }
+    out.end = out.fraction === 1 ? [...e] : add(s, sub(e, s), out.fraction);
+    return out;
+  }
+}

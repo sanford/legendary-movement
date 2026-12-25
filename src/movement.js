@@ -1,0 +1,742 @@
+// The movement core. No rendering, no DOM, no clock: step(player, input, params, world) advances one
+// fixed tick, so the same inputs always give the same run. That makes it testable, replayable and
+// reusable in any game built on top.
+import { TICK } from './params.js';
+import { add, cross, dot, flat, len, len2, norm, scale, sub } from './world.js';
+
+const GRAVITY = 800;
+const MIN = [-16, 0, -16];
+const STAND = 72, CROUCH = 47;
+const GROUND_NORMAL = 0.7;   // steeper than ~45° is not ground
+const WALL_NORMAL = 0.3;     // |normal.y| below this can be wall-run
+const FACING = 0.7;          // cos 45.57°: how squarely you must look at a wall to climb it
+const REGRAB = 0.9;          // cos 25.84°: walls turned less than this count as the same wall
+const PULL_HEIGHT = 40;      // grapple pulls from the chest
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const remap = (v, a, b, c, d) => (b <= a ? (v < a ? c : d) : lerp(c, d, clamp((v - a) / (b - a), 0, 1)));
+const maxs = (s) => [16, s.ducked ? CROUCH : STAND, 16];
+export const eyeHeight = (s) => (s.ducked ? 38 : 60);
+
+export const forwardVec = (yaw, pitch = 0) => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+export const rightVec = (yaw) => [Math.cos(yaw), 0, -Math.sin(yaw)];
+
+export const emptyInput = () => ({
+  yaw: 0, pitch: 0, forward: 0, side: 0,   // move axes, -1..1
+  jumpPressed: false, crouch: false, sprint: false, grapplePressed: false,
+  lurch: false,                            // a movement KEY went down this tick (sticks never lurch)
+});
+
+export function createPlayer(pos = [0, 0, 0]) {
+  return {
+    pos: [...pos], vel: [0, 0, 0], tick: 0,
+    grounded: false, ducked: false, sliding: false,
+    airJumps: 0, jumpBuffer: 0, coyoteUntil: -1, jumpTick: -1e6, landTick: -1e6,
+    slideReadyTick: 0,
+    wall: null,                 // { normal, startTick } while wall-running
+    lastWall: null,             // { normal, y } since last touching ground
+    wallCoyoteUntil: -1, wallLift: true,
+    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, slowTicks, blockedTicks }
+    grappleReadyTick: 0,
+    mantle: null,
+    climb: null,                // { normal, startTick, y } while climbing
+    lastClimb: null,            // { normal, y } since last touching ground
+    climbBase: pos[1],          // climb zones are measured from here: normally your last footing
+    fatigued: false, crouchWas: false, glideJumpTick: -1e6,
+    stepOffset: 0,              // vertical snap this tick, so a camera can smooth it
+    events: [],
+  };
+}
+
+export const stateName = (s) => s.mantle ? 'mantle' : s.climb ? 'climb' : s.grapple?.attachTick != null ? 'grapple' : s.wall ? 'wall run'
+  : s.sliding && s.grounded ? 'slide' : !s.grounded ? 'air' : s.ducked ? 'crouch' : 'ground';
+
+export function step(s, input, P, world) {
+  advance(s, input, P, world);
+  s.crouchWas = input.crouch;
+  if (s.grounded || s.pos[1] < s.climbBase) s.climbBase = s.pos[1];
+  return s;
+}
+
+function advance(s, input, P, world) {
+  s.tick++;
+  s.events = [];
+  s.stepOffset = 0;
+  const ticks = (sec) => Math.round(sec / TICK);
+  const emit = (type, data = {}) => s.events.push({ type, tick: s.tick, speed: len2(s.vel), ...data });
+  const forward = forwardVec(input.yaw), right = rightVec(input.yaw);
+  const wishRaw = add(scale(forward, input.forward), right, input.side);
+  const wishAmount = Math.min(1, len(wishRaw));
+  const wish = norm(wishRaw);
+  const crouchPressed = input.crouch && !s.crouchWas;
+  const ctx = { s, input, P, world, emit, ticks, forward, right, wish, wishAmount, crouchPressed };
+
+  if (s.mantle) return mantleMove(ctx);
+
+  duck(ctx);
+  grappleInput(ctx);
+  jump(ctx);
+
+  if (s.sliding && s.grounded) slideForces(ctx);
+  endSlideIfDone(ctx);
+
+  const gravity = GRAVITY * P.gravityScale * gravityFactor(ctx);
+  const wasGrounded = s.grounded;
+  if (!s.grounded) s.vel[1] -= gravity * TICK * 0.5;
+
+  if (s.grapple?.attachTick != null) grappleMove(ctx);
+  else if (s.climb) climbMove(ctx);
+  else if (s.wall) wallMove(ctx);
+  else if (s.grounded) groundMove(ctx);
+  else airMove(ctx);
+
+  if (!s.grounded && !wasGrounded) s.vel[1] -= gravity * TICK * 0.5;
+  categorize(ctx, wasGrounded);
+  if (s.jumpBuffer > 0) s.jumpBuffer--;
+}
+
+// ---------------------------------------------------------------- shared helpers
+
+function trace(ctx, from, to) { return ctx.world.trace(from, to, MIN, maxs(ctx.s)); }
+
+/** Accelerate toward wish without ever raising total speed beyond max(wishSpeed, current). */
+function accelCapped(vel, wish, wishSpeed, accel) {
+  if (wishSpeed - dot(vel, wish) <= 0) return vel;
+  const cap = Math.max(wishSpeed, len(vel));
+  const v = add(vel, wish, accel * TICK), l = len(v);
+  return l > cap ? scale(v, cap / l) : v;
+}
+
+/** Quake-style accelerate: only the component along wish is capped. */
+function accelAlong(vel, wish, wishSpeed, accel) {
+  const room = wishSpeed - dot(vel, wish);
+  return room <= 0 ? vel : add(vel, wish, Math.min(room, accel * TICK));
+}
+
+const clip = (v, n) => add(v, n, -Math.min(0, dot(v, n)));
+
+/** Move with velocity, sliding along whatever is hit. onHit may return true to stop. */
+function slideMove(ctx, onHit) {
+  const { s } = ctx;
+  const primal = [...s.vel];
+  const planes = [];
+  let base = [...s.vel], left = TICK;
+  for (let bump = 0; bump < 4 && len(s.vel) > 0.01; bump++) {
+    const t = trace(ctx, s.pos, add(s.pos, s.vel, left));
+    if (t.fraction === 0 && !t.normal) { s.vel = [0, 0, 0]; return; } // embedded
+    if (t.fraction > 0) { s.pos = t.end; base = [...s.vel]; if (t.fraction === 1) return; }
+    left *= 1 - t.fraction;
+    if (onHit?.(t.normal)) return;
+    if (t.fraction > 0) planes.length = 0;
+    planes.push(t.normal);
+    let next = null;
+    for (const n of planes) {
+      const v = clip(base, n);
+      if (planes.every((m) => dot(v, m) >= -0.01)) { next = v; break; }
+    }
+    if (!next && planes.length === 2) { const d = norm(cross(planes[0], planes[1])); next = scale(d, dot(d, base)); }
+    s.vel = next ?? [0, 0, 0];
+    if (dot(s.vel, primal) <= 0) { s.vel = [0, s.vel[1], 0]; return; }
+  }
+}
+
+/** Bend horizontal momentum toward wish. Used by lurch and the double jump. */
+function redirect(s, wish, from, maxDelta, strength, targetSpeed) {
+  if (!len(wish)) return;
+  const target = scale(norm(add(scale(from, 1 - strength), wish, targetSpeed * strength)), targetSpeed);
+  let delta = sub(target, from);
+  if (len(delta) > maxDelta) delta = scale(norm(delta), maxDelta);
+  s.vel = add(s.vel, delta);
+}
+
+// ---------------------------------------------------------------- crouch and slide
+
+function duck(ctx) {
+  const { s, input, emit, crouchPressed } = ctx;
+  const late = s.tick - s.glideJumpTick;
+  if (crouchPressed && late <= 8) { emit('superglide miss', { why: `crouch ${late} ticks after jump` }); s.glideJumpTick = -1e6; }
+  if (input.crouch) {
+    const pressed = !s.ducked;
+    s.ducked = true;
+    if (pressed && s.grounded) startSlide(ctx);
+  } else if (s.ducked && !s.sliding) {
+    if (!ctx.world.trace(s.pos, s.pos, MIN, [16, STAND, 16]).startSolid) s.ducked = false;
+  }
+}
+
+function startSlide({ s, P, emit, ticks }) {
+  const speed = len2(s.vel);
+  if (s.sliding || speed < P.slideStartSpeed) return;
+  s.sliding = true;
+  let boost = 0;
+  if (s.tick >= s.slideReadyTick) {
+    boost = clamp(P.slideBoostCap - speed, 0, P.slideBoost);
+    const k = (speed + boost) / speed;
+    s.vel[0] *= k; s.vel[2] *= k;
+  }
+  // Every slide restarts the timer, so spamming slides never earns another boost.
+  s.slideReadyTick = s.tick + ticks(P.slideCooldown);
+  emit('slide', { boost });
+}
+
+function slideForces(ctx) {
+  const { s, input, P, wish, world } = ctx;
+  const speed = len2(s.vel);
+  const braking = (len(wish) && dot(s.vel, wish) < 0) || (!input.crouch && speed > P.slideStandSpeed);
+  const kept = Math.max(0, speed * P.slideDecay ** TICK - (braking ? P.slideBrake : P.slideDecel) * TICK);
+  const k = speed > 0.1 ? kept / speed : 0;
+  s.vel[0] *= k; s.vel[2] *= k;
+  const g = world.trace(s.pos, add(s.pos, [0, -4, 0]), MIN, maxs(s));
+  if (g.normal) {
+    const f = g.normal[1] * GRAVITY * P.gravityScale * P.slideSlope * TICK;
+    s.vel[0] += g.normal[0] * f; s.vel[2] += g.normal[2] * f;
+  }
+}
+
+function endSlideIfDone({ s, input, P }) {
+  if (!s.sliding) return;
+  const speed = len2(s.vel);
+  if (!s.grounded || speed < P.slideStopSpeed || (!input.crouch && speed <= P.slideStandSpeed)) s.sliding = false;
+}
+
+// ---------------------------------------------------------------- jumping
+
+function jump(ctx) {
+  const { s, input, P, emit } = ctx;
+  if (input.jumpPressed) s.jumpBuffer = P.jumpBufferTicks + 1;
+  if (!s.jumpBuffer) return;
+
+  if (s.grapple) { // jump lets go and keeps all momentum
+    if (s.grapple.attachTick != null) emit('release');
+    endGrapple(ctx);
+    s.jumpBuffer = 0;
+    return;
+  }
+  if (s.climb) return climbJump(ctx);
+  if (s.wall || s.tick <= s.wallCoyoteUntil) return wallJump(ctx);
+  if (s.grounded || s.tick <= s.coyoteUntil) return groundJump(ctx);
+  if (!input.jumpPressed || s.airJumps <= 0) return;
+  // Pressed a hair early? Save the press for the surface instead of spending the double jump.
+  if (P.jumpBufferTicks > 0) {
+    const t = trace(ctx, s.pos, add(s.pos, s.vel, P.jumpBufferTicks * TICK));
+    if (t.normal && (t.normal[1] > GROUND_NORMAL || canClimb(ctx, t.normal, t.end) || canWallRun(ctx, t.normal, t.end))) return;
+  }
+  airJump(ctx);
+}
+
+function tookOff(s) {
+  s.grounded = false; s.sliding = false; s.jumpBuffer = 0; s.coyoteUntil = -1; s.wallCoyoteUntil = -1;
+  s.jumpTick = s.tick; s.wallLift = true;
+}
+
+function groundJump({ s, P, emit }) {
+  let height = s.sliding ? P.slideJumpHeight : P.jumpHeight;
+  const sinceLand = (s.tick - s.landTick) * TICK;
+  const hop = sinceLand < P.skipTime;
+  if (P.jumpFatigue) {
+    if (s.fatigued) height = Math.min(height, remap(sinceLand, 0.15, 0.75, 16.3, P.jumpHeight));
+    s.fatigued = true;
+  } else if (hop) {
+    height *= P.skipHeightFrac;
+    const speed = len2(s.vel);
+    if (speed > P.skipSpeedRetain) {
+      const k = Math.max(P.skipSpeedRetain, speed - P.skipSpeedLoss) / speed;
+      s.vel[0] *= k; s.vel[2] *= k;
+    }
+  }
+  const type = hop ? 'hop' : s.sliding ? 'slide jump' : 'jump';
+  s.vel[1] = Math.sqrt(2 * height * GRAVITY);
+  tookOff(s);
+  emit(type);
+}
+
+function airJump({ s, P, wish, emit }) {
+  s.airJumps--;
+  const full = Math.sqrt(2 * P.airJumpHeight * GRAVITY);
+  if (s.vel[1] > 0 && s.vel[1] ** 2 >= (1 - P.airJumpMinFrac) * full ** 2) s.vel[1] += Math.sqrt(P.airJumpMinFrac) * full;
+  else s.vel[1] = full;
+  const h = flat(s.vel);
+  redirect(s, wish, scale(norm(h), Math.min(len(h), P.airJumpHorz)), 2 * P.airJumpHorz, 1, P.airJumpHorz);
+  s.jumpBuffer = 0; s.jumpTick = s.tick; s.wallLift = true;
+  emit('double jump');
+}
+
+// ---------------------------------------------------------------- ground and air
+
+function groundMove(ctx) {
+  const { s, input, P, wish, wishAmount } = ctx;
+  s.vel[1] = 0;
+  if (s.sliding) {
+    if (len(wish)) s.vel = accelCapped(s.vel, wish, len(s.vel), P.slideSteer);
+  } else {
+    const sprinting = !s.ducked && input.forward > 0.5 && (input.sprint || P.autoSprint);
+    const max = (s.ducked ? P.crouchSpeed : sprinting ? P.sprintSpeed : P.walkSpeed) * wishAmount;
+    // Linear friction. Along your input it only bites above top speed, so momentum bleeds instead of snapping.
+    const along = dot(s.vel, wish), drop = P.groundDecel * TICK;
+    if (along > max || !len(wish)) {
+      const l = len(s.vel);
+      s.vel = l ? scale(s.vel, Math.max(0, l - drop) / l) : s.vel;
+    } else {
+      const keep = scale(wish, along), perp = sub(s.vel, keep), l = len(perp);
+      s.vel = l ? add(keep, perp, Math.max(0, l - drop) / l) : keep;
+    }
+    s.vel = accelCapped(s.vel, wish, max, P.groundAccel);
+  }
+  stepMove(ctx);
+}
+
+function stepMove(ctx) {
+  const { s, P } = ctx;
+  if (len(s.vel) < 0.01) return;
+  const start = [...s.pos], vel = [...s.vel];
+  slideMove(ctx);
+  const low = { pos: s.pos, vel: s.vel };
+
+  s.pos = trace(ctx, start, add(start, [0, P.stepHeight, 0])).end;
+  s.vel = vel;
+  slideMove(ctx);
+  const down = trace(ctx, s.pos, add(s.pos, [0, -P.stepHeight, 0]));
+  if (!down.startSolid) s.pos = down.end;
+  const far = (q) => (q[0] - start[0]) ** 2 + (q[2] - start[2]) ** 2;
+  if ((down.normal && down.normal[1] < GROUND_NORMAL) || far(low.pos) >= far(s.pos)) { s.pos = low.pos; s.vel = low.vel; }
+  s.vel[1] = 0;
+
+  // Stay glued when running down slopes and steps.
+  const snap = trace(ctx, s.pos, add(s.pos, [0, -P.stepHeight, 0]));
+  if (snap.fraction < 1 && !snap.startSolid && snap.normal[1] >= GROUND_NORMAL) {
+    s.pos = snap.end;
+    const rise = s.pos[1] - start[1], flatGround = snap.normal[1] > 0.99;
+    if (flatGround && Math.abs(rise) > 1) {
+      s.stepOffset = rise;
+      if (s.sliding && rise > 0) {
+        const speed = len2(s.vel), k = speed ? Math.max(0, speed - rise * P.slideStepLoss) / speed : 0;
+        s.vel[0] *= k; s.vel[2] *= k;
+      }
+    }
+  }
+}
+
+function airMove(ctx) {
+  const { s, input, P, wish, wishAmount } = ctx;
+  if (len(wish)) {
+    // The heart of air strafing: only speed ALONG your input is capped, so input at right angles
+    // to your motion keeps adding speed while you turn.
+    const max = Math.min(P.airSpeedCap, P.sprintSpeed * wishAmount);
+    if (dot(s.vel, wish) < max) s.vel = accelAlong(s.vel, wish, max, P.airAccel);
+    else {
+      const h = accelCapped(flat(s.vel), wish, len2(s.vel), P.airRedirect);
+      s.vel = [h[0], s.vel[1], h[2]];
+    }
+    if (input.lurch) lurch(ctx);
+  }
+  slideMove(ctx, (n) => tryMantle(ctx, n) || tryClimb(ctx, n) || tryWallRun(ctx, n));
+}
+
+function lurch({ s, P, wish, emit }) {
+  const strength = P.lurchStrength * remap((s.tick - s.jumpTick) * TICK, P.lurchFullUntil, P.lurchZeroAt, 1, 0);
+  if (strength <= 0) return;
+  const h = flat(s.vel), before = Math.atan2(h[0], h[2]);
+  redirect(s, wish, h, P.lurchMax * P.sprintSpeed, strength, len(h));
+  let turn = Math.atan2(s.vel[0], s.vel[2]) - before;
+  turn = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 180 / Math.PI;
+  if (turn > 3) emit('lurch', { turn });
+}
+
+function categorize(ctx, wasGrounded) {
+  const { s, P, emit, ticks } = ctx;
+  const flying = s.vel[1] > 140 || s.wall || s.climb || s.mantle || s.grapple?.attachTick != null;
+  const t = flying ? null : trace(ctx, s.pos, add(s.pos, [0, -2, 0]));
+  const ground = t && t.normal && t.normal[1] >= GROUND_NORMAL;
+  if (ground) {
+    s.pos = t.end;
+    s.grounded = true;
+    if (!wasGrounded) {
+      const fall = -s.vel[1];
+      s.landTick = s.tick; s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.wallLift = false; s.wallCoyoteUntil = -1;
+      s.vel[1] = 0;
+      emit('land', { fall });
+      if (s.ducked) startSlide(ctx);
+    }
+  } else {
+    if (wasGrounded && s.grounded) { s.coyoteUntil = s.tick + ticks(P.coyoteTime); s.fatigued = false; } // ran off an edge
+    s.grounded = false;
+  }
+}
+
+// ---------------------------------------------------------------- wall running
+
+function gravityFactor({ s, P }) {
+  if (s.climb) return 0; // climbing does its own slipping
+  if (s.wall) return clamp((s.tick - s.wall.startTick) * TICK / P.wallGravityRamp, 0, 1);
+  if (s.grapple?.attachTick != null) return lerp(P.grappleGravMax, P.grappleGravMin, pullRamp(s, P));
+  return 1;
+}
+
+/** Is there still wall at this height above the feet? */
+const wallAt = ({ world, P }, pos, n, h) => {
+  const from = add(pos, [0, h, 0]);
+  return world.trace(from, add(from, n, -(24 + P.wallStickDist))).fraction < 1;
+};
+
+function canWallRun(ctx, n, pos) {
+  const { s, P } = ctx;
+  if (!P.wallRun || Math.abs(n[1]) > WALL_NORMAL || !wallAt(ctx, pos, n, 24)) return false;
+  // Same wall again only from lower than last time, or one wall would be an endless ladder.
+  if (s.lastWall && dot(s.lastWall.normal, n) > 0.9 && pos[1] >= s.lastWall.y) return false;
+  return !trace(ctx, pos, add(pos, [0, -P.stepHeight, 0])).normal; // too close to the floor
+}
+
+/** Called on airborne contact. */
+function tryWallRun(ctx, n) {
+  const { s, P, emit, forward } = ctx;
+  if (s.grapple || !canWallRun(ctx, n, s.pos)) return false;
+  if (P.climb && -dot(forward, n) >= FACING) return false; // that's a climb, and it may be used up
+  const before = len2(s.vel);
+  s.vel = clip(s.vel, n);
+  if (s.wallLift) { s.vel[1] += clamp(P.wallUpBoost - s.vel[1], 0, P.wallUpBoost); s.wallLift = false; }
+  s.wall = { normal: n, startTick: s.tick, entrySpeed: before, pushTicks: 0 };
+  s.lastWall = { normal: n, y: s.pos[1] };
+  s.airJumps = P.airJumps;
+  emit('wall');
+  return true;
+}
+
+function leaveWall({ s, P, emit, ticks }, reason, push = P.wallFallAway, coyote = ticks(P.coyoteTime)) {
+  s.wallKickInfo = s.wall;
+  s.vel = add(s.vel, s.wall.normal, push);
+  s.wall = null;
+  s.wallCoyoteUntil = s.tick + coyote;
+  emit('wall end', { reason });
+}
+
+function wallMove(ctx) {
+  const { s, input, P, forward, right, wish } = ctx;
+  const age = (s.tick - s.wall.startTick) * TICK;
+  if (input.crouch) { leaveWall(ctx, 'crouch', P.wallFallAway, 1); return slideMove(ctx); }
+  if (age > P.wallTime) { leaveWall(ctx, 'time'); return slideMove(ctx); }
+  if (dot(wish, s.wall.normal) > 0.707) {
+    if (++s.wall.pushTicks > 3) { leaveWall(ctx, 'pushed off'); return slideMove(ctx); }
+  } else s.wall.pushTicks = 0;
+
+  const n = s.wall.normal, up = [0, 1, 0];
+  let slip = 1, vf = P.wallFriction;
+  if (s.vel[1] < 0) {
+    slip = remap(age, P.wallSlipStart, P.wallSlipStart + P.wallSlipTime, 1, 0);
+    if (!len(wish)) vf *= 0.3;
+  }
+  const hk = Math.max(0, 1 - P.wallFriction * TICK), vk = Math.max(0, 1 - vf * slip * TICK);
+  s.vel = [s.vel[0] * hk, s.vel[1] * vk, s.vel[2] * hk];
+
+  // Facing the wall, forward means up. Facing along it, forward means along plus a little up.
+  const facing = -dot(forward, n);
+  let want;
+  if (Math.abs(facing) > 0.707) {
+    const side = norm(sub(right, scale(n, dot(right, n))));
+    want = add(scale(side, input.side), up, Math.sign(facing) * input.forward);
+  } else {
+    want = scale(norm(sub(forward, scale(n, dot(forward, n)))), input.forward);
+    if (input.forward > 0) want[1] += input.forward * P.wallUpPush;
+    if (input.side * dot(right, n) < 0) want[1] += Math.abs(input.side);
+  }
+  const h = flat(want), hAmt = Math.min(1, len(h));
+  if (hAmt) s.vel = accelAlong(s.vel, norm(h), hAmt * (input.forward < 0 ? 50 : P.wallSpeed), P.wallAccel);
+  if (want[1]) s.vel = accelAlong(s.vel, [0, Math.sign(want[1]), 0], Math.min(1, Math.abs(want[1])) * P.wallSpeedUp, P.wallAccelUp * slip);
+
+  // Brake at the lip so a climbing arc doesn't carry you over the top by accident.
+  if (s.vel[1] > 0 && !wallAt(ctx, s.pos, n, 40)) {
+    if (tryMantle(ctx, n)) return;
+    s.vel[1] = Math.max(0, s.vel[1] - 3000 * TICK);
+  }
+
+  s.vel = sub(s.vel, scale(n, dot(s.vel, n)));
+  slideMove(ctx, (hit) => {
+    if (hit[1] >= GROUND_NORMAL) { s.wall = null; return false; }
+    if (Math.abs(hit[1]) < WALL_NORMAL && dot(hit, n) > 0.5) { turnOnto(s, hit); return true; } // inside curve
+    return false;
+  });
+  if (!s.wall) return;
+
+  // Hug the wall, following outside curves too.
+  const t = trace(ctx, s.pos, add(s.pos, s.wall.normal, -P.wallStickDist));
+  if (t.normal && Math.abs(t.normal[1]) < WALL_NORMAL && dot(t.normal, s.wall.normal) > 0.5) {
+    s.pos = t.end;
+    if (dot(t.normal, s.wall.normal) < 0.9999) turnOnto(s, t.normal);
+  } else leaveWall(ctx, 'ran out', 0);
+}
+
+/** Carry speed around a bend rather than losing it to the corner. */
+function turnOnto(s, n) {
+  const speed = len2(s.vel), y = s.vel[1];
+  const along = norm(flat(sub(s.vel, scale(n, dot(s.vel, n)))));
+  s.vel = [along[0] * speed, y, along[2] * speed];
+  s.wall.normal = n;
+  s.lastWall.normal = n;
+}
+
+function wallJump({ s, P, forward, wish, emit }) {
+  const info = s.wall ?? s.wallKickInfo, n = info.normal;
+  let out = P.wallJumpOut;
+  const look = dot(forward, n), into = dot(wish, n);
+  if (look < 0 && into < 0) out *= lerp(1, 0.2, look * into); // jumping straight into the wall is weak
+  let impulse = scale(wish, P.wallJumpInput);
+  impulse = add(impulse, n, -Math.min(0, dot(impulse, n)));
+  impulse = add(impulse, n, Math.max(0, out - dot(impulse, n)));
+  s.vel = add(s.vel, impulse);
+  s.vel[1] += clamp(P.wallJumpUp - s.vel[1], 0, 1.5 * P.wallJumpUp);
+  const held = s.tick - info.startTick;
+  s.wall = null;
+  tookOff(s);
+  emit(held <= 5 ? 'wall kick' : 'wall jump', { ticks: held, gain: len2(s.vel) - info.entrySpeed });
+}
+
+/** The runnable wall (or any wall) you are about to touch, or null. Lets the camera lean in early. */
+export function predictWall(s, P, world, seconds = 0.25, any = false) {
+  if (s.grounded || s.wall || s.grapple) return null;
+  const ctx = { s, P, world };
+  const t = trace(ctx, s.pos, add(s.pos, flat(s.vel), seconds));
+  return t.normal && (any ? Math.abs(t.normal[1]) < WALL_NORMAL : canWallRun(ctx, t.normal, t.end)) ? { normal: t.normal, closeness: 1 - t.fraction } : null;
+}
+
+// ---------------------------------------------------------------- climbing and wall bounce
+//
+// Every climb happens inside a band of height that starts at your last footing (climbBase):
+//   0-19 mini-bounce, 19-47 "green zone" for real wall bounces, up to 147 plain climbing.
+// Jumping low in the green zone launches highest. Each detach lowers the band, so one wall is not an endless ladder.
+
+export const climbZone = (s, P) => {
+  const h = s.pos[1] - s.climbBase;
+  return h < P.bounceLow ? 'mini' : h <= P.bounceHigh ? 'green' : 'neutral';
+};
+
+function canClimb({ s, P, forward }, n, pos) {
+  if (!P.climb || s.ducked || Math.abs(n[1]) > WALL_NORMAL || -dot(forward, n) < FACING) return false;
+  if (pos[1] > s.climbBase + P.climbCutoff) return false;
+  return !(s.lastClimb && dot(s.lastClimb.normal, n) > REGRAB && pos[1] >= s.lastClimb.y);
+}
+
+function tryClimb(ctx, n) {
+  const { s, P, emit } = ctx;
+  if (s.grapple || !canClimb(ctx, n, s.pos)) return false;
+  s.vel = clip(s.vel, n);
+  s.climb = { normal: n, startTick: s.tick, y: s.pos[1] };
+  s.lastClimb = { normal: n, y: s.pos[1] };
+  s.airJumps = P.airJumps;
+  emit('climb');
+  return true;
+}
+
+function leaveClimb({ s, P, emit }, reason, penalties = 1) {
+  s.climb = null;
+  s.fatigued = false;
+  s.climbBase -= P.climbPenalty * penalties;
+  emit('climb end', { reason });
+}
+
+const approach = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
+
+function climbMove(ctx) {
+  const { s, input, P, forward, right, wish, crouchPressed } = ctx;
+  const n = s.climb.normal, g = GRAVITY * P.gravityScale;
+  const drop = (reason) => { leaveClimb(ctx, reason); slideMove(ctx); };
+  if (crouchPressed) return drop('crouch');
+  if (input.forward < -0.3) return drop('back');
+  if (-dot(forward, n) < FACING) {
+    s.climb = null;
+    s.climbBase -= P.climbPenalty;
+    if (!tryWallRun(ctx, n)) slideMove(ctx); // turned along the wall: run it if that's allowed
+    return;
+  }
+
+  const side = norm(flat(sub(right, scale(n, dot(right, n)))));
+  const into = -dot(wish, n), by = P.climbAccel * TICK;
+  const rising = input.forward > 0.1, sideways = !rising && Math.abs(input.side) > 0.1;
+  let across = dot(s.vel, side), up = s.vel[1];
+  if (rising || sideways) {
+    const target = input.side * (rising ? P.climbSideUp : P.climbSide);
+    // Speed you brought with you along the wall is kept, not clipped.
+    if (Math.abs(across) < Math.abs(target) || across * target < 0) across = approach(across, target, by);
+  }
+  if (rising && into > 0) {
+    const target = P.climbSpeed * Math.min(1, input.forward);
+    up = up < target ? Math.min(target, up + by) : Math.max(target, up - g * TICK);
+  } else if (rising) up = approach(up, -P.climbSpeed, by);
+  else if (sideways && into > -0.02) up = up > 0 ? Math.max(0, up - g * TICK) : Math.min(0, up + by);
+  else up -= g * P.climbSlip * TICK;
+  s.vel = add(scale(side, across), [0, up, 0]);
+
+  if (tryMantle(ctx, n)) return;
+  let floor = false;
+  slideMove(ctx, (hit) => { floor ||= hit[1] >= GROUND_NORMAL; return false; });
+  if (floor) { s.climb = null; return; }
+
+  const y = s.pos[1];
+  if (up > 0 && (y > s.climb.y + P.climbReach || y > s.climbBase + P.climbCutoff)) {
+    leaveClimb(ctx, 'top');
+    s.vel[1] = Math.max(s.vel[1], Math.sqrt(2 * P.climbEndBoost * g));
+    return;
+  }
+  if ((s.tick - s.climb.startTick) * TICK > P.climbHang && s.vel[1] < 10) return leaveClimb(ctx, 'time');
+  const t = trace(ctx, s.pos, add(s.pos, n, -P.wallStickDist));
+  if (t.normal && dot(t.normal, n) > REGRAB) { s.pos = t.end; s.climb.normal = t.normal; }
+  else { s.climb = null; ctx.emit('climb end', { reason: 'ran out' }); }
+}
+
+function climbJump(ctx) {
+  const { s, P, wish, emit, crouchPressed } = ctx;
+  const n = s.climb.normal, g = GRAVITY * P.gravityScale, zone = climbZone(s, P);
+  const h = s.pos[1] - s.climbBase, kick = zone === 'mini' && crouchPressed;
+  const rise = zone === 'mini' ? P.bounceMiniRise : zone === 'green' ? remap(h, P.bounceLow, P.bounceHigh, P.bounceRise, P.bounceRiseTop) : 0;
+  let out = zone === 'mini' && !kick ? P.bounceMiniOut : P.bounceOut;
+  out *= 1 - 0.9 * Math.max(0, -dot(wish, n)); // still holding toward the wall: you go up, not away
+  const along = sub(wish, scale(n, dot(wish, n)));
+  s.vel = add(add(s.vel, n, out - dot(s.vel, n)), along, P.bounceInput);
+  if (rise) s.vel[1] = Math.max(s.vel[1], Math.sqrt(2 * rise * g)); // neutral zone keeps whatever you had
+  s.climb = null;
+  s.climbBase -= P.climbPenalty * (zone === 'mini' && !kick ? 1 : 2);
+  tookOff(s);
+  s.fatigued = true;
+  emit(zone === 'green' ? 'wall bounce' : zone === 'mini' ? 'mini-bounce' : 'wall push', { rise, height: h, kick });
+}
+
+// ---------------------------------------------------------------- mantle and superglide
+
+function tryMantle(ctx, n) {
+  const { s, P, wish, forward, world, emit } = ctx;
+  if (!P.mantle || Math.abs(n[1]) > WALL_NORMAL || dot(wish, n) > -0.5 || dot(forward, n) > -0.5) return false;
+  const hull = maxs(s);
+  const over = add(add(s.pos, n, -20), [0, P.mantleReach, 0]);
+  const rise = world.trace(s.pos, add(s.pos, [0, P.mantleReach, 0]), MIN, hull);
+  if (rise.fraction < 1 || world.trace(over, over, MIN, hull).startSolid) return false;
+  const top = world.trace(over, add(over, [0, -P.mantleReach, 0]), MIN, hull);
+  if (!top.normal || top.normal[1] < GROUND_NORMAL) return false;
+  s.mantle = { from: [...s.pos], to: top.end, t: 0, exit: scale(n, -Math.min(P.sprintSpeed, Math.max(P.walkSpeed, len2(s.vel)))) };
+  s.wall = null; s.climb = null;
+  emit('mantle');
+  return true;
+}
+
+function mantleMove(ctx) {
+  const { s, input, P, crouchPressed, emit } = ctx;
+  const m = s.mantle;
+  const miss = (why) => { emit('superglide miss', { why }); m.told = true; };
+  const inWindow = m.t >= 0.5 && (1 - m.t) * P.mantleTime <= P.glideWindow + 1e-6;
+  if (P.superglide) {
+    if (input.jumpPressed && m.jumpTick == null) {
+      if (!inWindow) miss('jumped too early in the mantle');
+      else {
+        m.jumpTick = s.tick;
+        if (crouchPressed) miss('jump and crouch on the same tick');
+      }
+    } else if (crouchPressed && !m.told) {
+      if (m.jumpTick == null) { if (inWindow) miss('crouched before jumping'); }
+      else return superglide(ctx, s.tick - m.jumpTick);
+    }
+  } else if (input.jumpPressed && inWindow) m.jumpTick = s.tick;
+
+  if (m.jumpTick != null && (m.told || !P.superglide || s.tick - m.jumpTick >= P.glideGap)) { // plain jump off the ledge
+    s.glideJumpTick = m.told ? -1e6 : m.jumpTick;
+    s.pos = [...m.to]; s.vel = m.exit; s.mantle = null; s.landTick = -1e6; s.fatigued = false;
+    s.airJumps = P.airJumps;
+    groundJump(ctx);
+    return;
+  }
+
+  m.t = Math.min(1, m.t + TICK / P.mantleTime);
+  const up = Math.min(1, m.t / 0.5), across = clamp((m.t - 0.5) / 0.5, 0, 1); // rise first, then over
+  s.pos = [lerp(m.from[0], m.to[0], across), lerp(m.from[1], m.to[1], up), lerp(m.from[2], m.to[2], across)];
+  s.vel = [0, 0, 0];
+  if (m.t === 1 && m.jumpTick == null) {
+    s.vel = m.exit; s.mantle = null; s.grounded = true;
+    s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.landTick = -1e6; s.fatigued = false;
+  }
+}
+
+/** Slide boost and jump in one instant, with no ground friction in between. That is the whole trick. */
+function superglide({ s, input, P, wish, emit, ticks }, gap) {
+  const exit = s.mantle.exit, dir = len(wish) ? wish : norm(exit);
+  const base = input.sprint || P.autoSprint ? Math.max(P.sprintSpeed, len2(exit)) : P.walkSpeed;
+  const speed = Math.max(base, Math.min(P.slideBoostCap, base + P.slideBoost));
+  s.pos = [...s.mantle.to];
+  s.mantle = null;
+  s.vel = [dir[0] * speed, Math.sqrt(2 * P.jumpHeight * GRAVITY), dir[2] * speed];
+  s.ducked = true;
+  s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.fatigued = false;
+  s.slideReadyTick = s.tick + ticks(P.slideCooldown);
+  tookOff(s);
+  emit('superglide', { gap });
+}
+
+// ---------------------------------------------------------------- grapple
+
+const pullRamp = (s, P) => clamp((s.tick - s.grapple.attachTick) * TICK / P.grappleRampTime, 0, 1);
+const chest = (s) => add(s.pos, [0, PULL_HEIGHT, 0]);
+
+/** Where the hook would land from here, or null if out of range. */
+export function aimGrapple(s, yaw, pitch, P, world) {
+  const eye = add(s.pos, [0, eyeHeight(s), 0]);
+  const t = world.trace(eye, add(eye, forwardVec(yaw, pitch), P.grappleRange));
+  return t.normal ? t.end : null;
+}
+
+function endGrapple({ s, P, ticks }) {
+  if (s.grapple.attachTick != null) { s.climbBase = s.pos[1]; s.lastClimb = null; }
+  s.grapple = null;
+  s.grappleReadyTick = s.tick + ticks(P.grappleCooldown);
+}
+
+function grappleInput(ctx) {
+  const { s, input, P, world, emit, ticks } = ctx;
+  if (input.grapplePressed) {
+    if (s.grapple) { if (s.grapple.attachTick != null) emit('release'); endGrapple(ctx); return; }
+    if (s.tick < s.grappleReadyTick) return;
+    const point = aimGrapple(s, input.yaw, input.pitch, P, world);
+    if (!point) { emit('grapple miss'); return; }
+    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, slowTicks: 0, blockedTicks: 0 };
+  }
+  const g = s.grapple;
+  if (g && g.attachTick == null && s.tick - g.startTick >= g.travel) {
+    g.attachTick = s.tick;
+    g.baseSpeed = Math.max(0, dot(s.vel, norm(sub(g.point, chest(s)))));
+    s.wall = s.climb = null;
+    if (s.grounded) { s.vel[1] = Math.max(s.vel[1], 180); s.grounded = false; s.sliding = false; }
+    s.airJumps = P.airJumps;
+    s.wallLift = true;
+    emit('grapple');
+  }
+}
+
+function grappleMove(ctx) {
+  const { s, input, P, world, wish, wishAmount, emit } = ctx;
+  const g = s.grapple, to = sub(g.point, chest(s)), dist = len(to), dir = norm(to);
+  const along = dot(s.vel, dir), target = g.baseSpeed + lerp(P.grappleRampMin, P.grapplePull, pullRamp(s, P));
+
+  // Pull only touches speed toward the hook. Sideways momentum survives, which is where swings come from.
+  if (along < target) s.vel = add(s.vel, dir, Math.min(target - along, P.grapplePullAccel * TICK));
+  if (len(wish)) {
+    const look = norm(add(scale(forwardVec(input.yaw, input.pitch), input.forward), rightVec(input.yaw), input.side));
+    s.vel = accelAlong(s.vel, look, P.grappleAirSpeed * wishAmount, P.grappleAirAccel);
+  } else {
+    const keep = scale(dir, dot(s.vel, dir)), sideways = sub(s.vel, keep), l = len(sideways);
+    if (l) s.vel = add(keep, sideways, Math.max(0, l - P.grappleDecel * TICK) / l);
+  }
+
+  slideMove(ctx);
+
+  const now = sub(g.point, chest(s)), nowDist = len(now);
+  const from = add(s.pos, [0, eyeHeight(s), 0]);
+  const los = world.trace(from, add(from, sub(g.point, from), 0.95));
+  g.blockedTicks = los.fraction < 1 ? g.blockedTicks + 1 : 0;
+  g.slowTicks = len(s.vel) < 250 ? g.slowTicks + 1 : 0;
+  const arrived = nowDist < P.grappleDetach;
+  if (arrived) {
+    const speed = len(s.vel);
+    const kept = Math.max(Math.min(speed, P.grappleLossFloor), speed - P.grappleLoss);
+    if (speed) s.vel = scale(s.vel, kept / speed);
+    s.vel[1] = Math.max(s.vel[1], Math.min(s.vel[1] + P.grappleDetachUp, P.grappleDetachUp));
+  }
+  if (arrived || dot(s.vel, norm(now)) < -500 || g.slowTicks * TICK > 1.5 || g.blockedTicks > 12 || nowDist > P.grappleRange * 1.3) {
+    endGrapple(ctx);
+    emit('grapple end', { reason: arrived ? 'arrived' : 'broke' });
+  }
+}

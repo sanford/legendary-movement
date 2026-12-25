@@ -1,0 +1,222 @@
+import { HU_TO_KMH, TICK } from './params.js';
+import { add, len2, norm } from './world.js';
+import { buildLevel } from './level.js';
+import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
+import { Input, PADS } from './input.js';
+import { Renderer } from './render.js';
+import { Sound } from './audio.js';
+import { buildPanel, loadParams } from './panel.js';
+
+const $ = (id) => document.getElementById(id);
+const P = loadParams();
+const world = buildLevel();
+const canvas = $('view');
+const renderer = new Renderer(canvas, world);
+const input = new Input(canvas, () => P);
+const sound = new Sound();
+buildPanel($('panel'), P);
+
+let player, prev, station = 0, accumulator = 0, last = performance.now();
+let trail = [], showTrail = true, peak = 0;
+const history = []; // { speed, mark } per tick, for the graph
+const HISTORY = 480;
+const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0 };
+const run = { startTick: null, best: null };
+
+function respawn(i = station) {
+  station = i;
+  const st = world.stations[i];
+  player = createPlayer(st.pos);
+  prev = [...player.pos];
+  input.reset(); input.yaw = st.yaw; input.pitch = 0;
+  Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0 });
+  trail = []; history.length = 0; peak = 0; run.startTick = null;
+  $('station').textContent = `${i + 1}  ${st.name}`;
+  $('timer').textContent = '';
+}
+
+// ------------------------------------------------------------ pause / play
+function setActive(on) {
+  input.active = on;
+  document.body.classList.toggle('paused', !on);
+  if (on) sound.start(); else { input.reset(); sound.quiet(); }
+}
+// Pointer lock can be refused (some embeds, or a quick re-lock after Esc). Say so rather than look broken.
+const lockFailed = () => { $('lock-note').textContent = 'The browser did not release the mouse to the game. Wait a second and click Play again.'; };
+function play() {
+  $('lock-note').textContent = '';
+  canvas.focus();
+  try { canvas.requestPointerLock({ unadjustedMovement: true })?.catch(() => canvas.requestPointerLock()?.catch?.(lockFailed)); }
+  catch { lockFailed(); }
+}
+$('play').onclick = play;
+canvas.onclick = () => { if (!input.active) play(); };
+document.addEventListener('pointerlockchange', () => setActive(document.pointerLockElement === canvas));
+$('stations').append(...world.stations.map((s, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = `${i + 1}  ${s.name}`;
+  b.onclick = () => { respawn(i); play(); };
+  return b;
+}));
+$('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
+$('layout').onchange = (e) => { input.padLayout = e.target.value; };
+addEventListener('keydown', (e) => {
+  if (!input.active || e.repeat) return;
+  if (e.code === 'KeyR') respawn();
+  else if (e.code === 'KeyT') showTrail = !showTrail;
+  else if (/^Digit[1-8]$/.test(e.code)) respawn(+e.code.at(-1) - 1);
+});
+
+// ------------------------------------------------------------ feedback
+const TEXT = {
+  slide: (e) => (e.boost > 0.5 ? `Slide boost +${e.boost.toFixed(0)}` : 'Slide, no boost'),
+  'wall kick': (e) => `Wall kick, ${e.ticks} tick${e.ticks > 1 ? 's' : ''}: ${e.gain >= 0 ? '+' : ''}${e.gain.toFixed(0)}`,
+  'wall jump': (e) => `Wall jump after ${(e.ticks * TICK).toFixed(2)} s: ${e.gain >= 0 ? '+' : ''}${e.gain.toFixed(0)}`,
+  'wall bounce': (e) => `Wall bounce at ${e.height.toFixed(0)}: rises ${e.rise.toFixed(0)}`,
+  'mini-bounce': (e) => (e.kick ? 'Crouch kick' : `Mini-bounce at ${e.height.toFixed(0)}. Green zone starts at ${P.bounceLow}`),
+  'wall push': (e) => `Wall push at ${e.height.toFixed(0)}. Green zone ends at ${P.bounceHigh}`,
+  superglide: (e) => `Superglide! ${e.speed.toFixed(0)} hu/s`,
+  'superglide miss': (e) => `No superglide: ${e.why}`,
+  climb: () => 'Climb',
+  lurch: (e) => `Lurch ${e.turn.toFixed(0)}°`,
+  hop: () => 'Hop', 'slide jump': () => 'Slide jump', 'double jump': () => 'Double jump', mantle: () => 'Mantle',
+  'grapple miss': () => 'Grapple out of range', release: (e) => `Grapple release at ${e.speed.toFixed(0)}`,
+};
+function report(e) {
+  if (e.type === 'land') cam.dip = Math.min(10, e.fall / 90);
+  sound.event(e);
+  const text = TEXT[e.type]?.(e);
+  if (!text) return null;
+  const li = document.createElement('li');
+  li.textContent = text;
+  $('feed').prepend(li);
+  while ($('feed').children.length > 6) $('feed').lastChild.remove();
+  setTimeout(() => li.remove(), 4000);
+  return e.type;
+}
+
+function courseTimer() {
+  const c = world.course, [x, , z] = player.pos;
+  if (station !== 6 || Math.abs(x - c.x) > 600) return;
+  if (run.startTick === null && z < c.startZ && z > c.finishZ) run.startTick = player.tick;
+  if (run.startTick === null || run.startTick < 0) return;
+  const t = (player.tick - run.startTick) * TICK;
+  if (z < c.finishZ && player.grounded) {
+    if (run.best === null || t < run.best) run.best = t;
+    run.startTick = -1;
+    $('timer').textContent = `Finished in ${t.toFixed(2)} s. Best ${run.best.toFixed(2)} s. R to retry`;
+  } else $('timer').textContent = `${t.toFixed(2)} s${run.best ? `  best ${run.best.toFixed(2)}` : ''}`;
+}
+
+// ------------------------------------------------------------ simulate and draw
+function simulate() {
+  prev = [...player.pos];
+  step(player, input.sample(), P, world);
+  if (player.stepOffset) cam.step -= player.stepOffset;
+  let mark = null;
+  for (const e of player.events) mark = report(e) ?? mark;
+  const speed = len2(player.vel);
+  peak = Math.max(peak, speed);
+  history.push({ speed, mark });
+  if (history.length > HISTORY) history.shift();
+  trail.push({ p: add(player.pos, [0, 2, 0]), speed });
+  if (trail.length > 1500) trail.shift();
+  courseTimer();
+  if (player.pos[1] < world.killY) respawn();
+}
+
+const heat = (speed) => { const t = Math.min(1, speed / 900); return [0.15 + 0.8 * t, 0.35 + 0.15 * t - 0.2 * t * t, 0.75 - 0.65 * t]; };
+
+function render(alpha, dt) {
+  const pos = prev.map((v, i) => v + (player.pos[i] - v) * alpha);
+  const ease = (rate) => 1 - Math.exp(-rate * dt);
+  cam.eye += (eyeHeight(player) - cam.eye) * ease(16);
+  cam.step *= 1 - ease(14);
+  cam.dip *= 1 - ease(9);
+  // Footsteps drive both the bob and the step sound: one stride per 95 hu.
+  const pace = input.active && player.grounded && !player.sliding ? len2(player.vel) : 0;
+  const wallPace = input.active && player.wall ? len2(player.vel) : 0;
+  const before = Math.floor(cam.stride);
+  cam.stride += (pace + wallPace) * dt * P.timeScale / 95;
+  if (Math.floor(cam.stride) !== before) sound.step(!!player.wall);
+  cam.bob += (Math.min(1, pace / 260) * P.viewBob - cam.bob) * ease(8);
+  sound.update(P.volume, input.active ? Math.hypot(...player.vel) : 0, input.active && player.sliding && player.grounded);
+
+  const slideFov = player.sliding ? P.slideFov : 1;
+  cam.fov += (slideFov - cam.fov) * ease(10);
+
+  // Lean away from a wall, starting just before contact.
+  const soon = player.wall ? null : predictWall(player, P, world);
+  const lean = player.wall ? 1 : soon ? soon.closeness : 0;
+  if (lean) cam.tiltNormal = player.wall?.normal ?? soon.normal;
+  cam.tilt += (lean * P.wallTilt * Math.PI / 180 - cam.tilt) * ease(8);
+
+  const eye = add(pos, [0, cam.eye + cam.step - cam.dip - Math.abs(Math.cos(cam.stride * Math.PI)) * 1.6 * cam.bob, 0]);
+  const forward = forwardVec(input.yaw, input.pitch);
+  // Only the sideways part of the lean, so facing the wall doesn't pitch the view.
+  const r = rightVec(input.yaw), sideways = r[0] * cam.tiltNormal[0] + r[2] * cam.tiltNormal[2];
+  const up = norm(add([0, 1, 0], r, Math.tan(cam.tilt * sideways)));
+
+  const lines = [];
+  if (showTrail) for (let i = 1; i < trail.length - 6; i++)
+    lines.push(...trail[i - 1].p, ...heat(trail[i - 1].speed), ...trail[i].p, ...heat(trail[i].speed));
+  const g = player.grapple;
+  if (g) {
+    const from = add(add(eye, r, -14), up, -16);
+    const k = g.attachTick != null ? 1 : Math.min(1, (player.tick - g.startTick + alpha) / Math.max(1, g.travel));
+    lines.push(...from, 0.1, 0.1, 0.12, ...from.map((v, i) => v + (g.point[i] - v) * k), 0.1, 0.1, 0.12);
+  }
+  renderer.draw(eye, forward, up, P.fov * cam.fov, lines);
+}
+
+const graph = $('graph'), ctx = graph.getContext('2d');
+function hud() {
+  const speed = len2(player.vel);
+  $('speed').textContent = speed.toFixed(0);
+  $('kmh').textContent = `${(speed * HU_TO_KMH).toFixed(0)} km/h`;
+  $('peak').textContent = `peak ${peak.toFixed(0)}`;
+  $('state').textContent = stateName(player);
+  // Height gauge for wall bounces: shown on a wall, or in the air about to meet one.
+  const near = player.climb || (!player.grounded && P.climb && predictWall(player, P, world, 0.4, true));
+  $('gauge').hidden = !near;
+  if (near) {
+    const pct = (h) => `${Math.max(0, Math.min(100, h / P.climbCutoff * 100))}%`;
+    $('green').style.bottom = pct(P.bounceLow); $('green').style.height = pct(P.bounceHigh - P.bounceLow);
+    $('mark').style.bottom = pct(player.pos[1] - player.climbBase);
+    $('gauge').classList.toggle('go', !!player.climb && climbZone(player, P) === 'green');
+  }
+  const ready = Math.max(0, (player.slideReadyTick - player.tick) * TICK);
+  $('slide').textContent = ready > 0 ? `slide boost in ${ready.toFixed(1)} s` : 'slide boost ready';
+  $('cross').classList.toggle('inrange', !player.grapple && !!aimGrapple(player, input.yaw, input.pitch, P, world));
+  for (const k of ['forward', 'left', 'back', 'right', 'crouch', 'jump']) $(`k-${k}`).classList.toggle('on', input.down(k));
+
+  const W = graph.width, H = graph.height, top = Math.max(600, peak * 1.1);
+  const x = (i) => i / HISTORY * W, y = (v) => H - v / top * (H - 4) - 2;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = '#ffffff55'; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(0, y(P.sprintSpeed)); ctx.lineTo(W, y(P.sprintSpeed)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
+  history.forEach((h, i) => (i ? ctx.lineTo(x(i), y(h.speed)) : ctx.moveTo(x(i), y(h.speed)))); ctx.stroke();
+  const marks = { slide: '#f2c14e', 'wall kick': '#5fd3c6', 'wall jump': '#5fd3c6', lurch: '#ff8f6b', 'wall bounce': '#8fdc7a', superglide: '#8fdc7a' };
+  history.forEach((h, i) => { if (marks[h.mark]) { ctx.fillStyle = marks[h.mark]; ctx.beginPath(); ctx.arc(x(i), y(h.speed), 6, 0, 7); ctx.fill(); } });
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (input.pollPad(dt)) { if (input.active) { document.exitPointerLock(); setActive(false); } else setActive(true); }
+  $('pad').textContent = input.padName ? `Gamepad: ${input.padName}. Start plays and pauses.` : 'No gamepad detected. Press any button on it to wake it.';
+  if (input.active) {
+    accumulator += dt * P.timeScale;
+    while (accumulator >= TICK) { simulate(); accumulator -= TICK; }
+  }
+  render(accumulator / TICK, dt);
+  hud();
+  requestAnimationFrame(frame);
+}
+
+respawn(0);
+setActive(false);
+// For scripting runs from the console: harness.tick(input => …) etc.
+window.harness = { P, world, input, get player() { return player; }, respawn, setActive, simulate };
+requestAnimationFrame(frame);

@@ -1,0 +1,355 @@
+# smoovement
+
+First-person movement inspired by Titanfall® 2 and Apex Legends™: the moves, the numbers, the timing and working code. Use it
+to make your own game feel better to move around in.
+
+This is our own interpretation, not a copy of either game. It is built from published values, community measurements and
+some guesswork, and it will differ from the real thing.
+
+**[Play the demo](https://sanford.github.io/smoovement/)** (needs a keyboard and mouse, or a gamepad)
+
+![A superglide in the practice world](docs/superglide.png)
+
+- **Reference:** every move below, with its rules and values
+- **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
+- **Data:** [`params.json`](params.json), every value with its source, for any language
+- **Practice world:** eight stations, live tuning, and feedback on your timing
+
+```sh
+git clone https://github.com/sanford/smoovement && cd smoovement
+npm start   # http://localhost:5173, needs Node and a WebGL2 browser
+npm test
+```
+
+## How far to trust the numbers
+
+| Tag | Meaning |
+|---|---|
+| **game** | Verified against Titanfall 2 settings |
+| **recon** | Community reconstruction or in-game measurement |
+| **guess** | Nothing published was found. Tune by feel |
+
+Every value in `params.json` carries its tag, and [docs/research.md](docs/research.md) links the sources. Lines marked
+*simulated* were measured in this code, not in the original games.
+
+## Units
+
+Speeds are hammer units per second (hu/s). 1 hu = 1 inch.
+
+| To get | Multiply hu by | Sprint, 260 hu/s |
+|---|---|---|
+| Metres (Unity, Godot) | 0.0254 | 6.6 m/s |
+| Centimetres (Unreal) | 2.54 | 660 cm/s |
+| km/h, from hu/s | 0.09144 | 23.8 km/h |
+
+Convert accelerations and gravity the same way. The simulation runs at 60 ticks per second, so 1 tick is 16.7 ms.
+
+## Six ideas that make it feel good
+
+If you take nothing else, take these.
+
+1. **Lose speed slowly.** Extra speed bleeds off at a steady rate instead of snapping to a maximum, so gains are worth protecting.
+2. **Cap the boosts, not the player.** A slide only lifts you to 400. Going faster has to come from skill: strafing, kicks, slopes, the grapple.
+3. **In the air, limit speed along the input direction, not total speed.** This one rule creates air strafing.
+4. **Let moves refresh each other.** Touching a wall restores the double jump. Landing crouched starts a slide.
+5. **Forgive small mistakes.** Coyote time, jump buffering, and taps shorter than a tick must never be lost.
+6. **Show speed.** Wide FOV, objects close to the path, wind that rises with speed, and a camera that leans *before* you touch a wall.
+
+## Moves at a glance
+
+| Move | Input | What you get | Key timing |
+|---|---|---|---|
+| [Sprint](#ground) | Forward | 260 | Top speed in 0.12 s |
+| [Slide](#slide) | Crouch above 200 | +150, up to 400 | Boost every 2 s |
+| [Jump](#jump-and-double-jump) | Jump | 60 hu setting, 75 hu apex | 0.2 s coyote time |
+| [Double jump](#jump-and-double-jump) | Jump in the air | Height, and a new direction | Refreshed by ground or wall |
+| [Slidehop](#slidehop) | Hold crouch, jump on landing | Keeps slide speed | Within 0.1 s of landing |
+| [Air strafe](#air-strafe) | Side key and matching turn | Speed and turning | Continuous |
+| [Lurch, tap-strafe](#lurch-and-tap-strafe) | Fresh key press after a jump | Sharp turn | Full for 0.2 s, gone by 0.5 s |
+| [Wall run](#wall-run) | Jump at a wall, hold forward | About 375 | 1.75 s limit |
+| [Wall kick](#wall-jump-and-wall-kick) | Jump on wall contact | 205 out, 230 up | 1 to 5 ticks |
+| [Climb](#wall-climb) | Face a wall, hold forward | 225 upward | 100 hu per climb |
+| [Wall bounce](#wall-bounce) | Jump off low in a climb | 258 out, 38 to 110 hu up | Feet 19 to 47 hu up |
+| [Mantle](#mantle) | Forward into a ledge | Onto the ledge at sprint speed | 0.3 s |
+| [Superglide](#superglide) | Jump, then crouch, late in a mantle | 400 and a full jump | Last 0.15 s, 1 tick apart |
+| [Grapple](#grapple) | Fire, steer, let go | The biggest speeds | 1.5 s pull ramp |
+
+Values follow Titanfall 2 multiplayer, except for moves inspired by Apex alone (climb, wall bounce).
+
+## Moves in detail
+
+### Ground
+
+| | Multiplayer and Apex | Campaign | Source |
+|---|---|---|---|
+| Walk / sprint / crouch | 173.5 / 260 / 80 | 162.5 / 243 / 80 | game |
+| Acceleration / deceleration | 2500 / 1500, linear | same | recon |
+| Step height | 18 | same | game |
+
+Apply deceleration to all motion only when you are above top speed or have no input. Otherwise apply it only to the
+sideways part. That keeps direction changes crisp without eating momentum. From sprint, a full stop takes 0.18 s
+(*simulated*). Apex sprints at 299 with the weapon holstered.
+
+### Slide
+
+| | Value | Source |
+|---|---|---|
+| Speed needed to start / speed where it ends | 200 / 125 | recon |
+| Boost | +150, never past 400 | recon |
+| Boost cooldown | 2 s, restarted by *every* slide | recon |
+| Slowdown | keeps 70% of speed per second, minus 50 hu/s² | game |
+| Braking, by pulling back or standing up above 350 | 400 hu/s² | recon |
+| Steering | 50 hu/s² | recon |
+| Slope pull | gravity along the slope | recon |
+
+Landing while crouched starts a slide too. A slide from sprint lasts about 2 s and covers 490 hu (*simulated*).
+
+### Jump and double jump
+
+| | Titanfall 2 | Apex | Source |
+|---|---|---|---|
+| Jump height setting | 60 | 56 | game / recon |
+| Gravity | 640 (MP), 600 (campaign) | about 800, derived | game / recon |
+| Real apex | 75 (MP), 80 (campaign) | 56 | *simulated* / recon |
+| Air time | 0.97 s (MP) | 0.74 s | *simulated* / recon |
+
+Titanfall works out launch speed at full gravity (`sqrt(2 × 60 × 800)` = 310 hu/s) and then flies in lighter gravity, so
+the apex is higher than the setting.
+
+**Double jump** (Titanfall): resets upward speed to 310 and redirects you, with a sideways push of up to 180. Two jumps
+reach 150 hu and last 1.67 s when the second is at the apex (*simulated*).
+
+**Forgiveness:** 0.2 s of coyote time, and a 1 tick jump buffer (recon). With a buffer, check whether a surface is about to
+be touched before spending the double jump, or players lose it to early presses.
+
+**Jump fatigue** (Apex): after a jump, the next one is only 16.3 hu high for 0.15 s after landing, recovering steadily to
+full height by 0.75 s.
+
+### Slidehop
+
+Slide, jump, keep holding crouch, and jump again on each landing. You spend almost no time on the ground, so almost
+nothing slows you down.
+
+A jump within 0.1 s of landing is a *hop*: 75% height, and it costs 12 hu/s, but never drops you below 450 (recon).
+Sliding for longer before the jump gives more height. Holding only forward, slidehops hold a steady 400 or so
+(*simulated*). Add air strafing to go faster.
+
+### Air strafe
+
+Let go of forward, hold right and sweep the view right at a matching rate. Mirror it for left.
+
+```text
+room = 60 - dot(velocity, inputDirection)
+if room > 0: velocity += inputDirection × min(room, 500 × dt)
+```
+
+Nothing limits total speed. Input nearly at right angles to travel keeps `room` open, so you gain speed while turning.
+With perfect technique, 400 becomes 465 after 1 s, 521 after 2 s and 572 after 3 s (*simulated*). Holding forward alone
+gains nothing. The 60 and 500 are recon. Raise the 60 for stronger strafing.
+
+### Lurch and tap-strafe
+
+When a movement **key** goes down shortly after a jump, momentum bends toward the held direction.
+
+| | Value | Source |
+|---|---|---|
+| Strength | 0.7 | recon |
+| Biggest change per press | 0.7 × sprint speed | recon |
+| Full strength / faded out | 0.2 s / 0.5 s after the jump | recon |
+
+At sprint speed, one sideways tap turns you 45° and costs 37 hu/s (*simulated*). **Tap-strafing** stacks many presses,
+usually with forward on the mouse wheel, to turn far more sharply. Analog sticks don't lurch.
+
+### Wall run
+
+| | Multiplayer | Campaign | Source |
+|---|---|---|---|
+| Top speed along / up | 420 / 225 | 340 / 225 | game |
+| Acceleration along / up | 1500 / 360 | 1400 / 360 | game |
+| Friction | 4 × speed per second | same | recon |
+| Time limit | 1.75 s | 1.75 s | game |
+| Gravity fades in over | 0.7 s | 1.0 s | game |
+| Slipping starts at | 1.5 s | 2.0 s | game |
+| Push when you fall off | 70 | 70 | game |
+
+- In multiplayer, friction balances acceleration at about 375, so the 420 limit is never reached by running alone.
+- Attaching lifts you to 250 upward speed if you have jumped since the last surface (recon).
+- You can only grab the **same** wall again lower than last time. Otherwise any wall is an infinite ladder.
+- Turn velocity with a curved wall instead of clipping it, or bends eat your speed.
+- Lean the camera up to 15°, starting about 0.25 s before contact.
+
+### Wall jump and wall kick
+
+A wall jump adds 205 outward and up to 80 in the input direction, and raises upward speed to 230 (game). Jumping while
+looking and pushing straight into the wall is much weaker.
+
+A **wall kick** is the same jump within a few ticks of contact. There is no timing bonus in the code: friction takes a
+share of your speed each tick, while the push is fixed. Speed change by ticks on the wall, arriving at 30° (*simulated*):
+
+| Arrival speed | 1 tick | 2 | 3 | 4 | 5 | 10 |
+|---|---|---|---|---|---|---|
+| 700 | +18 | −21 | −57 | −90 | −121 | −167 |
+| 400 | +74 | +76 | +77 | +79 | +80 | +86 |
+
+So kick fast when you arrive faster than wall-run speed. When you arrive slower, ride the wall first.
+
+Crouching drops you off the wall. In Titanfall 2, pressing crouch and jump together on contact gives a
+stronger "crouch kick". That isn't modelled for wall runs here.
+
+### Wall climb
+
+Inspired by Apex. All recon.
+
+| | Value |
+|---|---|
+| Look within | 45.6° of straight at the wall |
+| Speed up / sideways / sideways while rising | 225 / 258 / 115 |
+| Height limit | 100 above the grab, and 147 above your last footing |
+| Time limit when not rising | 1 s |
+| Pop at the top | 28 hu |
+| Grab the same wall again | only below the last grab. Walls 25.8° apart count as different |
+
+### Wall bounce
+
+Inspired by Apex. What a jump off a climb does depends on how high your **feet** are above your last footing.
+
+| Zone | Feet height | Outward | Extra height | Lowers the zones by |
+|---|---|---|---|---|
+| Mini-bounce | 0 to 19 | 188 | 28 | 128 |
+| **Green: wall bounce** | 19 to 47 | 258 | 110 at the bottom to 38 at the top | 256 |
+| Wall push | 47 to 147 | 258 | none | 256 |
+
+1. Jump into the wall, facing it.
+2. Let go of forward. If you hold it, you go up but not away.
+3. Jump while your feet are in the green zone, as low as possible.
+
+Every detach lowers the zones, and landing resets them. That stops endless climbing. Falling below the zones drags them
+down with you. The 38 to 110 range is derived from measured bounce speeds of 350 to 484; the rest is measured.
+
+### Mantle
+
+Push forward into a ledge up to 60 hu above your feet (guess) and you are pulled onto it in 0.3 s (recon), leaving at
+sprint speed. In code, rise fully *before* moving across, or the body clips the ledge corner.
+
+### Superglide
+
+1. Sprint into a mantle.
+2. In its last 0.15 s, press jump.
+3. Press crouch exactly 1 tick later.
+
+You get a slide boost and a full jump at the same instant, with no ground friction: 400 forward plus 310 upward here. In
+Apex, a holstered superglide measures about 540 in total. This explanation predicts 541.
+
+This timing is brutal. For players, consider allowing 3 or 4 ticks, and always say what went wrong. The practice world
+reports "same tick", "crouched before jumping", "3 ticks after jump" and "too early".
+
+### Grapple
+
+| | Value | Source |
+|---|---|---|
+| Range | 1100 | game |
+| Pull ramp | from 50, over 1.5 s | game, but an inactive setting |
+| Pull speed added at full ramp | 900 | guess |
+| Steering acceleration / limit | 650 / 420 | game |
+| Gravity while attached | 70% falling to 25% | game |
+| Lets go when the hook is within | 50 | game |
+| Arriving costs | 300, not below 460 | game |
+
+Pull only on the speed *toward* the hook and leave sideways speed alone. That is what makes swings work: look away from the
+hook, hold forward, and release with jump to keep everything.
+
+## Chains worth building levels around
+
+- **Open ground:** sprint, slide, slidehop, air strafe
+- **Corridor:** slidehop, wall kick, wall kick, wall kick
+- **Downhill:** jump far, land crouched on the slope. Falling speed becomes forward speed ("slant boost")
+- **Rooftops:** mantle, superglide, slide on landing
+- **Gap:** wall run, wall jump, double jump, grapple, release at the bottom of the swing
+
+## Controls
+
+| | Keyboard | Titanfall 2 default pad |
+|---|---|---|
+| Move / look | WASD / mouse | Left stick / right stick |
+| Jump | Space | A |
+| Crouch, slide | Left Ctrl | B, toggle |
+| Sprint | Left Shift | Left stick click |
+| Grapple (tactical) | Mouse wheel click | LB |
+
+Bumper Jumper swaps A and LB, so you can jump and aim at once. Sticks use input squared ("Classic") or cubed ("Steady").
+Default-level turning is 240°/s, plus 220°/s more after 0.3 s at full stick. [All eight levels](docs/research.md#controls).
+
+FOV in these games is quoted for a 4:3 screen. 108 means about 123° across a 16:9 screen. Treat it as widescreen and
+everything looks slow. We know because we did.
+
+## Use the code
+
+```js
+import { createPlayer, emptyInput, step } from './src/movement.js';
+import { applyPreset, TICK } from './src/params.js';
+import { World, box, ramp } from './src/world.js';
+
+const world = new World([box(0, -64, 0, 4000, 64, 4000), box(0, 0, -600, 400, 300, 24)]);
+const params = applyPreset('Titanfall-inspired, multiplayer');
+const player = createPlayer([0, 1, 0]);
+
+// Call exactly 60 times per simulated second. Y is up; yaw 0 faces -Z; angles are in radians.
+step(player, { ...emptyInput(), forward: 1, yaw: 0 }, params, world);
+// player.pos, player.vel, and player.events: 'slide', 'wall kick', 'superglide', ...
+```
+
+Presets: `All moves`, `Titanfall-inspired, multiplayer`, `Titanfall-inspired, campaign`, `Apex-inspired`, `Forgiving`.
+
+The same inputs always give the same result, which suits replays, ghosts, bots and netcode.
+
+| File | Job |
+|---|---|
+| `src/movement.js` | All the moves |
+| `src/params.js` | Values, sources, presets |
+| `src/world.js` | Collision. Replace with your engine's sweep test |
+| `src/level.js`, `input.js`, `main.js`, `render.js`, `panel.js`, `audio.js` | The practice world |
+| `test/` | Tests for every move, including a bot that finishes the gauntlet |
+
+### Porting to another engine
+
+1. **Use a fixed 60 Hz tick** and interpolate for drawing. One-tick timings mean nothing at a variable frame rate.
+2. **Save up presses between ticks**, so quick taps count.
+3. **Keep this order each tick:** crouch, grapple, jump, slide, move, ground check. Jumping before friction is what makes hops keep speed.
+4. **Set velocity yourself.** Use the engine for sweep tests only. Rigid-body friction and solvers will fight you.
+5. **Replace `World.trace`** with a swept box or capsule returning the fraction travelled and the surface normal. Standing size is 32 × 32 × 72 hu, crouched 47.
+6. **Copy the tests first.** They tell you when the port is right.
+
+## Not solved yet
+
+Help wanted. These are guesses or missing:
+
+- Grapple pull speed and hook speed
+- Exact air acceleration in both games
+- Climb acceleration and slip rate
+- Titanfall 2 mantle timing and default stick deadzone
+- Apex weapon holstering, mantle hang, Mantle Boost, air-slide rules, ziplines
+- Ports to Unity, Godot, Unreal and Rust
+
+## Contributing
+
+If this helped your game, please send something back: a measured value, a corrected number, a port, a move, or a note on what
+felt wrong. Small counts. For numbers, say how you measured them and tag them honestly. Run `npm test`, and
+`npm run params` if you changed a value.
+
+## Thanks
+
+[TF2SR Wiki](https://tf2sr.github.io/TF2SR-Wiki/), the [Apex Movement Wiki](https://apexmovement.tech/wiki),
+[5xp/parkour](https://github.com/5xp/parkour) and Respawn, who made movement worth studying this hard.
+
+## License
+
+[MIT](LICENSE). Use it for anything. The license covers this project's code and text, not anyone's trademarks.
+
+## Trademarks
+
+smoovement is an independent fan project, inspired by these games. It is **not affiliated with, sponsored by or endorsed by Electronic Arts or
+Respawn Entertainment**. It contains no code or assets from their games.
+
+Titanfall and Apex Legends are trademarks or registered trademarks of Electronic Arts Inc. and/or its affiliates. Respawn
+and Respawn Entertainment are trademarks of their respective owner. All other trademarks belong to their owners. Game names are used here
+only to say which games' movement is being described.

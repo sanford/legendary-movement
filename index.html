@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>smoovement</title>
+<meta name="description" content="Practice movement inspired by Titanfall® and Apex Legends™ in your browser, and tune every value. Free, open source and unofficial.">
+<meta property="og:title" content="smoovement">
+<meta property="og:description" content="Practice movement inspired by Titanfall® and Apex Legends™ in your browser, and tune every value.">
+<meta property="og:image" content="https://sanford.github.io/smoovement/docs/superglide.png">
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --ink: #f4f6f7; --dim: #b9c3c9; --bg: #1c252b; --line: #3a464e; --teal: #5fd3c6; --amber: #f2c14e; --coral: #ff8f6b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: #ccd8e0; color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .hud { position: fixed; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .plate { background: #1c252bcc; border-radius: 6px; padding: 10px 14px; }
+  #meter { left: 20px; bottom: 20px; width: 340px; }
+  #meter .top { display: flex; align-items: baseline; gap: 12px; }
+  #speed { font-size: 44px; font-weight: 650; line-height: 1; min-width: 2.4em; }
+  #meter .sub { display: flex; justify-content: space-between; color: var(--dim); margin-top: 6px; }
+  #graph { width: 100%; height: 70px; display: block; margin-top: 8px; }
+  #feed { list-style: none; margin: 0; padding: 0; left: calc(50% + 60px); top: calc(50% + 30px); display: grid; gap: 4px; justify-items: start; }
+  #feed li { background: #1c252bcc; border-radius: 4px; padding: 2px 8px; }
+  #feed li:not(:first-child) { opacity: .6; }
+  #where { left: 20px; top: 20px; }
+  #timer:empty { display: none; }
+  #timer { font-size: 20px; font-weight: 600; }
+  #cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1c252b; box-shadow: 0 0 0 1.5px #fff; }
+  #cross.inrange { background: var(--coral); box-shadow: 0 0 0 1.5px #fff, 0 0 0 7px #ff8f6b66; }
+  #gauge { left: calc(50% - 60px); top: calc(50% - 60px); width: 10px; height: 120px; background: #1c252bcc; border-radius: 3px; }
+  #gauge[hidden] { display: none; }
+  #green { position: absolute; width: 100%; background: #4e8f42; } .go #green { background: #8fdc7a; }
+  #mark { position: absolute; left: -5px; width: 20px; height: 3px; background: #fff; }
+  #keys { right: 20px; bottom: 20px; display: grid; grid-template-columns: repeat(3, 40px); gap: 4px; text-align: center; }
+  #keys span { background: #1c252b99; border-radius: 4px; padding: 6px 0; }
+  #keys .on { background: var(--ink); color: var(--bg); }
+  #keys .wide { grid-column: span 3; }
+  #menu { position: fixed; inset: 0 auto 0 0; width: min(460px, 100%); padding: 28px; overflow: auto; background: #1c252bf5; }
+  #panel { position: fixed; inset: 0 0 0 auto; width: 340px; padding: 20px; overflow: auto; background: #1c252bf5; }
+  body:not(.paused) :is(#menu, #panel), body.paused .hud { display: none; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; } header h1 { margin: 0; }
+  .github { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #2b373e; color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; } .github:hover { background: #36444c; } .legal { margin: 28px 0 0; font-size: 12px; } .touch { display: none; color: var(--coral); } @media (hover: none) { .touch { display: block; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 24px 0 8px; }
+  p { margin: 0 0 12px; color: var(--dim); }
+  button, select, input[type=number] { font: inherit; color: inherit; background: #2b373e; border: 1px solid var(--line); border-radius: 5px; padding: 6px 10px; }
+  button { cursor: pointer; } button:hover { background: #36444c; }
+  :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  #play { font-size: 17px; font-weight: 600; padding: 10px 28px; background: var(--teal); border-color: var(--teal); color: #10211f; }
+  #lock-note { color: var(--coral); margin-top: 8px; }
+  #stations { display: grid; gap: 4px; } #stations button { text-align: left; }
+  table { border-collapse: collapse; width: 100%; } td { padding: 4px 0; vertical-align: top; border-top: 1px solid var(--line); } td:first-child { color: var(--dim); width: 42%; }
+  .tools { display: flex; gap: 8px; margin-bottom: 12px; } .tools select { flex: 1; min-width: 0; }
+  .src { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+  .src.game { background: var(--teal); } .src.recon { background: var(--amber); } .src.guess { background: var(--coral); }
+  summary { cursor: pointer; font-weight: 600; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 1fr 72px; gap: 2px 8px; align-items: center; margin-bottom: 12px; }
+  .row input { width: 100%; min-width: 0; } .row input[type=range] { accent-color: var(--teal); } .row input[type=number] { padding: 2px 6px; }
+  .row small { grid-column: 1 / -1; color: var(--dim); }
+  .undo { visibility: hidden; padding: 0 6px; font-size: 12px; } .changed .undo { visibility: visible; } .changed label { font-weight: 650; }
+  @media (max-width: 820px) { #panel { display: none; } }
+</style>
+<body class="paused">
+<canvas id="view" tabindex="-1" aria-label="Practice world"></canvas>
+
+<div class="hud plate" id="where"><div id="station"></div><div id="timer"></div></div>
+<div class="hud" id="cross"></div>
+<div class="hud" id="gauge" hidden><div id="green"></div><div id="mark"></div></div>
+<ul class="hud" id="feed"></ul>
+<div class="hud plate" id="meter">
+  <div class="top"><span id="speed">0</span><span>hu/s<br><span id="kmh"></span></span><span style="margin-left:auto;text-align:right"><strong id="state"></strong><br><span id="peak"></span></span></div>
+  <canvas id="graph" width="624" height="140"></canvas>
+  <div class="sub"><span id="slide"></span><span>dashed: sprint</span></div>
+</div>
+<div class="hud" id="keys">
+  <span></span><span id="k-forward">W</span><span></span>
+  <span id="k-left">A</span><span id="k-back">S</span><span id="k-right">D</span>
+  <span class="wide" id="k-crouch">Crouch</span><span class="wide" id="k-jump">Jump</span>
+</div>
+
+<main id="menu">
+  <header>
+    <h1>smoovement</h1>
+    <a class="github" href="https://github.com/sanford/smoovement" target="_blank" rel="noopener">
+      <svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      Guide and code<span class="sr"> on GitHub</span>
+    </a>
+  </header>
+  <p>Movement inspired by Titanfall® and Apex Legends™. Practice the moves, then change the numbers on the right and feel the difference.</p>
+  <p class="touch">This needs a keyboard and mouse, or a gamepad. It can't be played by touch.</p>
+  <button id="play" type="button">Play</button>
+  <p id="lock-note" role="status"></p>
+  <h2>Stations</h2>
+  <div id="stations"></div>
+  <h2>Keyboard and mouse</h2>
+  <table>
+    <tr><td>Move, look</td><td>WASD, mouse</td></tr>
+    <tr><td>Jump, double jump</td><td>Space</td></tr>
+    <tr><td>Crouch, slide</td><td>C or left Ctrl (use C if Ctrl+W closes your tab)</td></tr>
+    <tr><td>Grapple, let go</td><td>E, Q or right mouse</td></tr>
+    <tr><td>Tap forward</td><td>Wheel up, for tap-strafing</td></tr>
+    <tr><td>Respawn, trail</td><td>R, T</td></tr>
+    <tr><td>Change station</td><td>1 to 8</td></tr>
+    <tr><td>Pause and tune</td><td>Esc</td></tr>
+  </table>
+  <h2>Gamepad</h2>
+  <p id="pad"></p>
+  <select id="layout" aria-label="Gamepad layout"></select>
+  <table style="margin-top:8px">
+    <tr><td>Jump, crouch, grapple</td><td>A, B (toggle), LB on Default</td></tr>
+    <tr><td>Sprint</td><td>Left stick click, if auto-sprint is off</td></tr>
+  </table>
+  <h2>Things to try</h2>
+  <table>
+    <tr><td>Slidehop</td><td>Sprint, crouch, jump. Hold crouch and jump again on every landing.</td></tr>
+    <tr><td>Air strafe</td><td>In the air let go of W, hold D and sweep the mouse right. Mirror it with A.</td></tr>
+    <tr><td>Wall run</td><td>Jump at a wall at an angle, hold W, look along it.</td></tr>
+    <tr><td>Wall kick</td><td>Jump the instant you touch a wall. Fewer ticks, more speed.</td></tr>
+    <tr><td>Tap-strafe</td><td>Right after a jump, hold a side key, turn hard and wheel up.</td></tr>
+    <tr><td>Climb</td><td>Jump at a wall while facing it and hold W.</td></tr>
+    <tr><td>Wall bounce</td><td>Jump into a wall, let go of W, jump again while the gauge marker is in the green. Lower in the green goes higher.</td></tr>
+    <tr><td>Superglide</td><td>Mantle a ledge. As it ends, jump, then crouch one tick (17 ms) later. Misses tell you what went wrong.</td></tr>
+    <tr><td>Grapple swing</td><td>Hook, look away from the hook, hold W, jump to let go.</td></tr>
+  </table>
+  <p class="legal">An independent fan project inspired by these games. It is our own interpretation, not an exact recreation, and is not affiliated with, sponsored by or endorsed by Electronic Arts or Respawn Entertainment. Titanfall and Apex Legends are trademarks or registered trademarks of Electronic Arts Inc. and/or its affiliates.</p>
+</main>
+<aside id="panel" aria-label="Movement values"></aside>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
