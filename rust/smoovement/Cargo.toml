@@ -1,0 +1,15 @@
+[package]
+name = "smoovement"
+description = "First-person movement inspired by Titanfall and Apex Legends: slides, wall runs, wall bounces, superglides and grapples. No dependencies, works with any engine"
+keywords = ["gamedev", "movement", "fps", "character-controller", "physics"]
+categories = ["game-development", "simulation"]
+readme = "README.md"
+rust-version = "1.70"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dev-dependencies]
+serde_json = "1"

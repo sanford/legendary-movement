@@ -1,0 +1,44 @@
+# smoovement in Rust
+
+| Folder | What it is |
+|---|---|
+| [`smoovement`](smoovement) | The library. No dependencies, no unsafe code. [Start here](smoovement/README.md) for Rust |
+| [`ffi`](ffi) | A C interface to it, for any engine that can load a library |
+| [`harness`](harness) | A native practice app for Windows, macOS and Linux, with live tuning |
+
+```sh
+cargo test                                    # library and C interface
+cargo run --release -p smoovement-harness     # the app
+```
+
+![The native practice app](../docs/native.png)
+
+The app needs Rust 1.95 or newer and OpenGL 3.1. On Linux, install `libudev-dev` and `pkg-config` first. It has everything the
+web demo has except sound.
+
+## From C, C++, C# or GDExtension
+
+```sh
+cargo build --release -p smoovement-ffi
+```
+
+That gives you `libsmoovement.dylib`, `libsmoovement.so` or `smoovement.dll` (and a static library) in `target/release`. The
+whole interface is [`smoovement.h`](ffi/include/smoovement.h), and [`example.c`](ffi/include/example.c) is a working program.
+
+1. Create a player and parameters once: `sm_player_new`, `sm_params_new`.
+2. Write a trace callback that calls your engine's box sweep. Unity: `Physics.BoxCast`. Unreal: `SweepSingleByChannel`. Godot:
+   `PhysicsServer3D.body_test_motion` or `PhysicsDirectSpaceState3D.cast_motion`.
+3. Call `sm_step` 60 times a second, then read `sm_player_state` and move your camera there.
+
+Convert in the callback and when reading the state:
+
+| Engine | Multiply hu by | Axes |
+|---|---|---|
+| Godot | 0.0254 | The same: Y up, forward is -Z |
+| Unity | 0.0254 | Y up, but forward is +Z: negate Z |
+| Unreal | 2.54 | Z up: Unreal (X, Y, Z) = (-z, x, y) |
+
+Unity's `BoxCast` ignores anything the box already touches, so check `Physics.CheckBox` as well and set `start_solid`.
+
+The C interface is tested. Ready-made Unity, Unreal and Godot plugins don't exist yet, and the table above hasn't been tried in
+those engines. If you get one working, please send it back.

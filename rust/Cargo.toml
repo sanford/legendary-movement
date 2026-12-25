@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["smoovement", "ffi", "harness"]
+default-members = ["smoovement", "ffi"] # the harness pulls in a GUI toolkit, so build it by name
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/sanford/smoovement"
+homepage = "https://sanford.github.io/smoovement/"
+
+[profile.dev.package."*"]
+opt-level = 2

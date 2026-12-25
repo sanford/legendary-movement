@@ -1,0 +1,16 @@
+[package]
+name = "smoovement-ffi"
+description = "C interface to smoovement, for Unity, Unreal, Godot, C++ and anything else that can load a library"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "smoovement"
+crate-type = ["cdylib", "staticlib"]
+doc = false # shares its name with the main crate
+
+[dependencies]
+movement = { package = "smoovement", path = "../smoovement" }

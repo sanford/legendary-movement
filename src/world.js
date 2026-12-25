@@ -11,7 +11,7 @@ export const norm = (a) => { const l = len(a); return l > 1e-9 ? scale(a, 1 / l)
 export const flat = (a) => [a[0], 0, a[2]];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
-function brush(faces, kind) {
+function brush(faces, kind, shape) {
   const pts = faces.flatMap((f) => f.pts);
   const min = [0, 1, 2].map((i) => Math.min(...pts.map((q) => q[i])));
   const max = [0, 1, 2].map((i) => Math.max(...pts.map((q) => q[i])));
@@ -21,7 +21,7 @@ function brush(faces, kind) {
     const n = [0, 0, 0]; n[i] = s;
     if (!planes.some((q) => dot(q.n, n) > 0.9999)) planes.push({ n, d: s > 0 ? max[i] : -min[i] });
   }
-  return { faces, planes, min, max, kind };
+  return { faces, planes, min, max, kind, shape }; // shape: how to rebuild it elsewhere
 }
 
 /** Box by centre-of-base position and full size, optionally turned about Y (radians). */
@@ -37,7 +37,7 @@ export function box(x, y, z, w, h, d, kind = 'floor', yaw = 0) {
     { n: dir(-1, 0, 0), pts: [at(-a, 0, -b), at(-a, 0, b), at(-a, h, b), at(-a, h, -b)] },
     { n: dir(0, 0, 1), pts: [at(-a, 0, b), at(a, 0, b), at(a, h, b), at(-a, h, b)] },
     { n: dir(0, 0, -1), pts: [at(a, 0, -b), at(-a, 0, -b), at(-a, h, -b), at(a, h, -b)] },
-  ], kind);
+  ], kind, ['box', x, y, z, w, h, d, yaw]);
 }
 
 /** Ramp of width w centred on x, full height h at zHigh falling to y at zLow. */
@@ -49,7 +49,7 @@ export function ramp(x, y, zHigh, zLow, w, h, kind = 'ramp') {
     { n: [0, 0, -sgn], pts: [[l, y, zHigh], [r, y, zHigh], [r, t, zHigh], [l, t, zHigh]] },
     { n: [1, 0, 0], pts: [[r, y, zHigh], [r, y, zLow], [r, t, zHigh]] },
     { n: [-1, 0, 0], pts: [[l, y, zHigh], [l, y, zLow], [l, t, zHigh]] },
-  ], kind);
+  ], kind, ['ramp', x, y, zHigh, zLow, w, h]);
 }
 
 export class World {

@@ -4,6 +4,7 @@ import { createPlayer, emptyInput, step } from '../src/movement.js';
 import { applyPreset, defaults, PRESETS } from '../src/params.js';
 import { World, box, ramp, len, len2 } from '../src/world.js';
 import { buildLevel } from '../src/level.js';
+import { gauntletBot } from '../scripts/scenes.mjs';
 
 const floor = () => box(0, -64, 0, 40000, 64, 40000);
 const fwd = (o = {}) => ({ forward: 1, ...o });
@@ -162,32 +163,12 @@ test('deterministic, and never leaves the world under random input', () => {
 });
 
 test('the gauntlet can be finished', () => {
-  const world = buildLevel(), X = world.course.x;
+  const world = buildLevel();
   const a = sim({ world, pos: world.stations[6].pos });
-  let wallAge = 0, airAge = 0, done = null;
-  const jumpAt = [260, -540, -1940];                       // platform edges
-  const kicks = [-1250, -2480, -2980];                     // leave each wall about here
-  a.run(2400, (s) => {
-    const [x, y, z] = s.pos;
-    if (done === null && z < world.course.finishZ && s.grounded) done = s.tick;
-    if (done !== null) return {};
-    wallAge = s.wall ? wallAge + 1 : 0;
-    airAge = s.grounded || s.wall ? 0 : airAge + 1;
-    const i = { forward: 1, yaw: 0 };
-    if (s.grapple) { i.pitch = 0.3; i.jumpPressed = s.grapple.attachTick !== null && z < -6350; return i; }
-    if (z < -4150 && z > -5780) { i.crouch = z > -5300; return i; }              // slide the slope
-    if (z <= -5780 && z > -6300) return { ...i, pitch: Math.atan2(125 - y - 60, z + 6460), grapplePressed: true };
-    if (s.grounded) {
-      i.jumpPressed = jumpAt.some((e) => z < e + 12 && z > e - 40);
-      i.yaw = Math.atan2(x - X, 200) * 0.8;                // drift back to the centre line
-      return i;
-    }
-    if (s.wall) { i.jumpPressed = kicks.some((k) => z < k && z > k - 60); return i; }
-    const goal = z < -500 && z > -1250 ? -1 : z < -1900 && z > -2480 ? 1 : z <= -2480 && z > -2980 ? -1 : z <= -2980 && z > -3600 ? 1 : 0;
-    i.side = goal;
-    if (goal === 0) i.yaw = Math.atan2(x - X, 300);
-    i.jumpPressed = airAge === 30 && !(z < -1250 && z > -1950); // that hop lands without the double jump
-    return i;
+  const bot = gauntletBot(world.course); let done = null;
+  a.run(2400, (s, i) => {
+    if (done === null && s.pos[2] < world.course.finishZ && s.grounded) done = s.tick;
+    return done === null ? bot(s, i) : {};
   });
   assert.ok(done !== null, `stopped at ${a.s.pos.map((v) => v.toFixed(0))}`);
 });
@@ -270,8 +251,15 @@ test('superglide needs jump then crouch one tick later, inside the window', () =
 
 test('params.json is up to date (npm run params)', async () => {
   const { readFile } = await import('node:fs/promises');
-  const { build } = await import('../scripts/export-params.mjs');
+  const { build, buildRust } = await import('../scripts/export-params.mjs');
   assert.equal(await readFile(new URL('../params.json', import.meta.url), 'utf8'), build());
+  assert.equal(await readFile(new URL('../rust/smoovement/src/params.rs', import.meta.url), 'utf8'), buildRust());
+});
+
+test('conformance/runs.json is up to date (npm run conformance)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { build } = await import('../scripts/export-conformance.mjs');
+  assert.ok(await readFile(new URL('../conformance/runs.json', import.meta.url), 'utf8') === build(), 'run npm run conformance');
 });
 
 test('the README example runs', () => {

@@ -12,7 +12,9 @@ some guesswork, and it will differ from the real thing.
 
 - **Reference:** every move below, with its rules and values
 - **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
+- **Rust:** [`rust/`](rust), a library with no dependencies, a C interface for other engines, and a native app for Windows, macOS and Linux
 - **Data:** [`params.json`](params.json), every value with its source, for any language
+- **Proof for ports:** [`conformance/`](conformance), recorded runs to check your version against
 - **Practice world:** eight stations, live tuning, and feedback on your timing
 
 ```sh
@@ -346,7 +348,32 @@ The same inputs always give the same result, which suits replays, ghosts, bots a
 | `src/params.js` | Values, sources, presets |
 | `src/world.js` | Collision. Replace with your engine's sweep test |
 | `src/level.js`, `input.js`, `main.js`, `render.js`, `panel.js`, `audio.js` | The practice world |
+| `rust/` | Rust library, C interface, native app |
+| `conformance/` | Recorded runs for checking ports |
 | `test/` | Tests for every move, including a bot that finishes the gauntlet |
+
+### Rust, C and other engines
+
+```rust
+use smoovement::{practice, Input, Params, Player};
+
+let world = practice::world(); // or implement `World` with your engine's collision
+let params = Params::preset("Titanfall-inspired, multiplayer").unwrap();
+let mut player = Player::new([-1900.0, 1.0, 1000.0]);
+player.step(&Input { forward: 1.0, ..Default::default() }, &params, &world);
+```
+
+The Rust version gives the same results as this one, checked over more than 20,000 recorded ticks. For most engines you don't
+need a port at all:
+
+| You use | Do this |
+|---|---|
+| Rust: Bevy, Fyrox, macroquad, your own | `cargo add smoovement --git https://github.com/sanford/smoovement`, then implement one method. [Guide](rust/smoovement/README.md) |
+| Unity, Unreal, Godot, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
+| The web | Use the JavaScript directly |
+| Anything else | Port it, using the steps below and [`conformance/`](conformance) |
+
+To try the native app: `cd rust && cargo run --release -p smoovement-harness`
 
 ### Porting to another engine
 
@@ -355,7 +382,7 @@ The same inputs always give the same result, which suits replays, ghosts, bots a
 3. **Keep this order each tick:** crouch, grapple, jump, slide, move, ground check. Jumping before friction is what makes hops keep speed.
 4. **Set velocity yourself.** Use the engine for sweep tests only. Rigid-body friction and solvers will fight you.
 5. **Replace `World.trace`** with a swept box or capsule returning the fraction travelled and the surface normal. Standing size is 32 × 32 × 72 hu, crouched 47.
-6. **Copy the tests first.** They tell you when the port is right.
+6. **Replay [`conformance/runs.json`](conformance) first.** It tells you when the port is right, and the exact tick where it goes wrong.
 
 ## Not solved yet
 
@@ -366,13 +393,14 @@ Help wanted. These are guesses or missing:
 - Climb acceleration and slip rate
 - Titanfall 2 mantle timing and default stick deadzone
 - Apex weapon holstering, mantle hang, Mantle Boost, air-slide rules, ziplines
-- Ports to Unity, Godot, Unreal and Rust
+- Ready-made plugins for Unity, Godot, Unreal and Bevy
 
 ## Contributing
 
 If this helped your game, please send something back: a measured value, a corrected number, a port, a move, or a note on what
 felt wrong. Small counts. For numbers, say how you measured them and tag them honestly. Run `npm test`, and
-`npm run params` if you changed a value.
+`npm run params` if you changed a value. If you changed how something moves, change `rust/` to match, run
+`npm run conformance`, then `cargo test` in `rust/`.
 
 ## Thanks
 

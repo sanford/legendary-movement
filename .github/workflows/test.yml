@@ -1,0 +1,48 @@
+name: test
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run: { working-directory: rust, shell: bash }
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable --no-self-update && rustup default stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config xvfb libgl1-mesa-dri libxkbcommon-x11-0
+      - run: cargo test --workspace --release --locked
+      - name: C interface
+        if: runner.os != 'Windows'
+        run: |
+          cargo build -p smoovement-ffi --release --locked
+          cc -Wall -Wextra -Werror ffi/include/example.c -Iffi/include -Ltarget/release -lsmoovement -lm -Wl,-rpath,target/release -o target/example
+          ./target/example
+      - run: cargo build -p smoovement-harness --release --locked
+      - name: Open the app and let it play
+        if: runner.os == 'Linux'
+        run: |
+          timeout 120 xvfb-run -a -s "-screen 0 1440x900x24" target/release/smoovement-harness --self-test shot.ppm
+          test -s shot.ppm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoovement-harness-${{ runner.os }}
+          path: |
+            rust/target/release/smoovement-harness
+            rust/target/release/smoovement-harness.exe
+            rust/shot.ppm
+          if-no-files-found: error

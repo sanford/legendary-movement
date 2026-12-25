@@ -1,0 +1,14 @@
+[package]
+name = "smoovement-harness"
+description = "Native practice world for smoovement: Windows, macOS and Linux"
+publish = false
+rust-version = "1.95"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+smoovement = { path = "../smoovement" }
+eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "glow", "wayland", "x11"] }
+gilrs = "0.11"

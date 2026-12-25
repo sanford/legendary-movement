@@ -323,7 +323,8 @@ function airMove(ctx) {
     // The heart of air strafing: only speed ALONG your input is capped, so input at right angles
     // to your motion keeps adding speed while you turn.
     const max = Math.min(P.airSpeedCap, P.sprintSpeed * wishAmount);
-    if (dot(s.vel, wish) < max) s.vel = accelAlong(s.vel, wish, max, P.airAccel);
+    // The tiny margin stops rounding from deciding what happens once you sit exactly on the cap.
+    if (dot(s.vel, wish) < max - 1e-6) s.vel = accelAlong(s.vel, wish, max, P.airAccel);
     else {
       const h = accelCapped(flat(s.vel), wish, len2(s.vel), P.airRedirect);
       s.vel = [h[0], s.vel[1], h[2]];
@@ -451,7 +452,8 @@ function wallMove(ctx) {
 
   s.vel = sub(s.vel, scale(n, dot(s.vel, n)));
   slideMove(ctx, (hit) => {
-    if (hit[1] >= GROUND_NORMAL) { s.wall = null; return false; }
+    if (hit[1] >= GROUND_NORMAL) s.wall = null;
+    if (!s.wall) return false; // the floor can end the run and a corner follow in the same tick
     if (Math.abs(hit[1]) < WALL_NORMAL && dot(hit, n) > 0.5) { turnOnto(s, hit); return true; } // inside curve
     return false;
   });
