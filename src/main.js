@@ -212,17 +212,18 @@ const TEXT = {
   'wall bounce': (e) => `Wall bounce at ${e.height.toFixed(0)}: rises ${e.rise.toFixed(0)}`,
   'mini-bounce': (e) => (e.kick ? 'Crouch kick' : `Mini-bounce at ${e.height.toFixed(0)}. Green zone starts at ${P.bounceLow}`),
   'wall push': (e) => `Wall push at ${e.height.toFixed(0)}. Green zone ends at ${P.bounceHigh}`,
+  'mantle boost': (e) => `Mantle boost! ${e.speed.toFixed(0)} hu/s`,
   superglide: (e) => `Superglide! ${e.speed.toFixed(0)} hu/s`,
-  'superglide miss': (e) => `No superglide: ${e.why}`,
+  'superglide miss': (e) => (P.mantleBoost && /early/.test(e.why) ? 'Too early to boost. Jump in the green' : `No superglide: ${e.why}`),
   climb: () => 'Climb',
   lurch: (e) => `Lurch ${e.turn.toFixed(0)}°`,
   hop: () => 'Hop', 'slide jump': () => 'Slide jump', 'double jump': () => 'Double jump', mantle: () => 'Mantle',
   'grapple miss': () => 'Grapple out of range', release: (e) => `Grapple release at ${e.speed.toFixed(0)}`,
 };
-function report(e) {
+function report(e, mantling) {
   if (e.type === 'land') cam.dip = Math.min(10, e.fall / 90);
   sound.event(e);
-  const text = TEXT[e.type]?.(e);
+  const text = mantling && e.type === 'jump' ? 'Mantle jump' : TEXT[e.type]?.(e);
   if (!text) return null;
   const li = document.createElement('li');
   li.textContent = text;
@@ -251,11 +252,12 @@ function simulate() {
   prev = [...player.pos];
   const now = input.sample();
   if (race) assist.apply(player, now, race.course.targets, P, world);
+  const mantling = !!player.mantle;
   step(player, now, P, world);
   if (player.stepOffset) cam.step -= player.stepOffset;
   cam.turn += player.wallTurn * P.wallFollow;
   let mark = null;
-  for (const e of player.events) mark = report(e) ?? mark;
+  for (const e of player.events) mark = report(e, mantling) ?? mark;
   const speed = len2(player.vel);
   peak = Math.max(peak, speed);
   history.push({ speed, mark });
@@ -407,6 +409,16 @@ function hud() {
     $('mark').style.bottom = pct(player.pos[1] - player.climbBase);
     $('gauge').classList.toggle('go', !!player.climb && climbZone(player, P) === 'green');
   }
+  // Mantle Boost prompt: a bar that fills as you come over the ledge. Jump while the marker is in the green.
+  const m = P.mantleBoost && player.mantle;
+  $('boost').hidden = !m;
+  if (m) {
+    const from = Math.max(0.5, 1 - P.glideWindow / P.mantleTime), go = m.t >= from && m.jumpTick == null;
+    $('boost-green').style.left = `${from * 100}%`; $('boost-mark').style.left = `${m.t * 100}%`;
+    $('boost').classList.toggle('go', go);
+    const key = controls(input.device, input.padLayout, input.padName, input.padKind).find((r) => r.does.startsWith('Jump'))?.keys[0][0] ?? 'Jump';
+    $('boost-key').textContent = `${key}: boost`;
+  }
   const ready = Math.max(0, (player.slideReadyTick - player.tick) * TICK);
   $('slide').textContent = ready > 0 ? `slide boost in ${ready.toFixed(1)} s` : 'slide boost ready';
   $('cross').classList.toggle('inrange', !player.grapple && !!aimGrapple(player, input.yaw, input.pitch, P, world));
@@ -419,7 +431,7 @@ function hud() {
   ctx.beginPath(); ctx.moveTo(0, y(P.sprintSpeed)); ctx.lineTo(W, y(P.sprintSpeed)); ctx.stroke(); ctx.setLineDash([]);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath();
   history.forEach((h, i) => (i ? ctx.lineTo(x(i), y(h.speed)) : ctx.moveTo(x(i), y(h.speed)))); ctx.stroke();
-  const marks = { slide: '#f2c14e', 'wall kick': '#5fd3c6', 'wall jump': '#5fd3c6', lurch: '#ff8f6b', 'wall bounce': '#8fdc7a', superglide: '#8fdc7a' };
+  const marks = { slide: '#f2c14e', 'wall kick': '#5fd3c6', 'wall jump': '#5fd3c6', lurch: '#ff8f6b', 'wall bounce': '#8fdc7a', superglide: '#8fdc7a', 'mantle boost': '#8fdc7a' };
   history.forEach((h, i) => { if (marks[h.mark]) { ctx.fillStyle = marks[h.mark]; ctx.beginPath(); ctx.arc(x(i), y(h.speed), 6, 0, 7); ctx.fill(); } });
 }
 

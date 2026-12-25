@@ -168,7 +168,7 @@ impl App {
                 Some(EventKind::Slide { .. }) => YELLOW,
                 Some(EventKind::WallKick { .. } | EventKind::WallJump { .. }) => TEAL,
                 Some(EventKind::Lurch { .. }) => CORAL,
-                Some(EventKind::WallBounce { .. } | EventKind::Superglide { .. }) => GREEN,
+                Some(EventKind::WallBounce { .. } | EventKind::Superglide { .. } | EventKind::MantleBoost) => GREEN,
                 _ => continue,
             };
             paint.circle_filled(at(i, s.speed), 3.5, color);

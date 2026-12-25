@@ -115,6 +115,7 @@ pub unsafe extern "C" fn sm_player_event(player: *const Player, index: i32, out:
         WallBounce { rise, .. } => (13, rise), MiniBounce { rise, .. } => (14, rise), WallPush { height } => (15, height),
         Mantle => (16, 0.0), Superglide { gap } => (17, gap as f64), SuperglideMiss { .. } => (18, 0.0), SuperglideLate { ticks } => (18, ticks as f64),
         GrappleStart => (19, 0.0), GrappleRelease => (20, 0.0), GrappleEnd { .. } => (21, 0.0), GrappleMiss => (22, 0.0),
+        MantleBoost => (23, 0.0),
     };
     out.write(SmEvent { kind, tick: e.tick, speed: e.speed, value });
     1

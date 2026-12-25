@@ -61,7 +61,7 @@ export function buildLevel() {
     { name: 'Curved wall', pos: [1700, 1, 100], yaw: -0.5 },
     { name: 'Grapple field', pos: [300, 1, -3100], yaw: 0 },
     { name: 'Gauntlet (timed)', pos: [X, 1, 850], yaw: 0 },
-    { name: 'Climb, wall bounce, superglide', pos: [-1800, 1, -2850], yaw: 0 },
+    { name: 'Climb, wall bounce, mantle moves', pos: [-1800, 1, -2850], yaw: 0 },
   ];
   world.course = { x: X, startZ: 250, finishZ: -7000 };
   return world;

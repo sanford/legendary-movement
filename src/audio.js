@@ -77,7 +77,7 @@ export class Sound {
   event({ type, fall }) {
     if (type === 'land') this.hit(260, Math.min(1, 0.2 + fall / 900), 0.18);
     else if (/jump|hop|kick|bounce|push/.test(type)) this.hit(1300, 0.35, 0.12);
-    else if (type === 'superglide') this.hit(3000, 0.6, 0.35);
+    else if (type === 'superglide' || type === 'mantle boost') this.hit(3000, 0.6, 0.35);
     else if (type === 'grapple') this.hit(4000, 0.4, 0.06);
   }
 }

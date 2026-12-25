@@ -123,6 +123,9 @@ export const SPEC = {
   mantle:           p('Mantle', 'Enabled', 1, 0, 1, 1, 'game'),
   mantleReach:      p('Mantle', 'Ledge reach', 60, 20, 120, 1, 'guess'),
   mantleTime:       p('Mantle', 'Duration', 0.3, 0.05, 1, 0.05, 'recon'),
+  mantleBoost:      p('Mantle', 'Mantle Boost', 1, 0, 1, 1, 'recon', 'Late in a mantle, jump to launch off the ledge. 0 is a plain jump. Uses the superglide window'),
+  mantleBoostSpeed: p('Mantle', 'Boost speed', 430, 200, 800, 5, 'guess', 'Said to go a bit further than a superglide. No number published'),
+  mantleBoostHeight: p('Mantle', 'Boost height setting', 75, 20, 200, 1, 'guess', 'Said to go a bit higher than a superglide. No number published'),
   superglide:       p('Superglide', 'Enabled', 1, 0, 1, 1, 'recon', 'Late in a mantle: jump, then crouch one tick later'),
   glideWindow:      p('Superglide', 'Window before mantle ends', 0.15, 0.02, 1, 0.01, 'recon'),
   glideGap:         p('Superglide', 'Max ticks jump to crouch', 1, 1, 12, 1, 'recon', '1 is the real timing. Raise it to learn'),
@@ -149,9 +152,9 @@ export const defaults = () => Object.fromEntries(Object.entries(SPEC).map(([k, s
 
 export const PRESETS = {
   'All moves': {},
-  'Titanfall-inspired, multiplayer': { climb: 0 },
+  'Titanfall-inspired, multiplayer': { climb: 0, mantleBoost: 0 },
   'Titanfall-inspired, campaign': {
-    climb: 0, walkSpeed: 162.5, sprintSpeed: 243, gravityScale: 0.75,
+    climb: 0, mantleBoost: 0, walkSpeed: 162.5, sprintSpeed: 243, gravityScale: 0.75,
     wallSpeed: 340, wallAccel: 1400, wallJumpInput: 75, wallGravityRamp: 1, wallSlipStart: 2,
     grappleLossFloor: 430,
   },

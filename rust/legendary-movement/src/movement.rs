@@ -113,6 +113,8 @@ pub enum EventKind {
     GrappleEnd { reason: &'static str },
     /// Nothing in range.
     GrappleMiss,
+    /// Launched off a ledge late in a mantle.
+    MantleBoost,
 }
 
 impl EventKind {
@@ -137,6 +139,7 @@ impl EventKind {
             MiniBounce { .. } => "mini-bounce",
             WallPush { .. } => "wall push",
             Mantle => "mantle",
+            MantleBoost => "mantle boost",
             Superglide { .. } => "superglide",
             SuperglideMiss { .. } | SuperglideLate { .. } => "superglide miss",
             GrappleStart => "grapple",
@@ -422,7 +425,7 @@ impl Player {
 
     fn duck<W: World + ?Sized>(&mut self, c: &Ctx<W>) {
         let late = self.tick - self.glide_jump_tick;
-        if c.crouch_pressed && late <= 8 {
+        if c.crouch_pressed && late <= if c.p.mantle_boost != 0.0 { 4 } else { 8 } {
             self.emit(EventKind::SuperglideLate { ticks: late });
             self.glide_jump_tick = LONG_AGO;
         }
@@ -995,8 +998,9 @@ impl Player {
         }
 
         if let Some(jumped) = m.jump_tick {
-            if m.told || !gliding || (self.tick - jumped) as f64 >= p.glide_gap { // plain jump off the ledge
+            if m.told || !gliding || (self.tick - jumped) as f64 >= p.glide_gap { // no superglide: boost, or a plain jump off the ledge
                 self.glide_jump_tick = if m.told { LONG_AGO } else { jumped };
+                if p.mantle_boost != 0.0 { return self.mantle_boost(c, &m); }
                 self.leave_mantle(p, &m);
                 return self.ground_jump(p);
             }
@@ -1022,6 +1026,22 @@ impl Player {
         self.land_tick = LONG_AGO;
         self.fatigued = false;
         self.air_jumps = p.air_jumps as i32;
+    }
+
+    /// The one-press way off a ledge. Doesn't touch the slide boost's cooldown, but there's no lurching until the next jump.
+    fn mantle_boost<W: ?Sized>(&mut self, c: &Ctx<W>, m: &Mantle) {
+        let p = c.p;
+        let dir = if c.steering() { c.wish } else { norm(m.exit) };
+        let base = if c.input.sprint || p.auto_sprint != 0.0 { p.sprint_speed } else { p.walk_speed };
+        let speed = p.mantle_boost_speed.max(base).max(len2(m.exit));
+        self.pos = m.to;
+        self.mantle = None;
+        self.vel = [dir[0] * speed, (2.0 * p.mantle_boost_height * GRAVITY).sqrt(), dir[2] * speed];
+        self.refresh(p);
+        self.fatigued = p.jump_fatigue != 0.0;
+        self.took_off();
+        self.jump_tick = LONG_AGO;
+        self.emit(EventKind::MantleBoost);
     }
 
     /// Slide boost and jump in one instant, with no ground friction in between. That is the whole trick.

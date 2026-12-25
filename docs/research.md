@@ -99,7 +99,11 @@ Worked out from those, not published:
 - A superglide is a slide boost plus a full jump with no ground friction. Holstered, that predicts
   sqrt(460² + 285²) = 541, against a measured value of about 540. Unholstered it caps at 400 horizontally.
 
-Not modelled: weapon holstering, mantle hang and cancel, and Mantle Boost.
+Mantle Boost (Season 27) is one press in the last 0.15 s of a mantle. The wiki's page says it goes a bit higher and further than a
+superglide, has no cooldown, counts for jump fatigue and turns off lurching until you land. It gives no speed or height, and
+neither do the patch notes, so ours are guesses.
+
+Not modelled: weapon holstering, mantle hang and cancel.
 
 A slide from the ground needs 200 hu/s. Landing crouched needs only 90, if you fall faster than 200, and gets the same boost
 ([slide page]).

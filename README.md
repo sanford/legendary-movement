@@ -76,10 +76,12 @@ If you take nothing else, take these.
 | [Climb](#wall-climb) | Face a wall, hold forward | 225 upward | 100 hu per climb | [Climb][w-Climb] |
 | [Wall bounce](#wall-bounce) | Jump off low in a climb | 258 out, 38 to 110 hu up | Feet 19 to 47 hu up | [Wallbounce][w-Wallbounce] |
 | [Mantle](#mantle) | Forward into a ledge | Onto the ledge at sprint speed | 0.3 s | [Mantle][w-Mantle] |
+| [Mantle jump](#mantle-jump) | Jump late in a mantle | A full jump off the ledge at sprint speed | Last 0.15 s | – |
+| [Mantle Boost](#mantle-boost) | The same press, boost on | 430 and a higher jump | Last 0.15 s | [Mantle Boost][w-Mantle Boost] |
 | [Superglide](#superglide) | Jump, then crouch, late in a mantle | 400 and a full jump | Last 0.15 s, 1 tick apart | [Superglide][w-Superglide] |
 | [Grapple](#grapple) | Fire, steer, let go | The biggest speeds | 1.5 s pull ramp | [Grapple][w-Grapple] |
 
-Values follow Titanfall 2 multiplayer, except for moves inspired by Apex alone (climb, wall bounce).
+Values follow Titanfall 2 multiplayer, except for moves inspired by Apex alone (climb, wall bounce, Mantle Boost).
 
 The last column links to the same move in Apex on the [Apex Movement Wiki](https://apexmovement.tech/wiki), which has video
 of each one. Double jumps and wall kicks are Titanfall moves, so they have no page there. Apex's "wallrun" is a short sideways
@@ -93,7 +95,8 @@ Recorded from this project's own code, not from either game.
 |---|---|---|
 | [**Air strafe**](#air-strafe)<br>![Air strafe](docs/clips/air-strafe.webp) | [**Tap-strafe**](#lurch-and-tap-strafe)<br>![Tap-strafe](docs/clips/tap-strafe.webp) | [**Wall run**](#wall-run)<br>![Wall run](docs/clips/wall-run.webp) |
 | [**Wall kick**](#wall-jump-and-wall-kick)<br>![Wall kick](docs/clips/wall-kick.webp) | [**Climb**](#wall-climb)<br>![Climb](docs/clips/climb.webp) | [**Wall bounce**](#wall-bounce)<br>![Wall bounce](docs/clips/wall-bounce.webp) |
-| [**Mantle**](#mantle)<br>![Mantle](docs/clips/mantle.webp) | [**Superglide**](#superglide)<br>![Superglide](docs/clips/superglide.webp) | [**Grapple**](#grapple)<br>![Grapple](docs/clips/grapple.webp) |
+| [**Mantle**](#mantle)<br>![Mantle](docs/clips/mantle.webp) | [**Mantle jump**](#mantle-jump)<br>![Mantle jump](docs/clips/mantle-jump.webp) | [**Mantle Boost**](#mantle-boost)<br>![Mantle Boost](docs/clips/mantle-boost.webp) |
+| [**Superglide**](#superglide)<br>![Superglide](docs/clips/superglide.webp) | [**Grapple**](#grapple)<br>![Grapple](docs/clips/grapple.webp) | |
 
 ## Moves in detail
 
@@ -288,6 +291,35 @@ down with you. The 38 to 110 range is derived from measured bounce speeds of 350
 Push forward into a ledge up to 60 hu above your feet (guess) and you are pulled onto it in 0.3 s (recon), leaving at
 sprint speed. In code, rise fully *before* moving across, or the body clips the ledge corner.
 
+### Mantle jump
+
+![A mantle that ends in a full jump off the ledge](docs/clips/mantle-jump.webp)
+
+Press jump in the last 0.15 s of a mantle and you leave the ledge with a full jump, 75 hu up at sprint speed (*simulated*),
+instead of landing on it first. Your double jump is ready again too. Press it any earlier and you just finish the mantle.
+
+It's the easy half of a superglide: the same jump, without the crouch, so no slide boost. We reuse the superglide's window
+(recon) for it.
+
+In Apex this press gives you a Mantle Boost instead, so you only see the plain jump with `mantleBoost` at 0, as in the
+Titanfall-inspired presets.
+
+### Mantle Boost
+
+![A mantle that launches off the ledge with one press](docs/clips/mantle-boost.webp)
+
+Press jump in the last 0.15 s of a mantle (recon) and you are launched off the ledge: 430 forward and about 94 hu up, or 75 with the
+Apex-inspired preset's stronger gravity (*simulated*). Apex added it in Season 27 as the easier answer to the superglide. A bar on screen shows when to press.
+
+- One press. Add a crouch exactly 1 tick later and you get a superglide instead.
+- It leaves the slide boost alone and has no cooldown of its own.
+- You can't lurch or tap-strafe until your next jump. In Apex, until you land.
+- It counts as a jump for Apex's jump fatigue.
+
+It is said to go a bit higher and further than a superglide, but we found no numbers, so the speed and height are guesses. In
+code we wait to see whether a crouch follows before boosting, which delays it by `glideGap` ticks. Apex's version doesn't work
+after hanging from the ledge, and can go to another button. Ours has neither the hang nor the extra button.
+
 ### Superglide
 
 ![A mantle that launches into a fast jump](docs/clips/superglide.webp)
@@ -340,7 +372,7 @@ running. For a game built around big slingshots, set `grappleLaunch` to 1.
 - **Open ground:** sprint, slide, slidehop, air strafe
 - **Corridor:** slidehop, wall kick, wall kick, wall kick
 - **Downhill:** jump far, land crouched on the slope. Falling speed becomes forward speed ("slant boost")
-- **Rooftops:** mantle, superglide, slide on landing
+- **Rooftops:** mantle, Mantle Boost or superglide, slide on landing
 - **Gap:** wall run, wall jump, double jump, grapple, release at the bottom of the swing
 
 ## The speed course
@@ -461,7 +493,8 @@ Help wanted. These are guesses or missing:
 - Exact air acceleration in both games
 - Climb acceleration and slip rate
 - Titanfall 2 mantle timing and default stick deadzone
-- Apex weapon holstering, mantle hang, Mantle Boost, air-slide rules, ziplines
+- Apex weapon holstering, mantle hang, air-slide rules, ziplines
+- Mantle Boost speed and height
 - Ready-made plugins for Unity and Unreal, and trying Godot and Bevy with triangle meshes and moving platforms
 
 ## Contributing
@@ -502,5 +535,6 @@ only to say which games' movement is being described.
 [w-Wallbounce]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EWallbounce%3EWallbounce%20article#Basic_Wallbounce
 [w-Mini-bounce]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EWallbounce%3EWallbounce%20article#Mini-bounce
 [w-Mantle]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3EMantle%3EMantle%20article#Mantle
+[w-Mantle Boost]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3EMantle%20boost%3EMantle%20boost%20entry
 [w-Superglide]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3ESuperglide%3ESuperglide%20article#Superglide
 [w-Grapple]: https://apexmovement.tech/wiki/tech/Legend%20Tech%3EPathfinder%3EFundamental%20Grapple%20Tech%3EBasic%20Grapple%20Tech%20page#Grapple_basics

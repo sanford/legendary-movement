@@ -78,7 +78,8 @@ typedef enum SmEventKind {        /* meaning of SmEvent.value */
     SM_EVENT_MANTLE,
     SM_EVENT_SUPERGLIDE,          /* ticks between jump and crouch */
     SM_EVENT_SUPERGLIDE_MISS,     /* ticks crouch was late, or 0 for other mistakes */
-    SM_EVENT_GRAPPLE_START, SM_EVENT_GRAPPLE_RELEASE, SM_EVENT_GRAPPLE_END, SM_EVENT_GRAPPLE_MISS
+    SM_EVENT_GRAPPLE_START, SM_EVENT_GRAPPLE_RELEASE, SM_EVENT_GRAPPLE_END, SM_EVENT_GRAPPLE_MISS,
+    SM_EVENT_MANTLE_BOOST
 } SmEventKind;
 
 typedef struct SmEvent { int32_t kind; int64_t tick; double speed, value; } SmEvent;

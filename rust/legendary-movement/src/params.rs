@@ -212,6 +212,12 @@ pub struct Params {
     pub mantle_reach: f64,
     /// Duration (recon)
     pub mantle_time: f64,
+    /// Mantle Boost. Late in a mantle, jump to launch off the ledge. 0 is a plain jump. Uses the superglide window (recon)
+    pub mantle_boost: f64,
+    /// Boost speed. Said to go a bit further than a superglide. No number published (guess)
+    pub mantle_boost_speed: f64,
+    /// Boost height setting. Said to go a bit higher than a superglide. No number published (guess)
+    pub mantle_boost_height: f64,
     /// Enabled. Late in a mantle: jump, then crouch one tick later (recon)
     pub superglide: f64,
     /// Window before mantle ends (recon)
@@ -254,7 +260,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 122] = [
+pub const SPECS: [Spec; 125] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -359,6 +365,9 @@ pub const SPECS: [Spec; 122] = [
     Spec { name: "mantle", group: "Mantle", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "mantleReach", group: "Mantle", label: "Ledge reach", default: 60.0, min: 20.0, max: 120.0, step: 1.0, source: Source::Guess, note: "" },
     Spec { name: "mantleTime", group: "Mantle", label: "Duration", default: 0.3, min: 0.05, max: 1.0, step: 0.05, source: Source::Recon, note: "" },
+    Spec { name: "mantleBoost", group: "Mantle", label: "Mantle Boost", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Late in a mantle, jump to launch off the ledge. 0 is a plain jump. Uses the superglide window" },
+    Spec { name: "mantleBoostSpeed", group: "Mantle", label: "Boost speed", default: 430.0, min: 200.0, max: 800.0, step: 5.0, source: Source::Guess, note: "Said to go a bit further than a superglide. No number published" },
+    Spec { name: "mantleBoostHeight", group: "Mantle", label: "Boost height setting", default: 75.0, min: 20.0, max: 200.0, step: 1.0, source: Source::Guess, note: "Said to go a bit higher than a superglide. No number published" },
     Spec { name: "superglide", group: "Superglide", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Late in a mantle: jump, then crouch one tick later" },
     Spec { name: "glideWindow", group: "Superglide", label: "Window before mantle ends", default: 0.15, min: 0.02, max: 1.0, step: 0.01, source: Source::Recon, note: "" },
     Spec { name: "glideGap", group: "Superglide", label: "Max ticks jump to crouch", default: 1.0, min: 1.0, max: 12.0, step: 1.0, source: Source::Recon, note: "1 is the real timing. Raise it to learn" },
@@ -486,6 +495,9 @@ impl Default for Params {
             mantle: 1.0,
             mantle_reach: 60.0,
             mantle_time: 0.3,
+            mantle_boost: 1.0,
+            mantle_boost_speed: 430.0,
+            mantle_boost_height: 75.0,
             superglide: 1.0,
             glide_window: 0.15,
             glide_gap: 1.0,
@@ -514,8 +526,8 @@ impl Params {
         let base = Self::default();
         Some(match name {
             "All moves" => base,
-            "Titanfall-inspired, multiplayer" => Self { climb: 0.0, ..base },
-            "Titanfall-inspired, campaign" => Self { climb: 0.0, walk_speed: 162.5, sprint_speed: 243.0, gravity_scale: 0.75, wall_speed: 340.0, wall_accel: 1400.0, wall_jump_input: 75.0, wall_gravity_ramp: 1.0, wall_slip_start: 2.0, grapple_loss_floor: 430.0, ..base },
+            "Titanfall-inspired, multiplayer" => Self { climb: 0.0, mantle_boost: 0.0, ..base },
+            "Titanfall-inspired, campaign" => Self { climb: 0.0, mantle_boost: 0.0, walk_speed: 162.5, sprint_speed: 243.0, gravity_scale: 0.75, wall_speed: 340.0, wall_accel: 1400.0, wall_jump_input: 75.0, wall_gravity_ramp: 1.0, wall_slip_start: 2.0, grapple_loss_floor: 430.0, ..base },
             "Apex-inspired" => Self { air_jumps: 0.0, wall_run: 0.0, jump_fatigue: 1.0, gravity_scale: 1.0, jump_height: 56.0, slide_jump_height: 46.7, ..base },
             "Forgiving" => Self { jump_buffer_ticks: 6.0, glide_gap: 4.0, glide_window: 0.25, mantle_time: 0.4, skip_speed_loss: 0.0, slide_cooldown: 1.0, air_speed_cap: 90.0, wall_friction: 3.0, wall_time: 2.5, wall_slip_start: 2.1, ..base },
             _ => return None,
@@ -629,6 +641,9 @@ impl Params {
             "mantle" => self.mantle,
             "mantleReach" => self.mantle_reach,
             "mantleTime" => self.mantle_time,
+            "mantleBoost" => self.mantle_boost,
+            "mantleBoostSpeed" => self.mantle_boost_speed,
+            "mantleBoostHeight" => self.mantle_boost_height,
             "superglide" => self.superglide,
             "glideWindow" => self.glide_window,
             "glideGap" => self.glide_gap,
@@ -758,6 +773,9 @@ impl Params {
             "mantle" => &mut self.mantle,
             "mantleReach" => &mut self.mantle_reach,
             "mantleTime" => &mut self.mantle_time,
+            "mantleBoost" => &mut self.mantle_boost,
+            "mantleBoostSpeed" => &mut self.mantle_boost_speed,
+            "mantleBoostHeight" => &mut self.mantle_boost_height,
             "superglide" => &mut self.superglide,
             "glideWindow" => &mut self.glide_window,
             "glideGap" => &mut self.glide_gap,

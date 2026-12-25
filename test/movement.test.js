@@ -223,6 +223,34 @@ test('mantles a chest-high ledge', () => {
   assert.ok(a.last('mantle')); near(a.s.pos[1], 110, 1);
 });
 
+test('mantle jump: a jump late in a mantle is a full one off the ledge, and too early just mantles', () => {
+  const go = (at) => {
+    let m = 0, top = 0;
+    const a = sim({ P: { ...defaults(), mantleBoost: 0 }, brushes: [floor(), box(0, 0, -1330, 360, 90, 2000)] });
+    a.run(120, (s, i) => { if (s.mantle) m++; if (m && !s.mantle) top = Math.max(top, s.pos[1] - 90); return { forward: 1, jumpPressed: i === 30 || (!!s.mantle && m === at) }; });
+    return { top, speed: len2(a.s.vel) };
+  };
+  for (const at of [11, 14, 17]) { const { top, speed } = go(at); near(top, 75, 2); near(speed, 260, 5); }
+  near(go(4).top, 0, 1);
+});
+
+test('Mantle Boost: one press late in a mantle launches you, a crouch one tick later still superglides', () => {
+  const go = (at, crouchAt, P = defaults(), more = {}) => {
+    let m = 0;
+    const a = sim({ P, brushes: [floor(), box(0, 0, -1330, 360, 90, 2000)] });
+    a.run(120, (s, i) => { if (s.mantle) m++; return { forward: 1, jumpPressed: i === 30 || (!!s.mantle && m === at), crouch: !!crouchAt && m >= crouchAt, ...more }; });
+    return a;
+  };
+  const speed = (a) => a.last('mantle boost')?.speed;
+  near(speed(go(14)), 430, 1); near(speed(go(11)), 430, 1);
+  assert.equal(speed(go(4)), undefined, 'too early');
+  assert.equal(go(14).last('superglide miss'), undefined);
+  assert.ok(go(14, 15).last('superglide') && !speed(go(14, 15)), 'the harder move wins');
+  assert.equal(speed(go(14, 0, { ...defaults(), mantleBoost: 0 })), undefined);
+  assert.equal(speed(go(14, 0, applyPreset('Titanfall-inspired, multiplayer'))), undefined);
+  const ready = go(14).s.slideReadyTick; assert.equal(ready, go(99).s.slideReadyTick, 'leaves the slide boost alone');
+});
+
 test('deterministic, and never leaves the world under random input', () => {
   const world = buildLevel();
   const play = (seed, P) => {

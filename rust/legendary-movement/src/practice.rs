@@ -31,7 +31,7 @@ pub const STATIONS: [Station; 8] = [
     Station { name: "Curved wall", pos: [1700.0, 1.0, 100.0], yaw: -0.5 },
     Station { name: "Grapple field", pos: [300.0, 1.0, -3100.0], yaw: 0.0 },
     Station { name: "Gauntlet (timed)", pos: [4000.0, 1.0, 850.0], yaw: 0.0 },
-    Station { name: "Climb, wall bounce, superglide", pos: [-1800.0, 1.0, -2850.0], yaw: 0.0 },
+    Station { name: "Climb, wall bounce, mantle moves", pos: [-1800.0, 1.0, -2850.0], yaw: 0.0 },
 ];
 
 /// Build the practice world.

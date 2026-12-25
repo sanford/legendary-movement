@@ -161,9 +161,9 @@ function redirect(s, wish, from, maxDelta, strength, targetSpeed) {
 // ---------------------------------------------------------------- crouch and slide
 
 function duck(ctx) {
-  const { s, input, emit, crouchPressed } = ctx;
+  const { s, input, P, emit, crouchPressed } = ctx;
   const late = s.tick - s.glideJumpTick;
-  if (crouchPressed && late <= 8) { emit('superglide miss', { why: `crouch ${late} ticks after jump` }); s.glideJumpTick = -1e6; }
+  if (crouchPressed && late <= (P.mantleBoost ? 4 : 8)) { emit('superglide miss', { why: `crouch ${late} ticks after jump` }); s.glideJumpTick = -1e6; }
   if (input.crouch) {
     const pressed = !s.ducked;
     s.ducked = true;
@@ -690,8 +690,9 @@ function mantleMove(ctx) {
     }
   } else if (input.jumpPressed && inWindow) m.jumpTick = s.tick;
 
-  if (m.jumpTick != null && (m.told || !P.superglide || s.tick - m.jumpTick >= P.glideGap)) { // plain jump off the ledge
+  if (m.jumpTick != null && (m.told || !P.superglide || s.tick - m.jumpTick >= P.glideGap)) { // no superglide: boost, or a plain jump off the ledge
     s.glideJumpTick = m.told ? -1e6 : m.jumpTick;
+    if (P.mantleBoost) return mantleBoost(ctx);
     s.pos = [...m.to]; s.vel = m.exit; s.mantle = null; s.landTick = -1e6; s.fatigued = false;
     s.airJumps = P.airJumps;
     groundJump(ctx);
@@ -706,6 +707,19 @@ function mantleMove(ctx) {
     s.vel = m.exit; s.mantle = null; s.grounded = true;
     s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.landTick = -1e6; s.fatigued = false;
   }
+}
+
+/** The one-press way off a ledge. Doesn't touch the slide boost's cooldown, but there's no lurching until the next jump. */
+function mantleBoost({ s, input, P, wish, emit }) {
+  const exit = s.mantle.exit, dir = len(wish) ? wish : norm(exit);
+  const speed = Math.max(P.mantleBoostSpeed, input.sprint || P.autoSprint ? P.sprintSpeed : P.walkSpeed, len2(exit));
+  s.pos = [...s.mantle.to];
+  s.mantle = null;
+  s.vel = [dir[0] * speed, Math.sqrt(2 * P.mantleBoostHeight * GRAVITY), dir[2] * speed];
+  s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.fatigued = !!P.jumpFatigue;
+  tookOff(s);
+  s.jumpTick = -1e6;
+  emit('mantle boost');
 }
 
 /** Slide boost and jump in one instant, with no ground friction in between. That is the whole trick. */

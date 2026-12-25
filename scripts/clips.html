@@ -20,7 +20,7 @@ import { CLIPS, TF, floor } from './scenes.mjs';
 
 const LABEL = {
   slide: (e) => `Slide boost +${e.boost.toFixed(0)}`, jump: () => 'Jump', 'slide jump': () => 'Slide jump', hop: () => 'Hop', 'double jump': () => 'Double jump',
-  wall: () => 'Wall run', 'wall jump': () => 'Wall jump', 'wall kick': (e) => `Wall kick ${e.gain >= 0.5 ? '+' : ''}${Math.round(e.gain) || 0}`, lurch: () => 'Lurch', climb: () => 'Climb', mantle: () => 'Mantle',
+  wall: () => 'Wall run', 'wall jump': () => 'Wall jump', 'wall kick': (e) => `Wall kick ${e.gain >= 0.5 ? '+' : ''}${Math.round(e.gain) || 0}`, lurch: () => 'Lurch', climb: () => 'Climb', mantle: () => 'Mantle', 'mantle boost': () => 'Mantle boost',
   'wall bounce': (e) => `Wall bounce, rises ${e.rise.toFixed(0)}`, superglide: () => 'Superglide', 'superglide miss': (e) => e.why, grapple: () => 'Hooked', release: () => 'Release', 'grapple end': (e) => e.reason,
 };
 
@@ -37,9 +37,10 @@ window.begin = (name) => {
 };
 function tick() {
   const r = run, held = r.c.input(r.s, r.i++, r.m), input = r.input = { ...emptyInput(), ...held };
+  const mantling = !!r.s.mantle;
   step(r.s, input, r.P, r.world);
   for (const k of ['jumpPressed', 'grapplePressed']) if (input[k]) r.pressed[k] = r.i + 9; // keep quick taps readable
-  for (const e of r.s.events) { r.seen.push(`${e.type}@${r.i}${e.why ? ':' + e.why : ''}`); if (LABEL[e.type]) { r.label = LABEL[e.type](e); r.until = r.i + 40; } }
+  for (const e of r.s.events) { r.seen.push(`${e.type}@${r.i}${e.why ? ':' + e.why : ''}`); if (LABEL[e.type]) { r.label = mantling && e.type === 'jump' ? 'Mantle jump' : LABEL[e.type](e); r.until = r.i + 40; } }
   if (r.i % 4 === 0) r.trail.push(add(r.s.pos, [0, 3, 0]));
 }
 window.frame = (ticks) => {

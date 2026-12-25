@@ -1,7 +1,7 @@
 # Legendary Movement
 
 First-person movement for any Rust game, inspired by Titanfall® 2 and Apex Legends™: slides, slidehops, air strafing, wall runs,
-wall kicks, climbs, wall bounces, mantles, superglides and a grapple.
+wall kicks, climbs, wall bounces, mantles, Mantle Boosts, superglides and a grapple.
 
 It is our own interpretation, not an exact recreation. [Play it in your browser](https://sanford.github.io/legendary-movement/), or read
 [how every move works](https://github.com/sanford/legendary-movement#moves-in-detail).

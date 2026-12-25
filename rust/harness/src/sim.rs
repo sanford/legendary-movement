@@ -191,6 +191,7 @@ fn describe(kind: EventKind, speed: f64, p: &Params) -> Option<String> {
         MiniBounce { height, .. } => format!("Mini-bounce at {height:.0}. Green zone starts at {}", p.bounce_low),
         WallPush { height } => format!("Wall push at {height:.0}. Green zone ends at {}", p.bounce_high),
         Superglide { .. } => format!("Superglide! {speed:.0} hu/s"),
+        MantleBoost => format!("Mantle boost, {speed:.0} hu/s"),
         SuperglideMiss { reason } => format!("No superglide: {reason}"),
         SuperglideLate { ticks } => format!("No superglide: crouch {ticks} ticks after jump"),
         Lurch { turn } => format!("Lurch {turn:.0}°"),

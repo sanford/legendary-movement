@@ -36,6 +36,11 @@
   #cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1c252b; box-shadow: 0 0 0 1.5px #fff; }
   #cross.inrange { background: var(--coral); box-shadow: 0 0 0 1.5px #fff, 0 0 0 7px #ff8f6b66; }
   #gauge { left: calc(50% - 60px); top: calc(50% - 60px); width: 10px; height: 120px; background: #1c252bcc; border-radius: 3px; }
+  #boost { left: 50%; top: calc(50% - 84px); width: 180px; margin-left: -90px; text-align: center; font-size: 15px; font-weight: 700; } #boost[hidden] { display: none; }
+  #boost-bar { position: relative; height: 12px; margin-bottom: 7px; border-radius: 3px; background: #1c252bcc; box-shadow: 0 0 0 1px #ffffff55; }
+  #boost-green { position: absolute; top: 0; bottom: 0; right: 0; background: #4e8f42; border-radius: 0 3px 3px 0; } .go #boost-green { background: #8fdc7a; box-shadow: 0 0 14px #8fdc7a; }
+  #boost-mark { position: absolute; top: -4px; width: 4px; height: 20px; margin-left: -2px; background: #fff; }
+  #boost-key { padding: 2px 10px; border-radius: 4px; background: #1c252bcc; color: var(--dim); } .go #boost-key { background: #8fdc7a; color: #10211f; }
   #gauge[hidden] { display: none; }
   #green { position: absolute; width: 100%; background: #4e8f42; } .go #green { background: #8fdc7a; }
   #mark { position: absolute; left: -5px; width: 20px; height: 3px; background: #fff; }
@@ -84,6 +89,7 @@
 <div class="hud plate" id="split" aria-live="off"></div>
 <div class="hud" id="cross"></div>
 <div class="hud" id="gauge" hidden><div id="green"></div><div id="mark"></div></div>
+<div class="hud" id="boost" hidden><div id="boost-bar"><div id="boost-green"></div><div id="boost-mark"></div></div><span id="boost-key"></span></div>
 <ul class="hud" id="feed"></ul>
 <div class="hud plate" id="meter">
   <div class="top"><span id="speed">0</span><span>hu/s<br><span id="kmh"></span></span><span style="margin-left:auto;text-align:right"><strong id="state"></strong><br><span id="peak"></span></span></div>
@@ -149,6 +155,7 @@
     <tr><td>Tap-strafe</td><td>Right after a jump, hold a side key, turn hard and wheel up.</td></tr>
     <tr><td>Climb</td><td>Jump at a wall while facing it and hold W.</td></tr>
     <tr><td>Wall bounce</td><td>Jump into a wall, let go of W, jump again while the gauge marker is in the green. Lower in the green goes higher.</td></tr>
+    <tr><td>Mantle Boost</td><td>Jump into a ledge and hold forward to mantle it. Press jump while the marker is in the green.</td></tr>
     <tr><td>Superglide</td><td>Mantle a ledge. As it ends, jump, then crouch one tick (17 ms) later. Misses tell you what went wrong.</td></tr>
     <tr><td>Grapple swing</td><td>Hook, look away from the hook, hold W, jump to let go.</td></tr>
   </table>
