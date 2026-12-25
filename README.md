@@ -309,18 +309,22 @@ reports "same tick", "crouched before jumping", "3 ticks after jump" and "too ea
 | Pull speed added at full ramp | 900 | guess |
 | Rope springiness / damping | 20 / 3 | guess |
 | Tug on the bite | 80 of stretch | guess |
+| Kept on letting go | 50% of what it added | guess |
 | Steering acceleration / limit | 650 / 420 | game |
 | Gravity while attached | 70% falling to 25% | game |
 | Lets go when the hook is within | 50 | game |
 | Arriving costs | 300, not below 460 | game |
 
 Pull only on the speed *toward* the hook and leave sideways speed alone. That is what makes swings work: look away from the
-hook, hold forward, and release with jump to keep everything.
+hook, hold forward, and release with jump.
 
 The line is an elastic rope on a winch. The winch reels in at the pull speed above. The rope pulls only when it is stretched,
 harder the further it stretches, and hangs slack when you outrun it. So a fall stretches it and slings you back. The bite
 starts it 80 inches short, which is the yank. We found no published numbers for this, so it is tuned by feel. Springiness 0
 turns the rope off and leaves a plain winch.
+
+Letting go keeps half of the speed the grapple gave you, and all of the speed you brought in. For a game built around big
+slingshots, set `grappleKeep` to 1. At 0 the grapple only moves you and never speeds you up.
 
 ## Chains worth building levels around
 

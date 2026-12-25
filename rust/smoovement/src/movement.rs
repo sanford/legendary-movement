@@ -170,7 +170,7 @@ struct Touched { normal: Vec3, y: f64 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Mantle { from: Vec3, to: Vec3, t: f64, exit: Vec3, jump_tick: Option<i64>, told: bool }
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, rope: f64, slow_ticks: i32, blocked_ticks: i32 }
+struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, entry_speed: f64, rope: f64, slow_ticks: i32, blocked_ticks: i32 }
 
 /// What to do after `slide_move` hits something.
 #[derive(Clone, Copy, PartialEq)]
@@ -476,9 +476,8 @@ impl Player {
         if c.input.jump_pressed { self.jump_buffer = p.jump_buffer_ticks as i32 + 1; }
         if self.jump_buffer == 0 { return; }
 
-        if self.grapple.is_some() { // jump lets go and keeps all momentum
-            if self.hooked().is_some() { self.emit(EventKind::GrappleRelease); }
-            self.end_grapple(p);
+        if self.grapple.is_some() { // jump lets go
+            self.let_go(p);
             self.jump_buffer = 0;
             return;
         }
@@ -1041,31 +1040,39 @@ impl Player {
     fn pull_ramp(&self, p: &Params, attached: i64) -> f64 { clamp(seconds(self.tick - attached) / p.grapple_ramp_time, 0.0, 1.0) }
     fn chest(&self) -> Vec3 { add(self.pos, [0.0, PULL_HEIGHT, 0.0]) }
 
-    fn end_grapple(&mut self, p: &Params) {
-        if self.hooked().is_some() {
+    /// `speed`: how fast you were going, before anything arriving at the hook took off.
+    fn end_grapple(&mut self, p: &Params, speed: f64) {
+        if let Some(g) = self.grapple.filter(|g| g.attach_tick.is_some()) {
             self.climb_base = self.pos[1];
             self.last_climb = None;
+            // Leave with only part of what the grapple added. What you brought in stays.
+            let (most, now) = (g.entry_speed + (speed - g.entry_speed) * p.grapple_keep, len(self.vel));
+            if speed > g.entry_speed && now > most { self.vel = scale(self.vel, most / now); }
         }
         self.grapple = None;
         self.grapple_ready_tick = self.tick + ticks(p.grapple_cooldown);
     }
 
+    fn let_go(&mut self, p: &Params) {
+        let hooked = self.hooked().is_some();
+        self.end_grapple(p, len(self.vel));
+        if hooked { self.emit(EventKind::GrappleRelease); }
+    }
+
     fn grapple_input<W: World + ?Sized>(&mut self, c: &Ctx<W>) {
         let p = c.p;
         if c.input.grapple_pressed {
-            if self.grapple.is_some() {
-                if self.hooked().is_some() { self.emit(EventKind::GrappleRelease); }
-                return self.end_grapple(p);
-            }
+            if self.grapple.is_some() { return self.let_go(p); }
             if self.tick < self.grapple_ready_tick { return; }
             let Some(point) = self.aim_grapple(c.input.yaw, c.input.pitch, p, c.world) else { return self.emit(EventKind::GrappleMiss) };
             let travel = ticks(len(sub(point, self.pos)) / p.grapple_hook_speed);
-            self.grapple = Some(Grapple { point, start_tick: self.tick, travel, attach_tick: None, base_speed: 0.0, rope: 0.0, slow_ticks: 0, blocked_ticks: 0 });
+            self.grapple = Some(Grapple { point, start_tick: self.tick, travel, attach_tick: None, base_speed: 0.0, entry_speed: 0.0, rope: 0.0, slow_ticks: 0, blocked_ticks: 0 });
         }
         let Some(mut g) = self.grapple else { return };
         if g.attach_tick.is_none() && self.tick - g.start_tick >= g.travel {
             g.attach_tick = Some(self.tick);
             g.base_speed = dot(self.vel, norm(sub(g.point, self.chest()))).max(0.0);
+            g.entry_speed = len(self.vel);
             g.rope = len(sub(g.point, self.chest())) - p.grapple_tug;
             self.grapple = Some(g);
             self.wall = None;
@@ -1119,15 +1126,14 @@ impl Player {
         g.blocked_ticks = if sight.fraction < 1.0 { g.blocked_ticks + 1 } else { 0 };
         g.slow_ticks = if len(self.vel) < 250.0 { g.slow_ticks + 1 } else { 0 };
         self.grapple = Some(g);
-        let arrived = len(now) < p.grapple_detach;
+        let (arrived, speed) = (len(now) < p.grapple_detach, len(self.vel));
         if arrived {
-            let speed = len(self.vel);
             let kept = speed.min(p.grapple_loss_floor).max(speed - p.grapple_loss);
             if speed > 0.0 { self.vel = scale(self.vel, kept / speed); }
             self.vel[1] = self.vel[1].max((self.vel[1] + p.grapple_detach_up).min(p.grapple_detach_up));
         }
         if arrived || dot(self.vel, norm(now)) < -500.0 || seconds(g.slow_ticks as i64) > 1.5 || g.blocked_ticks > 12 || len(now) > p.grapple_range * 1.3 {
-            self.end_grapple(p);
+            self.end_grapple(p, speed);
             self.emit(EventKind::GrappleEnd { reason: if arrived { "arrived" } else { "broke" } });
         }
     }

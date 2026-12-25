@@ -2,7 +2,7 @@
 
 | Folder | Engine | Recorded runs that match | Tried on |
 |---|---|---|---|
-| [`godot`](godot) | Godot 4.8, Jolt physics | 57 of 61 | Linux |
+| [`godot`](godot) | Godot 4.8, Jolt physics | 58 of 61 | Linux |
 | [`godot`](godot) | Godot 4.8, GodotPhysics3D | 60 of 61 | Linux |
 | [`bevy`](bevy) | Bevy 0.20 with Rapier (`bevy_rapier3d` 0.37) | 60 of 61 | Linux |
 
@@ -12,10 +12,8 @@ engine's own collision. The ones that differ do so at the limit of what the engi
 - **random 27** (all three): one tick moves 9 micrometres into a wall, less than a 32-bit position can hold.
 - **slope slide** (Jolt only): the player clips the knife edge of a ramp by 1.6 mm, which isn't reported as a contact. The
   events still match, and the position is off by at most 5.4 inches.
-- **gauntlet** (Jolt only): the same thing at the foot of a long ramp. A slide starts braking one tick early, which grows to 58
-  inches along the track by the end of 25 seconds. The events still match.
-- **random 2** (Jolt only): the run ends on the tick it touches a wall, and Jolt puts that contact 1.3 inches away. The events
-  still match.
+- **gauntlet** (Jolt only): the same thing at the foot of a long ramp. A slide starts braking one tick early, which leaves it 4
+  inches off along the track by the end of 25 seconds. The events still match.
 
 Everything here collides with boxes and convex shapes in the tests. Triangle meshes and moving platforms haven't been tried.
 Unity and Unreal haven't either: use the [C interface](../rust/README.md#from-c-c-c-or-gdextension).

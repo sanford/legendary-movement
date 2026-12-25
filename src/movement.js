@@ -39,7 +39,7 @@ export function createPlayer(pos = [0, 0, 0]) {
     wall: null,                 // { normal, startTick } while wall-running
     lastWall: null,             // { normal, y } since last touching ground
     wallCoyoteUntil: -1, wallLift: true,
-    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, rope, slowTicks, blockedTicks }
+    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, entrySpeed, rope, slowTicks, blockedTicks }
     grappleReadyTick: 0,
     mantle: null,
     climb: null,                // { normal, startTick, y } while climbing
@@ -214,9 +214,8 @@ function jump(ctx) {
   if (input.jumpPressed) s.jumpBuffer = P.jumpBufferTicks + 1;
   if (!s.jumpBuffer) return;
 
-  if (s.grapple) { // jump lets go and keeps all momentum
-    if (s.grapple.attachTick != null) emit('release');
-    endGrapple(ctx);
+  if (s.grapple) { // jump lets go
+    letGo(ctx);
     s.jumpBuffer = 0;
     return;
   }
@@ -722,25 +721,39 @@ export function aimGrapple(s, yaw, pitch, P, world) {
   return t.normal ? t.end : null;
 }
 
-function endGrapple({ s, P, ticks }) {
-  if (s.grapple.attachTick != null) { s.climbBase = s.pos[1]; s.lastClimb = null; }
+/** speed: how fast you were going, before anything arriving at the hook took off. */
+function endGrapple({ s, P, ticks }, speed = len(s.vel)) {
+  const g = s.grapple;
+  if (g.attachTick != null) {
+    s.climbBase = s.pos[1]; s.lastClimb = null;
+    // Leave with only part of what the grapple added. What you brought in stays.
+    const most = g.entrySpeed + (speed - g.entrySpeed) * P.grappleKeep, now = len(s.vel);
+    if (speed > g.entrySpeed && now > most) s.vel = scale(s.vel, most / now);
+  }
   s.grapple = null;
   s.grappleReadyTick = s.tick + ticks(P.grappleCooldown);
+}
+
+function letGo(ctx) {
+  const hooked = ctx.s.grapple.attachTick != null;
+  endGrapple(ctx);
+  if (hooked) ctx.emit('release');
 }
 
 function grappleInput(ctx) {
   const { s, input, P, world, emit, ticks } = ctx;
   if (input.grapplePressed) {
-    if (s.grapple) { if (s.grapple.attachTick != null) emit('release'); endGrapple(ctx); return; }
+    if (s.grapple) return letGo(ctx);
     if (s.tick < s.grappleReadyTick) return;
     const point = aimGrapple(s, input.yaw, input.pitch, P, world);
     if (!point) { emit('grapple miss'); return; }
-    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, rope: 0, slowTicks: 0, blockedTicks: 0 };
+    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, entrySpeed: 0, rope: 0, slowTicks: 0, blockedTicks: 0 };
   }
   const g = s.grapple;
   if (g && g.attachTick == null && s.tick - g.startTick >= g.travel) {
     g.attachTick = s.tick;
     g.baseSpeed = Math.max(0, dot(s.vel, norm(sub(g.point, chest(s)))));
+    g.entrySpeed = len(s.vel);
     g.rope = len(sub(g.point, chest(s))) - P.grappleTug;
     s.wall = s.climb = null;
     if (s.grounded) { s.vel[1] = Math.max(s.vel[1], 180); s.grounded = false; s.sliding = false; }
@@ -778,15 +791,14 @@ function grappleMove(ctx) {
   const los = world.trace(from, add(from, sub(g.point, from), 0.95));
   g.blockedTicks = los.fraction < 1 ? g.blockedTicks + 1 : 0;
   g.slowTicks = len(s.vel) < 250 ? g.slowTicks + 1 : 0;
-  const arrived = nowDist < P.grappleDetach;
+  const arrived = nowDist < P.grappleDetach, speed = len(s.vel);
   if (arrived) {
-    const speed = len(s.vel);
     const kept = Math.max(Math.min(speed, P.grappleLossFloor), speed - P.grappleLoss);
     if (speed) s.vel = scale(s.vel, kept / speed);
     s.vel[1] = Math.max(s.vel[1], Math.min(s.vel[1] + P.grappleDetachUp, P.grappleDetachUp));
   }
   if (arrived || dot(s.vel, norm(now)) < -500 || g.slowTicks * TICK > 1.5 || g.blockedTicks > 12 || nowDist > P.grappleRange * 1.3) {
-    endGrapple(ctx);
+    endGrapple(ctx, speed);
     emit('grapple end', { reason: arrived ? 'arrived' : 'broke' });
   }
 }

@@ -124,8 +124,8 @@ test('wall run follows the inside of a curve without losing speed', () => {
   assert.ok(a.s.wall, 'still attached'); assert.ok(len2(a.s.vel) > 340, `${len2(a.s.vel)}`);
 });
 
-test('grapple reels in, and jump releases with momentum intact', () => {
-  const a = sim({ brushes: [floor(), box(0, 0, -900, 200, 1000, 40)] });
+test('grapple reels in, and at full keep a jump releases with momentum intact', () => {
+  const a = sim({ P: { ...defaults(), grappleKeep: 1 }, brushes: [floor(), box(0, 0, -900, 200, 1000, 40)] });
   const pitch = 0.5;
   a.run(1, { pitch, grapplePressed: true }); a.run(45, { pitch });
   assert.ok(a.s.grapple); const v = len(a.s.vel); assert.ok(v > 300, `${v}`);
@@ -151,6 +151,20 @@ test('the grapple rope pulls when stretched, hangs slack when outrun, and never 
   assert.ok(gain(-100, { grappleSpring: 0 }) > 0, '0 is the plain winch');
   const a = hooked(); a.s.grapple.rope = 900; a.s.vel = [0, 0, -1500]; a.run(5);
   assert.ok(-a.s.vel[2] > 1490, `slack rope braked: ${a.s.vel[2]}`);
+});
+
+test('letting go keeps a share of what the grapple gave you, and all of what you brought', () => {
+  const leave = (keep, speed, how) => {
+    const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), grappleKeep: keep } });
+    a.s.vel = [0, 0, -500]; a.run(1, { grapplePressed: true });
+    while (a.s.grapple.attachTick == null) a.run(1);
+    a.s.grapple.entrySpeed = 500; a.s.vel = [0, 0, -speed]; a.run(1, { [how]: true });
+    assert.equal(a.s.grapple, null); return len(a.s.vel);
+  };
+  for (const how of ['jumpPressed', 'grapplePressed']) {
+    near(leave(1, 1300, how), 1300, 20, how); near(leave(0.5, 1300, how), 900, 20, how); near(leave(0, 1300, how), 500, 20, how);
+    near(leave(0, 400, how), 400, 20, `${how}, slower than you came`);
+  }
 });
 
 test('mantles a chest-high ledge', () => {

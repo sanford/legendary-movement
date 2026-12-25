@@ -107,6 +107,7 @@ export const SPEC = {
   grappleSpring:    p('Grapple', 'Rope springiness', 20, 0, 200, 1, 'guess', 'Pull per inch of stretch. Lower is bungee, higher is cable, 0 is a plain winch with no rope'),
   grappleDamp:      p('Grapple', 'Rope damping', 3, 0, 20, 0.5, 'guess', 'How fast the bounce dies away'),
   grappleTug:       p('Grapple', 'Tug on the bite', 80, 0, 200, 5, 'guess', 'Inches of stretch the rope starts with, so it yanks you off your feet'),
+  grappleKeep:      p('Grapple', 'Release speed kept', 0.5, 0, 1, 0.05, 'guess', 'How much of the speed the grapple gave you survives letting go. 1 is a slingshot. Speed you brought in is always yours'),
   grappleAirAccel:  p('Grapple', 'Steering accel', 650, 0, 4000, 25, 'game', 'Look away from the hook and hold forward to swing'),
   grappleAirSpeed:  p('Grapple', 'Steering speed cap', 420, 0, 2000, 10, 'game'),
   grappleDecel:     p('Grapple', 'Sideways decel, no input', 425, 0, 2000, 25, 'game'),
