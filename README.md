@@ -362,7 +362,7 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 | Sprint | Left Shift | Left stick click |
 | Grapple (tactical) | Mouse wheel click | LB |
 
-Our demo also crouches while you hold C or Shift, and on a gamepad while you hold RT. B is still a toggle. Shift goes back to sprinting if you switch auto-sprint off.
+Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle. Shift goes back to sprinting if you switch auto-sprint off.
 
 Bumper Jumper swaps A and LB, so you can jump and aim at once. Sticks use input squared ("Classic") or cubed ("Steady").
 Default-level turning is 240°/s, plus 220°/s more after 0.3 s at full stick. [All eight levels](docs/research.md#controls).

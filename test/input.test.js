@@ -26,15 +26,15 @@ test('Shift sprints instead when auto-sprint is off', () => {
   key('keydown', 'ShiftLeft'); const s = i.sample(); assert.ok(s.sprint && !s.crouch); key('keyup', 'ShiftLeft');
 });
 
-test('on the controller, RT holds crouch and B turns it on and off, in every layout', () => {
+test('on the controller, LT holds crouch and B turns it on and off, in every layout', () => {
   for (const [name, map] of Object.entries(PADS)) {
     const i = make(), press = (b, down) => { buttons[b].pressed = down; i.pollPad(0.016); return i.sample().crouch; };
     i.padLayout = name;
-    assert.ok(!Object.values(map).includes(PAD_HOLD), `${name} already uses RT`);
+    assert.ok(!Object.values(map).includes(PAD_HOLD), `${name} already uses LT`);
     assert.deepEqual([press(PAD_HOLD, true), press(PAD_HOLD, true), press(PAD_HOLD, false)], [true, true, false], name);
     assert.deepEqual([press(map.crouch, true), press(map.crouch, false), press(map.crouch, true), press(map.crouch, false)], [true, true, false, false], name);
     press(map.crouch, true); press(map.crouch, false); // left on
-    assert.deepEqual([press(PAD_HOLD, true), press(PAD_HOLD, false)], [true, false], `${name}: RT clears the toggle`);
+    assert.deepEqual([press(PAD_HOLD, true), press(PAD_HOLD, false)], [true, false], `${name}: LT clears the toggle`);
   }
 });
 
