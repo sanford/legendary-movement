@@ -246,7 +246,7 @@ impl App {
         ui.horizontal(|ui| {
             egui::ComboBox::from_id_salt("preset").width(190.0).selected_text("Load a preset...").show_ui(ui, |ui| {
                 for name in PRESETS {
-                    if ui.selectable_label(false, name).clicked() { *params = Params::preset(name).unwrap_or_default(); }
+                    if ui.selectable_label(false, name).clicked() { load_preset(params, name); }
                 }
             });
             if ui.button("Copy values").on_hover_text("Copies what you changed, using the names in params.json").clicked() { ui.ctx().copy_text(changed(params)); }
@@ -332,9 +332,25 @@ impl eframe::App for App {
     }
 }
 
+/// Sensitivity, field of view, volume and the like are yours, not the preset's.
+fn load_preset(params: &mut Params, name: &str) {
+    let mut next = Params::preset(name).unwrap_or_default();
+    for spec in SPECS.iter().filter(|s| matches!(s.group, "Look" | "Harness")) {
+        if let (Some(to), Some(from)) = (next.get_mut(spec.name), params.get(spec.name)) { *to = from; }
+    }
+    *params = next;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_preset_leaves_your_own_settings_alone() {
+        let mut p = Params { mouse_sens: 1.2, volume: 0.0, ..Params::default() };
+        load_preset(&mut p, "Apex-inspired");
+        assert_eq!((p.mouse_sens, p.volume, p.jump_height), (1.2, 0.0, 56.0));
+    }
 
     #[test]
     fn copies_only_what_changed() {

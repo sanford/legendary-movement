@@ -76,7 +76,8 @@ Four things matter:
 - **Save presses between ticks**, so a quick tap is never lost.
 - **Set `lurch`** on the tick a movement key goes down, and never for a stick.
 - **Camera:** ease toward `eye_height()`, ease out `step_offset`, add `wall_turn` to your yaw on curved walls, and lean with `predict_wall()` before contact.
-- **Knockback and launch pads:** change `vel` directly.
+- **Knockback and launch pads:** call `launch(velocity)`. Changing `vel` directly can't lift a player off the ground.
+- **Teleports and moving platforms:** call `move_to(position)`.
 - **Different computers:** `sin` and `cos` can differ in the last digit between platforms, so for lockstep networking send
   positions now and then. Rollback with a server that has the final say is fine.
 

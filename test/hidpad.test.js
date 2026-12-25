@@ -83,3 +83,10 @@ test('the menu says nothing about controllers until there is one, and offers the
   assert.equal(padStatus(elite, hid('elite')).paddle, false, 'already on');
   assert.equal(padStatus(elite, null).paddle, false, "the browser can't");
 });
+
+test('a fall forgets taps and toggles but not a key still held down', () => {
+  const i = new Input({ addEventListener() {} }, () => COURSE_RULES); i.active = true;
+  i.press('forward', 'KeyW'); i.jump = i.padCrouch = true;
+  i.clearTaps(); const now = i.sample(); assert.deepEqual([now.forward, now.jumpPressed, now.crouch], [1, false, false]);
+  i.reset(); assert.ok(!i.sample().forward);
+});

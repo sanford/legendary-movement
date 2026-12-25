@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer, emptyInput, step } from '../src/movement.js';
+import { createPlayer, launch, moveTo, emptyInput, step } from '../src/movement.js';
 import { applyPreset, defaults, PRESETS } from '../src/params.js';
-import { World, box, hood, ramp, len, len2 } from '../src/world.js';
+import { World, add, box, hood, ramp, len, len2 } from '../src/world.js';
 import { buildLevel } from '../src/level.js';
 import { gauntletBot } from '../scripts/scenes.mjs';
 
@@ -249,6 +249,31 @@ test('Mantle Boost: one press late in a mantle launches you, a crouch one tick l
   assert.equal(speed(go(14, 0, { ...defaults(), mantleBoost: 0 })), undefined);
   assert.equal(speed(go(14, 0, applyPreset('Titanfall-inspired, multiplayer'))), undefined);
   const ready = go(14).s.slideReadyTick; assert.equal(ready, go(99).s.slideReadyTick, 'leaves the slide boost alone');
+});
+
+const LEDGE = [floor(), box(0, 0, -1330, 360, 90, 2000)];
+
+test('a jump pressed just before a ledge grab does not go off after the mantle', () => {
+  const go = (early) => { const a = sim({ P: applyPreset('Forgiving'), brushes: LEDGE }); a.run(160, (s, i) => ({ forward: 1, jumpPressed: i === 30 || i === early })); return a; };
+  const at = go(-1).last('mantle').tick - 1;
+  for (let k = 1; k <= 5; k++) { const a = go(at - k); assert.ok(a.last('mantle')); assert.ok(a.last('jump').tick < a.last('mantle').tick, `${k} ticks before`); }
+});
+
+test('every way off a ledge counts it as footing, so the next wall is a full climb', () => {
+  for (const [P, crouch] of [[defaults(), false], [defaults(), true], [{ ...defaults(), mantleBoost: 0 }, false]]) {
+    const a = sim({ P, brushes: LEDGE }); let m = 0;
+    a.run(100, (s) => { if (s.mantle) m++; return { forward: 1, jumpPressed: s.tick === 45 || (!!s.mantle && m === 14), crouch: crouch && m >= 15 }; });
+    near(a.s.climbBase, 90, 0.1);
+  }
+});
+
+test('launch lifts a standing player, and launch and moveTo end a mantle', () => {
+  const a = sim({ brushes: LEDGE }); a.run(20, () => ({}));
+  launch(a.s, [0, 600, 0]); let top = 0; a.run(90, (s) => { top = Math.max(top, s.pos[1]); return {}; }); assert.ok(top > 200, `${top}`);
+  const mantling = () => { const b = sim({ brushes: LEDGE }); for (let i = 0; i < 200 && !b.s.mantle; i++) b.run(1, () => ({ forward: 1, jumpPressed: i === 45 })); assert.ok(b.s.mantle); return b; };
+  let b = mantling(); launch(b.s, [0, 600, 300]); b.run(1, () => ({})); assert.ok(!b.s.mantle && b.s.vel[1] > 500);
+  b = mantling(); moveTo(b.s, [500, 0, 500]); b.run(1, () => ({})); assert.ok(!b.s.mantle && b.s.pos[0] > 499);
+  b = mantling(); moveTo(b.s, add(b.s.pos, [3, 0, 0])); b.run(1, () => ({})); assert.ok(b.s.mantle); near(b.s.pos[0], 3, 0.01);
 });
 
 test('deterministic, and never leaves the world under random input', () => {

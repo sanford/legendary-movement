@@ -2,9 +2,9 @@
 
 | Folder | Engine | Recorded runs that match | Tried on |
 |---|---|---|---|
-| [`godot`](godot) | Godot 4.8, Jolt physics | 62 of 67 | Linux |
-| [`godot`](godot) | Godot 4.8, GodotPhysics3D | 60 of 61, not yet tried on the six newest | Linux |
-| [`bevy`](bevy) | Bevy 0.20 with Rapier (`bevy_rapier3d` 0.37) | 66 of 67 | Linux |
+| [`godot`](godot) | Godot 4.8, Jolt physics | 64 of 69 | Linux |
+| [`godot`](godot) | Godot 4.8, GodotPhysics3D | 68 of 69 | Linux |
+| [`bevy`](bevy) | Bevy 0.20 with Rapier (`bevy_rapier3d` 0.37) | 68 of 69 | Linux |
 
 "Match" means the same events in the same order, and never more than 1 inch from the [recording](../conformance), using the
 engine's own collision. The ones that differ do so at the limit of what the engine reports:

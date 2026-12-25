@@ -1,4 +1,5 @@
 //! `LegendaryMovementBody`: a CharacterBody3D that moves with Legendary Movement and collides through Godot's own physics.
+use godot::classes::notify::Node3DNotification;
 use godot::classes::{
     BoxShape3D, CharacterBody3D, CollisionShape3D, ICharacterBody3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
     PhysicsShapeQueryParameters3D,
@@ -137,7 +138,9 @@ impl ICharacterBody3D for LegendaryMovementBody {
         }
     }
 
-    fn ready(&mut self) {
+    // Not ready(): a script's own _ready() would replace it, and then there'd be no collider.
+    fn on_notification(&mut self, what: Node3DNotification) {
+        if what != Node3DNotification::READY || self.collider.is_some() { return; }
         // A box so other things can hit the player. Your own sweeps ignore it.
         let mut collider = CollisionShape3D::new_alloc();
         collider.set_shape(&BoxShape3D::new_gd());
@@ -175,7 +178,7 @@ impl LegendaryMovementBody {
             self.player.vel = vel;
         }
         if here != self.placed { // new, or moved by something else
-            self.player.pos = from_godot(here);
+            self.player.move_to(from_godot(here));
         }
         let space = Space { state, shape: self.shape.clone(), mask: self.base().get_collision_mask(), exclude: array![self.base().get_rid()] };
         let input = Input {
@@ -212,7 +215,7 @@ impl LegendaryMovementBody {
     }
     /// Metres per second. Use this for launch pads and knockback.
     #[func]
-    fn launch(&mut self, velocity: Vector3) { self.player.vel = from_godot(velocity); }
+    fn launch(&mut self, velocity: Vector3) { self.player.launch(from_godot(velocity)); }
 
     /// Returns false if the name is unknown. See `preset_names`.
     #[func]

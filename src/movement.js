@@ -53,6 +53,24 @@ export function createPlayer(pos = [0, 0, 0]) {
   };
 }
 
+/** Set the velocity from outside: launch pads, knockback, explosions. Lets go of a wall or ledge. Over 140 up leaves the ground. */
+export function launch(s, vel) {
+  s.vel = [...vel];
+  s.mantle = s.climb = s.wall = null;
+  if (vel[1] > 140) Object.assign(s, { grounded: false, sliding: false, jumpBuffer: 0, coyoteUntil: -1, wallCoyoteUntil: -1, launch: 0 });
+}
+
+/** Put the player somewhere else, keeping their speed. A small move (a lift, a push) carries on with what they were doing; a big one lets go of everything. */
+export function moveTo(s, pos) {
+  const by = sub(pos, s.pos);
+  s.pos = [...pos];
+  if (len(by) <= 32) {
+    if (s.mantle) { s.mantle.from = add(s.mantle.from, by); s.mantle.to = add(s.mantle.to, by); }
+    return;
+  }
+  Object.assign(s, { mantle: null, climb: null, wall: null, grapple: null, lastWall: null, lastClimb: null, climbBase: pos[1], jumpBuffer: 0, coyoteUntil: -1, wallCoyoteUntil: -1, launch: 0 });
+}
+
 export const stateName = (s) => s.mantle ? 'mantle' : s.climb ? 'climb' : s.grapple?.attachTick != null ? 'grapple' : s.wall ? 'wall run'
   : s.sliding && s.grounded ? 'slide' : !s.grounded ? 'air' : s.ducked ? 'crouch' : 'ground';
 
@@ -667,7 +685,7 @@ function tryMantle(ctx, n) {
   const top = world.trace(over, add(over, [0, -P.mantleReach, 0]), MIN, hull);
   if (!top.normal || top.normal[1] < GROUND_NORMAL) return false;
   s.mantle = { from: [...s.pos], to: top.end, t: 0, exit: scale(n, -Math.min(P.sprintSpeed, Math.max(P.walkSpeed, len2(s.vel)))) };
-  s.wall = null; s.climb = null;
+  s.wall = null; s.climb = null; s.jumpBuffer = 0; // a press saved for the landing isn't one for the ledge
   emit('mantle');
   return true;
 }
@@ -693,7 +711,7 @@ function mantleMove(ctx) {
   if (m.jumpTick != null && (m.told || !P.superglide || s.tick - m.jumpTick >= P.glideGap)) { // no superglide: boost, or a plain jump off the ledge
     s.glideJumpTick = m.told ? -1e6 : m.jumpTick;
     if (P.mantleBoost) return mantleBoost(ctx);
-    s.pos = [...m.to]; s.vel = m.exit; s.mantle = null; s.landTick = -1e6; s.fatigued = false;
+    s.pos = [...m.to]; s.climbBase = m.to[1]; s.vel = m.exit; s.mantle = null; s.landTick = -1e6; s.fatigued = false;
     s.airJumps = P.airJumps;
     groundJump(ctx);
     return;
@@ -713,7 +731,7 @@ function mantleMove(ctx) {
 function mantleBoost({ s, input, P, wish, emit }) {
   const exit = s.mantle.exit, dir = len(wish) ? wish : norm(exit);
   const speed = Math.max(P.mantleBoostSpeed, input.sprint || P.autoSprint ? P.sprintSpeed : P.walkSpeed, len2(exit));
-  s.pos = [...s.mantle.to];
+  s.pos = [...s.mantle.to]; s.climbBase = s.pos[1]; // the ledge was footing
   s.mantle = null;
   s.vel = [dir[0] * speed, Math.sqrt(2 * P.mantleBoostHeight * GRAVITY), dir[2] * speed];
   s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.fatigued = !!P.jumpFatigue;
@@ -727,7 +745,7 @@ function superglide({ s, input, P, wish, emit, ticks }, gap) {
   const exit = s.mantle.exit, dir = len(wish) ? wish : norm(exit);
   const base = input.sprint || P.autoSprint ? Math.max(P.sprintSpeed, len2(exit)) : P.walkSpeed;
   const speed = Math.max(base, Math.min(P.slideBoostCap, base + P.slideBoost));
-  s.pos = [...s.mantle.to];
+  s.pos = [...s.mantle.to]; s.climbBase = s.pos[1];
   s.mantle = null;
   s.vel = [dir[0] * speed, Math.sqrt(2 * P.jumpHeight * GRAVITY), dir[2] * speed];
   s.ducked = true;

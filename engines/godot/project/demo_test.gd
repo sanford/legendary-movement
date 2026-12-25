@@ -15,6 +15,11 @@ func run() -> void:
 	var player: LegendaryMovementBody = demo.player
 	var seen: Array[String] = []
 	player.moved.connect(func(event: String, _speed: float) -> void: seen.append(event))
+	var shapes := player.get_children().filter(func(c: Node) -> bool: return c is CollisionShape3D).size()
+	player.launch(Vector3.UP * 8)
+	await ticks(6)
+	var lifted := player.position.y > 0.3
+	await ticks(90)
 	Input.action_press("forward")
 	await ticks(60)
 	var sprinting := player.speed()
@@ -28,6 +33,6 @@ func run() -> void:
 	Input.action_release("jump")
 	Input.action_release("crouch")
 	await ticks(60)
-	var ok := sprinting > 250.0 and "slide" in seen and "slide jump" in seen and player.position.z < -5.0
-	print("%s  sprint %d, events %s, at %s" % ["ok" if ok else "FAIL", sprinting, seen, player.position])
+	var ok := shapes == 1 and lifted and sprinting > 250.0 and "slide" in seen and "slide jump" in seen and player.position.z < -5.0
+	print("%s  %d collision shape, launched %s, sprint %d, events %s, at %s" % ["ok" if ok else "FAIL", shapes, lifted, sprinting, seen, player.position])
 	quit(0 if ok else 1)

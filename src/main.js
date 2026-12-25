@@ -1,4 +1,4 @@
-import { HU_TO_KMH, SPEC, TICK } from './params.js';
+import { HU_TO_KMH, TICK, PERSONAL_KEYS } from './params.js';
 import { add, cross, len2, norm, sub } from './world.js';
 import { buildLevel } from './level.js';
 import { WHIP, ropeMesh } from './rope.js';
@@ -23,7 +23,7 @@ const practice = buildLevel(), course = buildCourse();
 let world = practice, race = null; // race: set while you're on the speed course
 
 // The course has one set of rules, so times mean something. Look and sound settings are always yours.
-const PERSONAL = Object.keys(SPEC).filter((k) => ['Look', 'Harness'].includes(SPEC[k].group) && k !== 'timeScale');
+const PERSONAL = PERSONAL_KEYS.filter((k) => k !== 'timeScale');
 let P = tuned;
 const pickRules = () => { P = race && !$('own-rules').checked ? { ...COURSE_RULES, ...Object.fromEntries(PERSONAL.map((k) => [k, tuned[k]])) } : tuned; };
 const canvas = $('view');
@@ -45,7 +45,7 @@ const run = { startTick: null, best: null };
 function place(st) {
   player = createPlayer(st.pos);
   prev = [...player.pos];
-  input.reset(); input.yaw = st.yaw; input.pitch = 0;
+  input.clearTaps(); input.yaw = st.yaw; input.pitch = 0;
   Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0, turn: 0 });
   trail = []; rope = flare = null;
 }
@@ -165,6 +165,7 @@ function courseEvents(from) {
 // ------------------------------------------------------------ pause / play
 function setActive(on) {
   input.active = on;
+  if (on) $('lock-note').textContent = '';
   document.body.classList.toggle('paused', !on);
   if (on) sound.start(); else { input.reset(); sound.quiet(); }
 }
@@ -177,7 +178,8 @@ function play() {
   catch { lockFailed(); }
 }
 $('play').onclick = play;
-canvas.onclick = () => { if (!input.active) play(); };
+canvas.onclick = () => { if (document.pointerLockElement !== canvas) play(); };
+const pause = () => { if (document.pointerLockElement) document.exitPointerLock(); setActive(false); };
 document.addEventListener('pointerlockchange', () => setActive(document.pointerLockElement === canvas));
 $('stations').append(...world.stations.map((s, i) => {
   const b = document.createElement('button');
@@ -214,7 +216,8 @@ function showPad() {
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
 addEventListener('keydown', (e) => {
   if (!input.active || e.repeat) return;
-  if (e.code === 'KeyR') restart();
+  if (e.code === 'Escape') pause(); // started with a controller there is no pointer lock, so the browser doesn't do this
+  else if (e.code === 'KeyR') restart();
   else if (e.code === 'Digit0') startCourse();
   else if (e.code === 'KeyT') showTrail = !showTrail;
   else if (e.code === 'KeyG') showGhost = !showGhost;
@@ -461,7 +464,9 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   pickRules(); // the panel may have changed
-  if (input.pollPad(dt)) { if (input.active) { document.exitPointerLock(); setActive(false); } else setActive(true); }
+  const onPad = input.device === 'pad';
+  if (input.pollPad(dt)) { if (input.active) pause(); else setActive(true); }
+  if (input.active && onPad && !input.padName) { pause(); $('lock-note').textContent = 'Your controller disconnected, so the game is paused.'; }
   showPad();
   if (input.active) {
     accumulator += dt * P.timeScale;

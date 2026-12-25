@@ -1,5 +1,5 @@
 // Live tuning panel generated from SPEC.
-import { SPEC, PRESETS, applyPreset } from './params.js';
+import { SPEC, PERSONAL_KEYS, PRESETS, applyPreset } from './params.js';
 
 const STORE = 'movement-params';
 const SOURCES = { game: 'Checked against Titanfall 2 settings', recon: 'From community reconstruction or measurement', guess: 'A guess: tune by feel' };
@@ -27,7 +27,7 @@ export function buildPanel(root, P) {
   const setAll = (next) => { Object.assign(P, next); Object.keys(P).forEach(show); save(); };
 
   const preset = el('select', { id: 'preset' }, el('option', { value: '', textContent: 'Load a preset…' }), ...Object.keys(PRESETS).map((n) => el('option', { value: n, textContent: n })));
-  preset.onchange = () => { if (preset.value) setAll(applyPreset(preset.value)); preset.value = ''; };
+  preset.onchange = () => { if (preset.value) setAll({ ...applyPreset(preset.value), ...Object.fromEntries(PERSONAL_KEYS.map((k) => [k, P[k]])) }); preset.value = ''; };
   const copy = el('button', { type: 'button', textContent: 'Copy values' });
   copy.onclick = async () => {
     try { await navigator.clipboard.writeText(JSON.stringify(P, null, 2)); copy.textContent = 'Copied'; }

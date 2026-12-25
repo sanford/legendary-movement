@@ -45,9 +45,11 @@ export class Input {
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (this.active && e.deltaY < 0) this.wheelTap = true; }, { passive: false });
   }
 
-  /** Forget everything pressed (used on pause and respawn). */
-  reset() {
-    this.held.clear();
+  /** Forget everything pressed (used on pause). */
+  reset() { this.held.clear(); this.clearTaps(); }
+
+  /** Forget taps and toggles, but not keys still down: after a fall you're usually still holding forward. */
+  clearTaps() {
     Object.assign(this, { jump: false, grapple: false, crouchTap: false, tapped: new Set(), wheelTap: false, wheelLast: false,
       padCrouch: false, padHold: false, padSprint: false, padMove: [0, 0], padLook: 0, turnTime: 0 });
   }

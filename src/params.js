@@ -150,6 +150,9 @@ export const SPEC = {
 
 export const defaults = () => Object.fromEntries(Object.entries(SPEC).map(([k, s]) => [k, s.value]));
 
+/** Yours rather than the movement's: sensitivity, field of view, volume. Presets and course rules leave them alone. */
+export const PERSONAL_KEYS = Object.keys(SPEC).filter((k) => ['Look', 'Harness'].includes(SPEC[k].group));
+
 export const PRESETS = {
   'All moves': {},
   'Titanfall-inspired, multiplayer': { climb: 0, mantleBoost: 0 },

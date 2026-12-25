@@ -97,7 +97,7 @@ int32_t sm_params_count(void);
 SmPlayer *sm_player_new(SmVec3 pos);
 SmPlayer *sm_player_clone(const SmPlayer *player); /* save a moment, for replays or rollback */
 void sm_player_free(SmPlayer *player);
-void sm_player_set(SmPlayer *player, SmVec3 pos, SmVec3 vel); /* teleport, knock back, launch */
+void sm_player_set(SmPlayer *player, SmVec3 pos, SmVec3 vel); /* teleport, knock back, launch. Over 140 up leaves the ground */
 
 /* Advance one tick. Calls `trace` a few times before returning, always on this thread. */
 void sm_step(SmPlayer *player, const SmInput *input, const SmParams *params, SmTraceFn trace, void *user);

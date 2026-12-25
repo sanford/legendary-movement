@@ -182,9 +182,9 @@ enum Hit { Slide, Stop, Turned }
 /// One player. Plain data: clone it to save a moment for replays or network rollback.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Player {
-    /// Position of the feet. Set it to teleport.
+    /// Position of the feet. Use [`Player::move_to`] to teleport.
     pub pos: Vec3,
-    /// Velocity in hu/s. Add to it for knockback, launch pads and explosions.
+    /// Velocity in hu/s. Use [`Player::launch`] for knockback, launch pads and explosions.
     pub vel: Vec3,
     /// Ticks simulated so far.
     pub tick: i64,
@@ -261,6 +261,44 @@ impl Player {
         self.advance(input, params, world);
         self.crouch_was = input.crouch;
         if self.grounded || self.pos[1] < self.climb_base { self.climb_base = self.pos[1]; }
+    }
+
+    /// Set the velocity from outside: launch pads, knockback, explosions. Lets go of a wall or ledge. Over 140 up leaves the ground.
+    pub fn launch(&mut self, vel: Vec3) {
+        self.vel = vel;
+        self.mantle = None;
+        self.climb = None;
+        self.wall = None;
+        if vel[1] > 140.0 {
+            self.grounded = false;
+            self.sliding = false;
+            self.jump_buffer = 0;
+            self.coyote_until = -1;
+            self.wall_coyote_until = -1;
+            self.launch = 0.0;
+        }
+    }
+
+    /// Put the player somewhere else, keeping their speed. A small move (a lift, a push) carries on with what they were
+    /// doing. More than 32 units lets go of walls, ledges and the grapple.
+    pub fn move_to(&mut self, pos: Vec3) {
+        let by = sub(pos, self.pos);
+        self.pos = pos;
+        if len(by) <= 32.0 {
+            if let Some(m) = &mut self.mantle { m.from = add(m.from, by); m.to = add(m.to, by); }
+            return;
+        }
+        self.mantle = None;
+        self.climb = None;
+        self.wall = None;
+        self.grapple = None;
+        self.last_wall = None;
+        self.last_climb = None;
+        self.climb_base = pos[1];
+        self.jump_buffer = 0;
+        self.coyote_until = -1;
+        self.wall_coyote_until = -1;
+        self.launch = 0.0;
     }
 
     /// What the player is doing right now.
@@ -968,6 +1006,7 @@ impl Player {
         self.mantle = Some(Mantle { from: self.pos, to: top.end, t: 0.0, exit, jump_tick: None, told: false });
         self.wall = None;
         self.climb = None;
+        self.jump_buffer = 0; // a press saved for the landing isn't one for the ledge
         self.emit(EventKind::Mantle);
         true
     }
@@ -1021,6 +1060,7 @@ impl Player {
 
     fn leave_mantle(&mut self, p: &Params, m: &Mantle) {
         self.pos = m.to;
+        self.climb_base = m.to[1]; // the ledge was footing
         self.vel = m.exit;
         self.mantle = None;
         self.land_tick = LONG_AGO;
@@ -1035,6 +1075,7 @@ impl Player {
         let base = if c.input.sprint || p.auto_sprint != 0.0 { p.sprint_speed } else { p.walk_speed };
         let speed = p.mantle_boost_speed.max(base).max(len2(m.exit));
         self.pos = m.to;
+        self.climb_base = m.to[1]; // the ledge was footing
         self.mantle = None;
         self.vel = [dir[0] * speed, (2.0 * p.mantle_boost_height * GRAVITY).sqrt(), dir[2] * speed];
         self.refresh(p);
@@ -1051,6 +1092,7 @@ impl Player {
         let base = if c.input.sprint || p.auto_sprint != 0.0 { p.sprint_speed.max(len2(m.exit)) } else { p.walk_speed };
         let speed = base.max(p.slide_boost_cap.min(base + p.slide_boost));
         self.pos = m.to;
+        self.climb_base = m.to[1]; // the ledge was footing
         self.mantle = None;
         self.vel = [dir[0] * speed, (2.0 * p.jump_height * GRAVITY).sqrt(), dir[2] * speed];
         self.ducked = true;

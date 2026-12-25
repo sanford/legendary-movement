@@ -423,7 +423,7 @@ everything looks slow. We know because we did.
 ## Use the code
 
 ```js
-import { createPlayer, emptyInput, step } from './src/movement.js';
+import { createPlayer, emptyInput, launch, moveTo, step } from './src/movement.js';
 import { applyPreset, TICK } from './src/params.js';
 import { World, box, ramp } from './src/world.js';
 
@@ -434,6 +434,7 @@ const player = createPlayer([0, 1, 0]);
 // Call exactly 60 times per simulated second. Y is up; yaw 0 faces -Z; angles are in radians.
 step(player, { ...emptyInput(), forward: 1, yaw: 0 }, params, world);
 // player.pos, player.vel, and player.events: 'slide', 'wall kick', 'superglide', ...
+// launch(player, velocity) for launch pads and knockback, moveTo(player, position) to teleport
 ```
 
 Presets: `All moves`, `Titanfall-inspired, multiplayer`, `Titanfall-inspired, campaign`, `Apex-inspired`, `Forgiving`.

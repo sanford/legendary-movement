@@ -73,6 +73,8 @@ export function build() {
     record(at(4, { name: 'grapple along a curved wall', preset: 'Forgiving', pos: [2200, 60, -900], vel: [260, 200, -350], ticks: 200, input: (s, i) => ({ forward: 1, yaw: i < 40 ? -0.4 : i === 40 ? Math.atan2(-s.vel[0], -s.vel[2]) - 0.12 : Math.atan2(-s.vel[0], -s.vel[2]), pitch: 0.1, grapplePressed: i === 40 }) })),
     record({ name: 'grapple past a hook in the open', preset: TF, brushes: [floor, box(0, 900, -300, 60, 60, 60)], pos: [0, 600, 0], vel: [0, 0, -500], ticks: 120, input: (s, i) => ({ forward: 1, pitch: i ? 0 : 0.767, grapplePressed: i === 0 }) }),
     record({ name: 'grapple up the back of a curved wall and over the top', preset: 'Forgiving', ...upTheBack(), ticks: 120 }),
+    record({ name: 'jump just before a mantle', preset: 'Forgiving', brushes: [floor, box(0, 0, -1330, 360, 90, 2000)], pos: [0, 0, 0], ticks: 160, input: (s, i) => ({ forward: 1, jumpPressed: i === 30 || i === 73 }) }),
+    record({ name: 'mantle boost into a climb', preset: 'All moves', brushes: [floor, box(0, 0, -430, 360, 90, 200), box(0, 0, -560, 360, 900, 24)], pos: [0, 0, 0], ticks: 220, input: (s, i, m) => { if (s.mantle) m.t = (m.t ?? 0) + 1; return { forward: 1, jumpPressed: i === 45 || m.t === 14 }; } }),
     ...[[13, 13], [14, 17], [2, 3], [99, 14]].map(([j, c], n) => record({ ...CLIPS.superglide, name: `superglide miss ${n + 1}`, preset: TF, brushes: [floor, ...CLIPS.superglide.brushes], pos: [0, 0, 0], ticks: 130,
       input: (s, i, m) => { if (s.mantle || m.t) m.t = (m.t ?? 0) + 1; return { forward: 1, jumpPressed: i === 40 || m.t === j, crouch: m.t >= c }; } })),
   );

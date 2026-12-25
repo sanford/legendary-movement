@@ -23,7 +23,7 @@ pub struct LegendaryMovement {
     /// What the player is pressing. The `*_pressed` and `lurch` flags are kept until the next tick, then cleared.
     pub input: Input,
     pub params: Params,
-    /// The full state, including this tick's events. Set `player.vel` for launch pads and knockback.
+    /// The full state, including this tick's events. Call `player.launch()` for launch pads and knockback.
     pub player: Player,
     placed: Option<Vec3>, // where we last put the entity, to notice when something else moves it
 }
@@ -53,7 +53,7 @@ pub fn tick(rapier: ReadRapierContext, mut players: Query<(Entity, &mut Legendar
             let vel = std::mem::replace(&mut body.player, Player::new(here)).vel;
             body.player.vel = vel;
         }
-        if body.placed != Some(transform.translation) { body.player.pos = here; }
+        if body.placed != Some(transform.translation) { body.player.move_to(here); }
         let filter = QueryFilter::default().exclude_sensors().exclude_collider(entity).exclude_rigid_body(entity);
         rapier.with_query_pipeline(filter, |query| body.player.step(&body.input, &body.params, &Space { query }));
         body.input = Input { jump_pressed: false, grapple_pressed: false, lurch: false, ..body.input };

@@ -53,3 +53,11 @@ test('signs are whole triangles of real numbers, and every section name has all 
   const words = [...course.sections.map((s) => s.name), 'Best Last Ready Cross to start Beat yourself Gold Silver Bronze'].join('');
   for (const ch of new Set(words.replaceAll(' ', ''))) { const one = []; text(one, ch, [0, 0, 0], 0, 30, [1, 1, 1]); assert.ok(one.length, `no letter ${ch}`); }
 });
+
+test('laps from two open tabs are all kept, with the ghost of the best', () => {
+  const s = shelf(), a = openRecords(s, 2, 2), b = openRecords(s, 2, 2), ghost = (x) => ({ first: 0, at: [x, 0, 0, x, 0, 0] });
+  a.add(lap(58), ghost(1)); assert.equal(b.add(lap(75), ghost(2)), 2);
+  let r = openRecords(s, 2, 2); assert.deepEqual(r.laps.map((l) => l.time), [58, 75]); assert.equal(r.ghost.at[0], 1);
+  assert.equal(a.add(lap(50), ghost(3)), 1);
+  r = openRecords(s, 2, 2); assert.deepEqual(r.laps.map((l) => l.time), [50, 58, 75]); assert.equal(r.ghost.at[0], 3);
+});

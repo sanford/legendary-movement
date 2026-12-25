@@ -72,7 +72,10 @@ pub unsafe extern "C" fn sm_player_clone(player: *const Player) -> *mut Player {
 pub unsafe extern "C" fn sm_player_free(player: *mut Player) { if !player.is_null() { drop(Box::from_raw(player)); } }
 #[no_mangle]
 pub unsafe extern "C" fn sm_player_set(player: *mut Player, pos: SmVec3, vel: SmVec3) {
-    if let Some(p) = player.as_mut() { p.pos = pos.into(); p.vel = vel.into(); }
+    let Some(p) = player.as_mut() else { return };
+    let vel = vel.into();
+    p.move_to(pos.into());
+    if vel != p.vel { p.launch(vel); }
 }
 
 #[no_mangle]

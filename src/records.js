@@ -15,18 +15,30 @@ const goodGhost = (g) => g && number(g.first) && Array.isArray(g.at) && g.at.len
 
 /** The board for one version of the course. Storage that is blocked, full or damaged just means nothing is kept. */
 export function openRecords(storage, version, sections) {
-  const key = `legendary-movement/course-${version}`, board = { laps: [], ghost: null };
-  try {
-    const saved = JSON.parse(storage.getItem(key) ?? 'null');
-    if (Array.isArray(saved?.laps)) board.laps = saved.laps.filter((l) => goodLap(l) && l.splits.length === sections).sort((a, b) => a.time - b.time).slice(0, KEEP);
-    if (board.laps.length && goodGhost(saved.ghost)) board.ghost = saved.ghost;
-  } catch { /* start with an empty board */ }
+  const key = `legendary-movement/course-${version}`;
+  const read = () => {
+    const found = { laps: [], ghost: null };
+    try {
+      const saved = JSON.parse(storage.getItem(key) ?? 'null');
+      if (Array.isArray(saved?.laps)) found.laps = saved.laps.filter((l) => goodLap(l) && l.splits.length === sections).sort((a, b) => a.time - b.time).slice(0, KEEP);
+      if (found.laps.length && goodGhost(saved.ghost)) found.ghost = saved.ghost;
+    } catch { /* an empty board */ }
+    return found;
+  };
+  const board = read(), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Another tab may have saved laps since we last looked. */
+  const catchUp = () => {
+    const other = read(), best = board.laps[0];
+    board.laps = [...board.laps, ...other.laps.filter((l) => !board.laps.some((m) => same(l, m)))].sort((a, b) => a.time - b.time).slice(0, KEEP);
+    if (board.laps[0] !== best) board.ghost = other.ghost; // theirs is the best lap now
+  };
   return {
     get laps() { return board.laps; },
     get best() { return board.laps[0] ?? null; },
     get ghost() { return board.ghost; },
     /** Add a lap. Returns its place, from 1, or null if it didn't make the board. */
     add(lap, ghost) {
+      catchUp();
       board.laps.push(lap); board.laps.sort((a, b) => a.time - b.time); // a tie keeps the older lap ahead
       const place = board.laps.indexOf(lap) + 1;
       board.laps.length = Math.min(KEEP, board.laps.length);
