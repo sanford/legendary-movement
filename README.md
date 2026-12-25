@@ -1,6 +1,6 @@
 # Legendary Movement
 
-**Addictive first-person movement for your game. Run the course, then take the code.**
+**Addictive first-person movement for your game. Test your skill, then take the code.**
 
 Part of what makes games like Titanfall® 2 and Apex Legends™ great is how good it feels just to move. This is movement inspired
 by them: the moves, the numbers, the timing and working code.
