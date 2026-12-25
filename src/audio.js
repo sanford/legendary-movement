@@ -61,6 +61,17 @@ export class Sound {
     });
   }
 
+  /** One rising swoop, for the Mantle Boost. */
+  sweep(from = 180, to = 900, level = 0.16, length = 0.32) {
+    if (!this.ctx) return;
+    const c = this.ctx, o = c.createOscillator(), filter = c.createBiquadFilter(), gain = c.createGain(), t = c.currentTime;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+    filter.type = 'lowpass'; filter.frequency.setValueAtTime(600, t); filter.frequency.exponentialRampToValueAtTime(3200, t + length);
+    gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(level, t + 0.03); gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    o.connect(filter).connect(gain).connect(this.master);
+    o.start(t); o.stop(t + length + 0.02);
+  }
+
   /** What happened in the race. good: ahead of your best, or a new best lap. */
   race(type, good) {
     if (type === 'start') this.notes([330, 660]);
@@ -75,9 +86,10 @@ export class Sound {
   step(onWall) { this.hit(onWall ? 900 : 500, 0.35, 0.08); }
 
   event({ type, fall }) {
+    if (type === 'mantle boost') { this.sweep(); this.hit(1800, 0.45, 0.25); return; }
     if (type === 'land') this.hit(260, Math.min(1, 0.2 + fall / 900), 0.18);
     else if (/jump|hop|kick|bounce|push/.test(type)) this.hit(1300, 0.35, 0.12);
-    else if (type === 'superglide' || type === 'mantle boost') this.hit(3000, 0.6, 0.35);
+    else if (type === 'superglide') this.hit(3000, 0.6, 0.35);
     else if (type === 'grapple') this.hit(4000, 0.4, 0.06);
   }
 }

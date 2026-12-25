@@ -31,9 +31,10 @@ export const CLIPS = {
   mantle: { cam: [330, 110, 120], skip: 10, ticks: 80, brushes: [box(0, 0, -330, 360, 90, 260, 'ramp')], input: (s, i) => ({ ...W, jumpPressed: i === 28 }) },
   'mantle-jump': { cam: [400, 120, 90], skip: 15, ticks: 105, brushes: [box(0, 0, -330, 360, 90, 200, 'ramp')],
     input: (s, i, m) => { if (s.mantle) m.t = (m.t ?? 0) + 1; return { ...W, jumpPressed: i === 28 || m.t === 14 }; } },
-  'mantle-boost': { preset: APEX, cam: [400, 120, 90], skip: 15, ticks: 105, brushes: [box(0, 0, -330, 360, 90, 200, 'ramp')],
+  // The same ledge and settings for these two, so you can see one go higher and further. stage only changes the floor that is drawn.
+  'mantle-boost': { stage: [box(0, -40, -700, 360, 40, 2000)], preset: APEX, cam: [400, 120, 90], skip: 15, ticks: 105, brushes: [box(0, 0, -330, 360, 90, 200, 'ramp')],
     input: (s, i, m) => { if (s.mantle) m.t = (m.t ?? 0) + 1; return { ...W, jumpPressed: i === 28 || m.t === 14 }; } },
-  superglide: { cam: [400, 120, 90], skip: 15, ticks: 105, brushes: [box(0, 0, -330, 360, 90, 200, 'ramp')],
+  superglide: { stage: [box(0, -40, -700, 360, 40, 2000)], preset: APEX, cam: [400, 120, 90], skip: 15, ticks: 105, brushes: [box(0, 0, -330, 360, 90, 200, 'ramp')],
     input: (s, i, m) => { if (s.mantle) m.t = (m.t ?? 0) + 1; return { ...W, jumpPressed: i === 28 || m.t === 14, crouch: m.t >= 15 }; } },
   grapple: { cam: [620, 150, 200], skip: 25, ticks: 130, brushes: [box(0, 330, -900, 500, 40, 60, 'hook')],
     input: (s, i) => ({ ...W, pitch: i < 60 ? Math.atan2(345 - s.pos[1] - 60, s.pos[2] + 870) : 0.1, grapplePressed: i === 40, jumpPressed: !!s.grapple && s.pos[2] < -740 }) },

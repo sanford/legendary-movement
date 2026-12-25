@@ -311,6 +311,7 @@ Titanfall-inspired presets.
 Press jump in the last 0.15 s of a mantle (recon) and you are launched off the ledge: 430 forward and about 94 hu up, or 75 with the
 Apex-inspired preset's stronger gravity (*simulated*). Apex added it in Season 27 as the easier answer to the superglide. A bar on screen shows when to press.
 
+- You leave a glowing trail, with a rising sound of its own. A superglide does neither.
 - One press. Add a crouch exactly 1 tick later and you get a superglide instead.
 - It leaves the slide boost alone and has no cooldown of its own.
 - You can't lurch or tap-strafe until your next jump. In Apex, until you land.

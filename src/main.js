@@ -11,6 +11,7 @@ import { ghost as drawGhost, pads, panel, text } from './neon.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
 import { HidPads } from './hidpad.js';
+import { FLARE, boostMesh } from './boost.js';
 import { GrappleAssist, targetAim } from './aim.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
@@ -33,6 +34,7 @@ buildPanel($('panel'), tuned);
 
 let player, prev, station = 0, accumulator = 0, last = performance.now();
 let trail = [], showTrail = true, peak = 0;
+let flare = null; // the last Mantle Boost's light: { tick, vel, path }
 const history = []; // { speed, mark } per tick, for the graph
 const HISTORY = 480;
 const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0, turn: 0 };
@@ -45,7 +47,7 @@ function place(st) {
   prev = [...player.pos];
   input.reset(); input.yaw = st.yaw; input.pitch = 0;
   Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0, turn: 0 });
-  trail = []; rope = null;
+  trail = []; rope = flare = null;
 }
 
 function setWorld(next) {
@@ -258,6 +260,9 @@ function simulate() {
   cam.turn += player.wallTurn * P.wallFollow;
   let mark = null;
   for (const e of player.events) mark = report(e, mantling) ?? mark;
+  if (player.events.some((e) => e.type === 'mantle boost')) flare = { tick: player.tick, vel: [...player.vel], path: [] };
+  if (flare && (player.tick - flare.tick) * TICK > FLARE) flare = null;
+  if (flare && !player.grounded) flare.path.push([...player.pos]);
   const speed = len2(player.vel);
   peak = Math.max(peak, speed);
   history.push({ speed, mark });
@@ -342,6 +347,7 @@ function render(alpha, dt) {
   } else if (showTrail) for (let i = 1; i < trail.length - 6; i++)
     lines.push(...trail[i - 1].p, ...heat(trail[i - 1].speed), ...trail[i].p, ...heat(trail[i].speed));
   if (race) lights(ribbon, eye, alpha);
+  if (flare) ribbon.push(...boostMesh({ ...flare, age: (player.tick + alpha - flare.tick) * TICK, still: calm.matches, fade: race ? undefined : [0.8, 0.85, 0.88] }));
   // Grapple targets: a ring and dot facing you. They close up and brighten when a grapple would catch there.
   if (!player.grapple) for (const point of race?.course.targets ?? []) {
     const on = !!targetAim(player, point, input.yaw, input.pitch, P, world), at = add(point, norm(sub(eye, point)), 40); // clear of the beam

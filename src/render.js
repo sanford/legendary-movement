@@ -12,6 +12,7 @@ const COLORS = {
 const NEON = {
   floor: [0.16, 0.55, 1.0], prop: [1.0, 0.22, 0.12], ramp: [1.0, 0.62, 0.08],
   wall: [1.0, 0.14, 0.72], hook: [0.50, 1.0, 0.20], finish: [0.85, 1.0, 1.0], climb: [0.52, 0.30, 1.0], chute: [1.0, 0.62, 0.08],
+  body: [1.0, 0.45, 0.15], trail: [0.2, 0.75, 0.9], // used by the clip maker
 };
 const PATTERN = { floor: 0, wall: 1, prop: 2, hook: 3, ramp: 4, finish: 5, climb: 6, chute: 7 };
 const SKY = [0.80, 0.85, 0.88];

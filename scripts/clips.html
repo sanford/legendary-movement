@@ -16,6 +16,7 @@ import { World, add, box, len2, norm, sub } from '../src/world.js';
 import { createPlayer, emptyInput, step } from '../src/movement.js';
 import { applyPreset } from '../src/params.js';
 import { Renderer } from '../src/render.js';
+import { boostMesh } from '../src/boost.js';
 import { CLIPS, TF, floor } from './scenes.mjs';
 
 const LABEL = {
@@ -32,6 +33,7 @@ window.begin = (name) => {
   if (c.vel) s.vel = [...c.vel]; else for (let i = 0; i < 12; i++) step(s, emptyInput(), applyPreset(c.preset ?? TF), new World(brushes));
   s.pos = c.pos ? [...c.pos] : s.pos;
   run = { c, s, brushes, P: applyPreset(c.preset ?? TF), world: new World(brushes), i: 0, m: {}, trail: [], label: '', until: 0, seen: [], focus: null, input: emptyInput(), pressed: {} };
+  renderer.setWorld({ brushes, look: c.look ?? 'neon' });
   for (let i = 0; i < c.skip; i++) tick();
   return c.ticks;
 };
@@ -41,17 +43,19 @@ function tick() {
   step(r.s, input, r.P, r.world);
   for (const k of ['jumpPressed', 'grapplePressed']) if (input[k]) r.pressed[k] = r.i + 9; // keep quick taps readable
   for (const e of r.s.events) { r.seen.push(`${e.type}@${r.i}${e.why ? ':' + e.why : ''}`); if (LABEL[e.type]) { r.label = mantling && e.type === 'jump' ? 'Mantle jump' : LABEL[e.type](e); r.until = r.i + 40; } }
+  if (r.s.events.some((e) => e.type === 'mantle boost')) r.flare = { tick: r.s.tick, vel: [...r.s.vel], path: [] };
+  if (r.flare && !r.s.grounded) r.flare.path.push([...r.s.pos]);
   if (r.i % 4 === 0) r.trail.push(add(r.s.pos, [0, 3, 0]));
 }
 window.frame = (ticks) => {
   for (let i = 0; i < ticks; i++) tick();
   const { s, c, input } = run, [x, y, z] = s.pos, tall = s.ducked ? 47 : 72, yaw = input.yaw;
   const body = [box(x, y, z, 24, tall - 16, 16, 'body', yaw), box(x, y + tall - 14, z, 13, 14, 13, 'body', yaw)];
-  renderer.setBrushes([...run.brushes, ...body, ...run.trail.slice(0, -2).map((p) => box(...p, 5, 5, 5, 'trail'))]);
+  renderer.setBrushes([...(c.stage ? [...c.stage, ...c.brushes] : run.brushes), ...body, ...run.trail.slice(0, -2).map((p) => box(...p, 5, 5, 5, 'trail'))]);
   const aim = add(s.pos, [0, 45, 0]);
   run.focus = run.focus ? run.focus.map((v, i) => v + (aim[i] - v) * (i === 1 ? 0.12 : 0.6)) : aim;
-  const eye = add(run.focus, c.cam), rope = s.grapple ? [x, y + 45, z, 0.1, 0.1, 0.1, ...s.grapple.point, 0.1, 0.1, 0.1] : [];
-  renderer.draw(eye, norm(sub(run.focus, eye)), [0, 1, 0], 62, rope);
+  const eye = add(run.focus, c.cam), rope = s.grapple ? [x, y + 45, z, 1, 0.8, 0.35, ...s.grapple.point, 1, 0.8, 0.35] : [];
+  renderer.draw(eye, norm(sub(run.focus, eye)), [0, 1, 0], 62, rope, { time: run.i / 60, speed: 0, ribbon: run.flare ? boostMesh({ ...run.flare, age: (s.tick - run.flare.tick) / 60 }) : [] });
   const keys = [input.forward > 0 && 'W', input.side < 0 && 'A', input.side > 0 && 'D', input.crouch && 'Crouch', run.pressed.jumpPressed > run.i && 'Jump', run.pressed.grapplePressed > run.i && 'Grapple'];
   document.getElementById('speed').textContent = `${len2(s.vel).toFixed(0)} hu/s`;
   document.getElementById('event').textContent = run.i < run.until ? run.label : '';
