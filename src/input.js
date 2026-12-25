@@ -27,7 +27,8 @@ export class Input {
       e.preventDefault();
       if (!e.repeat) this.press(a, e.code);
     });
-    addEventListener('keyup', (e) => this.held.delete(e.code));
+    // macOS doesn't report keys let go while Command is down, so letting go of Command lets go of everything.
+    addEventListener('keyup', (e) => (/^Meta/.test(e.code) ? this.held.clear() : this.held.delete(e.code)));
     addEventListener('blur', () => this.held.clear());
     canvas.addEventListener('mousemove', (e) => {
       if (!this.active) return;
@@ -53,7 +54,7 @@ export class Input {
     this.held.add(code);
     if (action === 'jump') this.jump = true;
     else if (action === 'grapple') this.grapple = true;
-    else if (action === 'crouch') this.crouchTap = true;
+    else if (action === 'crouch') { this.crouchTap = true; this.padCrouch = false; } // the controller's crouch is a toggle: don't leave it on underneath
     else if (MOVES.includes(action)) this.tapped.add(action);
   }
 
