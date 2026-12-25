@@ -187,10 +187,10 @@ $('copy').onclick = copyTime;
 $('course').onclick = () => { startCourse(); play(); };
 $('own-rules').onchange = () => { if (race) startCourse(); };
 $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
+let padProblem = false; // the last try at connecting didn't work
 // Back buttons, for browsers that can read a controller directly.
 if (navigator.hid) {
-  input.hid = new HidPads(navigator.hid, (words) => { $('hid-note').textContent = words; });
-  $('hid-mac').hidden = !/Mac/.test(navigator.userAgent);
+  input.hid = new HidPads(navigator.hid, (words) => { $('hid-note').textContent = words; padProblem = !input.hid.open.size; });
   $('hid').onclick = () => { $('hid').blur(); input.hid.connect(); }; // blur: the Steam Controller's A can act as Enter until it's connected
 } else { $('hid').hidden = true; $('hid-note').textContent = 'Back buttons need Chrome, Edge or Brave on a computer.'; }
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
@@ -429,6 +429,12 @@ function frame(now) {
   pickRules(); // the panel may have changed
   if (input.pollPad(dt)) { if (input.active) { document.exitPointerLock(); setActive(false); } else setActive(true); }
   $('pad').textContent = input.padName ? `Gamepad: ${input.padName}. Start plays and pauses.` : 'No gamepad detected. Press any button on it to wake it.';
+  const state = input.padName || input.hid?.open.size ? 'on' : padProblem ? 'problem' : 'off';
+  if ($('hid-box').dataset.state !== state || !$('hid-box').dataset.ready) {
+    Object.assign($('hid-box').dataset, { state, ready: 1 });
+    $('hid-state').textContent = { on: 'Controller connected', problem: "Controller didn't connect", off: 'No controller connected' }[state];
+    $('hid-mac').hidden = state === 'on' || !navigator.hid || !/Mac/.test(navigator.userAgent);
+  }
   if (input.active) {
     accumulator += dt * P.timeScale;
     while (accumulator >= TICK) { simulate(); accumulator -= TICK; }
