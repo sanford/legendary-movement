@@ -1,6 +1,6 @@
 //! Replays the runs recorded from the JavaScript version and checks that every one comes out the same.
 use serde_json::Value;
-use smoovement::{practice, Brush, BrushWorld, Input, Kind, Params, Player, Vec3};
+use legendary_movement::{practice, Brush, BrushWorld, Input, Kind, Params, Player, Vec3};
 
 fn num(v: &Value) -> f64 { v.as_f64().unwrap() }
 fn vec3(v: &[Value]) -> Vec3 { [num(&v[0]), num(&v[1]), num(&v[2])] }

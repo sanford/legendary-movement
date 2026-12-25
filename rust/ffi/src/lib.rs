@@ -1,4 +1,4 @@
-//! C interface. `include/smoovement.h` is the documentation; keep the two in step.
+//! C interface. `include/legendary_movement.h` is the documentation; keep the two in step.
 #![allow(clippy::missing_safety_doc)] // the rules are in the header
 use movement::{EventKind, Hull, Input, Params, Player, State, Trace, World, SPECS};
 use std::ffi::{c_char, c_void, CStr};

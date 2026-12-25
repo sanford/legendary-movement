@@ -1,10 +1,10 @@
-# smoovement
+# Legendary Movement
 
 First-person movement for any Rust game, inspired by Titanfall® 2 and Apex Legends™: slides, slidehops, air strafing, wall runs,
 wall kicks, climbs, wall bounces, mantles, superglides and a grapple.
 
-It is our own interpretation, not an exact recreation. [Play it in your browser](https://sanford.github.io/smoovement/), or read
-[how every move works](https://github.com/sanford/smoovement#moves-in-detail).
+It is our own interpretation, not an exact recreation. [Play it in your browser](https://sanford.github.io/legendary-movement/), or read
+[how every move works](https://github.com/sanford/legendary-movement#moves-in-detail).
 
 - **No dependencies**, no unsafe code, and it builds for WebAssembly.
 - **Works with any engine.** You supply one collision function.
@@ -13,13 +13,13 @@ It is our own interpretation, not an exact recreation. [Play it in your browser]
 - **Tunable.** Every number is a field on `Params`, with its range and source in `SPECS`.
 
 ```sh
-cargo add smoovement --git https://github.com/sanford/smoovement
+cargo add legendary-movement --git https://github.com/sanford/legendary-movement
 ```
 
 ## Use it
 
 ```rust
-use smoovement::{Brush, BrushWorld, EventKind, Input, Kind, Params, Player};
+use legendary_movement::{Brush, BrushWorld, EventKind, Input, Kind, Params, Player};
 
 let world = BrushWorld::new(vec![Brush::block([0.0, -64.0, 0.0], [4000.0, 64.0, 4000.0], Kind::Floor)]);
 let params = Params::preset("Titanfall-inspired, multiplayer").unwrap();
@@ -40,7 +40,7 @@ assert!(player.pos[2] < -300.0); // ran forward, which is -Z
 Implement `World`. `trace` sweeps a box and reports the first thing it hits. This one is only a floor:
 
 ```rust
-use smoovement::{Hull, Trace, Vec3, World};
+use legendary_movement::{Hull, Trace, Vec3, World};
 
 struct Floor;
 
@@ -80,7 +80,7 @@ Four things matter:
 - **Different computers:** `sin` and `cos` can differ in the last digit between platforms, so for lockstep networking send
   positions now and then. Rollback with a server that has the final say is fine.
 
-[`harness`](https://github.com/sanford/smoovement/tree/main/rust/harness) is a complete game loop to copy from, including
+[`harness`](https://github.com/sanford/legendary-movement/tree/main/rust/harness) is a complete game loop to copy from, including
 keyboard, mouse and gamepad.
 
 ## License

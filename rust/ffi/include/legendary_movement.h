@@ -1,13 +1,13 @@
-/* smoovement: first-person movement inspired by Titanfall and Apex Legends.
- * MIT license. https://github.com/sanford/smoovement
+/* Legendary Movement: first-person movement inspired by Titanfall and Apex Legends.
+ * MIT license. https://github.com/sanford/legendary-movement
  *
  * Units are inches and seconds, angles are radians. Y is up. Yaw 0 faces -Z and grows to the left.
  * Call sm_step exactly 60 times per simulated second.
  *
  * Pointers from sm_*_new belong to you: pass each to its sm_*_free once. Passing NULL is always safe.
  * A player must only be used from one thread at a time. */
-#ifndef SMOOVEMENT_H
-#define SMOOVEMENT_H
+#ifndef LEGENDARY_MOVEMENT_H
+#define LEGENDARY_MOVEMENT_H
 
 #include <stdint.h>
 

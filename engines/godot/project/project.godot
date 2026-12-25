@@ -1,7 +1,7 @@
 config_version=5
 
 [application]
-config/name="smoovement"
+config/name="Legendary Movement"
 run/main_scene="res://demo.tscn"
 config/features=PackedStringArray("4.7")
 

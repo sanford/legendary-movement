@@ -317,7 +317,7 @@ test('params.json is up to date (npm run params)', async () => {
   const { readFile } = await import('node:fs/promises');
   const { build, buildRust } = await import('../scripts/export-params.mjs');
   assert.equal(await readFile(new URL('../params.json', import.meta.url), 'utf8'), build());
-  assert.equal(await readFile(new URL('../rust/smoovement/src/params.rs', import.meta.url), 'utf8'), buildRust());
+  assert.equal(await readFile(new URL('../rust/legendary-movement/src/params.rs', import.meta.url), 'utf8'), buildRust());
 });
 
 test('conformance/runs.json is up to date (npm run conformance)', async () => {

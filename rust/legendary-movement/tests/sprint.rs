@@ -1,5 +1,5 @@
 //! `sprintAnyWay` isn't in any preset, so the recorded runs don't cover it.
-use smoovement::{Brush, BrushWorld, Input, Kind, Params, Player};
+use legendary_movement::{Brush, BrushWorld, Input, Kind, Params, Player};
 
 fn speed(any_way: f64, forward: f64, side: f64) -> f64 {
     let world = BrushWorld::new(vec![Brush::block([0.0, -64.0, 0.0], [9000.0, 64.0, 9000.0], Kind::Floor)]);

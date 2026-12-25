@@ -1,7 +1,7 @@
 /* Runs, slides and jumps on a flat floor. Also the test for the C interface.
- *   cargo build -p smoovement-ffi --release
- *   cc ffi/include/example.c -Iffi/include -Ltarget/release -lsmoovement -Wl,-rpath,target/release -o example && ./example */
-#include "smoovement.h"
+ *   cargo build -p legendary-movement-ffi --release
+ *   cc ffi/include/example.c -Iffi/include -Ltarget/release -llegendary_movement -Wl,-rpath,target/release -o example && ./example */
+#include "legendary_movement.h"
 #include <math.h>
 #include <stdio.h>
 

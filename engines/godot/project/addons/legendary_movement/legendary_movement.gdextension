@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.7
+reloadable = true
+
+[libraries]
+linux.x86_64 = "bin/liblegendary_movement_godot.so"
+windows.x86_64 = "bin/legendary_movement_godot.dll"
+macos = "bin/liblegendary_movement_godot.dylib"

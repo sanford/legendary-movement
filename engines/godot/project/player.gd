@@ -1,5 +1,5 @@
 # A first-person player. Copy this into your game and change what you like.
-extends SmoovementBody
+extends LegendaryMovementBody
 
 const KEYS := { "forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE, "crouch": KEY_CTRL, "sprint": KEY_SHIFT, "grapple": KEY_Q }
 

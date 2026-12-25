@@ -1,7 +1,7 @@
 //! Draws brushes with a world-space grid (the grid is what makes speed readable), plus coloured lines.
 //! The same picture as `src/render.js`.
 use eframe::glow::{self, HasContext as _};
-use smoovement::{Brush, Kind, Vec3};
+use legendary_movement::{Brush, Kind, Vec3};
 
 const SKY: [f32; 3] = [0.80, 0.85, 0.88];
 

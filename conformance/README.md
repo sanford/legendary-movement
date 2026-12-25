@@ -3,7 +3,7 @@
 `runs.json` holds 60 recorded runs: every move, the whole gauntlet, and random play in all five presets. Feed your version the
 same inputs and compare. If the numbers match, your port is right. If not, you get the exact tick where it went wrong.
 
-[`rust/smoovement/tests/conformance.rs`](../rust/smoovement/tests/conformance.rs) is a complete example in about 80 lines.
+[`rust/legendary-movement/tests/conformance.rs`](../rust/legendary-movement/tests/conformance.rs) is a complete example in about 80 lines.
 
 ## Format
 

@@ -2,11 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>smoovement</title>
+<title>Legendary Movement</title>
 <meta name="description" content="Practice movement inspired by Titanfall® and Apex Legends™ in your browser, and tune every value. Free, open source and unofficial.">
-<meta property="og:title" content="smoovement">
+<meta property="og:title" content="Legendary Movement">
 <meta property="og:description" content="Practice movement inspired by Titanfall® and Apex Legends™ in your browser, and tune every value.">
-<meta property="og:image" content="https://sanford.github.io/smoovement/docs/superglide.png">
+<meta property="og:image" content="https://sanford.github.io/legendary-movement/docs/superglide.png">
 <link rel="icon" href="data:,">
 <style>
   :root { color-scheme: dark; --ink: #f4f6f7; --dim: #b9c3c9; --bg: #1c252b; --line: #3a464e; --teal: #5fd3c6; --amber: #f2c14e; --coral: #ff8f6b; }
@@ -41,7 +41,7 @@
   #keys kbd.on { background: var(--ink); color: var(--bg); }
   #menu { position: fixed; inset: 0 auto 0 0; width: min(460px, 100%); padding: 28px; overflow: auto; background: #1c252bf5; }
   #panel { position: fixed; inset: 0 0 0 auto; width: 340px; padding: 20px; overflow: auto; background: #1c252bf5; }
-  body:not(.paused) :is(#menu, #panel), body.paused .hud { display: none; }
+  body:not(.paused) :is(#menu, #panel), body.paused .hud { display: none !important; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; } header h1 { margin: 0; }
   .github { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 5px; background: #2b373e; color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; } .github:hover { background: #36444c; } .legal { margin: 28px 0 0; font-size: 12px; } .touch { display: none; color: var(--coral); } @media (hover: none) { .touch { display: block; } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -85,8 +85,8 @@
 
 <main id="menu">
   <header>
-    <h1>smoovement</h1>
-    <a class="github" href="https://github.com/sanford/smoovement" target="_blank" rel="noopener">
+    <h1>Legendary Movement</h1>
+    <a class="github" href="https://github.com/sanford/legendary-movement" target="_blank" rel="noopener">
       <svg viewBox="0 0 16 16" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
       Guide and code<span class="sr"> on GitHub</span>
     </a>

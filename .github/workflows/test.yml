@@ -31,11 +31,11 @@ jobs:
       - run: rustup update stable --no-self-update && rustup default stable
       - run: |
           cargo build --release --locked --manifest-path extension/Cargo.toml
-          mkdir -p project/addons/smoovement/bin
-          for f in libsmoovement_godot.so smoovement_godot.dll libsmoovement_godot.dylib; do
-            if [ -f extension/target/release/$f ]; then cp extension/target/release/$f project/addons/smoovement/bin/; fi
+          mkdir -p project/addons/legendary_movement/bin
+          for f in liblegendary_movement_godot.so legendary_movement_godot.dll liblegendary_movement_godot.dylib; do
+            if [ -f extension/target/release/$f ]; then cp extension/target/release/$f project/addons/legendary_movement/bin/; fi
           done
-          ls project/addons/smoovement/bin
+          ls project/addons/legendary_movement/bin
       - name: Replay the recorded runs in Godot
         if: runner.os == 'Linux'
         run: |
@@ -66,20 +66,20 @@ jobs:
       - name: C interface
         if: runner.os != 'Windows'
         run: |
-          cargo build -p smoovement-ffi --release --locked
-          cc -Wall -Wextra -Werror ffi/include/example.c -Iffi/include -Ltarget/release -lsmoovement -lm -Wl,-rpath,target/release -o target/example
+          cargo build -p legendary-movement-ffi --release --locked
+          cc -Wall -Wextra -Werror ffi/include/example.c -Iffi/include -Ltarget/release -llegendary_movement -lm -Wl,-rpath,target/release -o target/example
           ./target/example
-      - run: cargo build -p smoovement-harness --release --locked
+      - run: cargo build -p legendary-movement-harness --release --locked
       - name: Open the app and let it play
         if: runner.os == 'Linux'
         run: |
-          timeout 120 xvfb-run -a -s "-screen 0 1440x900x24" target/release/smoovement-harness --self-test shot.ppm
+          timeout 120 xvfb-run -a -s "-screen 0 1440x900x24" target/release/legendary-movement-harness --self-test shot.ppm
           test -s shot.ppm
       - uses: actions/upload-artifact@v4
         with:
-          name: smoovement-harness-${{ runner.os }}
+          name: legendary-movement-harness-${{ runner.os }}
           path: |
-            rust/target/release/smoovement-harness
-            rust/target/release/smoovement-harness.exe
+            rust/target/release/legendary-movement-harness
+            rust/target/release/legendary-movement-harness.exe
             rust/shot.ppm
           if-no-files-found: error

@@ -12,7 +12,7 @@ func run() -> void:
 	var demo: Node3D = load("res://demo.tscn").instantiate()
 	root.add_child(demo)
 	await ticks(5)
-	var player: SmoovementBody = demo.player
+	var player: LegendaryMovementBody = demo.player
 	var seen: Array[String] = []
 	player.moved.connect(func(event: String, _speed: float) -> void: seen.append(event))
 	Input.action_press("forward")

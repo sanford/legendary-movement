@@ -1,8 +1,8 @@
 //! The window: menus, sliders and HUD around a [`Sim`].
 use eframe::egui::{self, viewport::CursorGrab, Align2, Color32, FontId, Pos2, Rect, RichText, Stroke, ViewportCommand};
 use eframe::egui_glow::{CallbackFn, ShaderVersion};
-use smoovement::practice::STATIONS;
-use smoovement::{ClimbZone, EventKind, Input, Params, Source, KMH_PER_UNIT, PRESETS, SPECS};
+use legendary_movement::practice::STATIONS;
+use legendary_movement::{ClimbZone, EventKind, Input, Params, Source, KMH_PER_UNIT, PRESETS, SPECS};
 use std::sync::Arc;
 
 use crate::controls::{Action, Command, Controls, Layout};
@@ -14,7 +14,7 @@ const YELLOW: Color32 = Color32::from_rgb(0xf2, 0xc1, 0x4e);
 const CORAL: Color32 = Color32::from_rgb(0xff, 0x8f, 0x6b);
 const GREEN: Color32 = Color32::from_rgb(0x8f, 0xdc, 0x7a);
 const SHADE: Color32 = Color32::from_rgba_premultiplied(18, 24, 28, 190);
-const REPO: &str = "https://github.com/sanford/smoovement";
+const REPO: &str = "https://github.com/sanford/legendary-movement";
 
 const KEYS: [(&str, &str); 8] = [
     ("Move, look", "WASD, mouse"),
@@ -176,7 +176,7 @@ impl App {
 
         // Height gauge for wall bounces: shown on a wall, or in the air about to meet one.
         let p = &sim.params;
-        let climbing = player.state() == smoovement::State::Climb;
+        let climbing = player.state() == legendary_movement::State::Climb;
         if p.climb != 0.0 && (climbing || player.predict_wall(p, &sim.world, 0.4, true).is_some()) {
             let bar = Rect::from_center_size(mid + egui::vec2(120.0, 0.0), egui::vec2(14.0, 160.0));
             let y = |h: f64| egui::remap_clamp(h as f32, 0.0..=p.climb_cutoff as f32, bar.bottom()..=bar.top());
@@ -204,7 +204,7 @@ impl App {
     fn menu(&mut self, ui: &mut egui::Ui) {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.heading(RichText::new("smoovement").size(26.0).strong());
+            ui.heading(RichText::new("Legendary Movement").size(26.0).strong());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| ui.hyperlink_to("Guide and code", REPO));
         });
         ui.label("Movement inspired by Titanfall® and Apex Legends™. Practice the moves, then change the numbers on the right and feel the difference.");

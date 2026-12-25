@@ -1,6 +1,6 @@
 [package]
-name = "smoovement-harness"
-description = "Native practice world for smoovement: Windows, macOS and Linux"
+name = "legendary-movement-harness"
+description = "Native practice world for Legendary Movement: Windows, macOS and Linux"
 publish = false
 rust-version = "1.95"
 version.workspace = true
@@ -9,6 +9,6 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-smoovement = { path = "../smoovement" }
+legendary-movement = { path = "../legendary-movement" }
 eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "glow", "wayland", "x11"] }
 gilrs = "0.11"

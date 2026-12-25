@@ -1,6 +1,6 @@
 [package]
-name = "smoovement-bevy"
-description = "smoovement in Bevy, colliding through Rapier"
+name = "legendary-movement-bevy"
+description = "Legendary Movement in Bevy, colliding through Rapier"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 bevy = { version = "0.20", default-features = false, features = ["std"] }
 bevy_rapier3d = { version = "0.37", default-features = false, features = ["dim3"] }
-smoovement = { path = "../../rust/smoovement" }
+legendary-movement = { path = "../../rust/legendary-movement" }
 
 [dev-dependencies]
 serde_json = "1"

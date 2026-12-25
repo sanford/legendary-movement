@@ -1,15 +1,15 @@
-//! `SmoovementBody`: a CharacterBody3D that moves with smoovement and collides through Godot's own physics.
+//! `LegendaryMovementBody`: a CharacterBody3D that moves with Legendary Movement and collides through Godot's own physics.
 use godot::classes::{
     BoxShape3D, CharacterBody3D, CollisionShape3D, ICharacterBody3D, PhysicsDirectSpaceState3D, PhysicsRayQueryParameters3D,
     PhysicsShapeQueryParameters3D,
 };
 use godot::prelude::*;
-use smoovement::{Hull, Input, Params, Player, Trace, Vec3, World, GAP, METRES_PER_UNIT, PRESETS};
+use legendary_movement::{Hull, Input, Params, Player, Trace, Vec3, World, GAP, METRES_PER_UNIT, PRESETS};
 
-struct Smoovement;
+struct LegendaryMovement;
 
 #[gdextension]
-unsafe impl ExtensionLibrary for Smoovement {}
+unsafe impl ExtensionLibrary for LegendaryMovement {}
 
 fn to_godot(v: Vec3) -> Vector3 { Vector3::new((v[0] * METRES_PER_UNIT) as f32, (v[1] * METRES_PER_UNIT) as f32, (v[2] * METRES_PER_UNIT) as f32) }
 fn from_godot(v: Vector3) -> Vec3 { [v.x, v.y, v.z].map(|c| c as f64 / METRES_PER_UNIT) }
@@ -19,7 +19,7 @@ fn direction(v: Vector3) -> Vec3 {
     v.map(|c| c / l)
 }
 
-/// Godot's physics as a smoovement world.
+/// Godot's physics as a Legendary Movement world.
 struct Space { state: Gd<PhysicsDirectSpaceState3D>, shape: Gd<BoxShape3D>, mask: u32, exclude: Array<Rid> }
 
 impl Space {
@@ -100,7 +100,7 @@ impl World for Space {
 /// First-person movement inspired by Titanfall and Apex Legends. Set the inputs, then call `tick()` 60 times a second.
 #[derive(GodotClass)]
 #[class(base = CharacterBody3D)]
-struct SmoovementBody {
+struct LegendaryMovementBody {
     /// Look direction in radians. 0 faces -Z.
     #[var]
     yaw: f64,
@@ -126,7 +126,7 @@ struct SmoovementBody {
 }
 
 #[godot_api]
-impl ICharacterBody3D for SmoovementBody {
+impl ICharacterBody3D for LegendaryMovementBody {
     fn init(base: Base<CharacterBody3D>) -> Self {
         let mut shape = BoxShape3D::new_gd();
         shape.set_margin(0.0);
@@ -148,7 +148,7 @@ impl ICharacterBody3D for SmoovementBody {
 }
 
 #[godot_api]
-impl SmoovementBody {
+impl LegendaryMovementBody {
     /// Something happened, such as "slide", "wall kick" or "superglide". `speed` is in inches per second.
     #[signal]
     fn moved(event: GString, speed: f64);
@@ -166,7 +166,7 @@ impl SmoovementBody {
     /// Advance 1/60 s. Call it from `_physics_process` with the physics rate at 60.
     #[func]
     fn tick(&mut self) {
-        let Some(world) = self.base().get_world_3d() else { return godot_error!("SmoovementBody must be inside a 3D scene") };
+        let Some(world) = self.base().get_world_3d() else { return godot_error!("LegendaryMovementBody must be inside a 3D scene") };
         let Some(state) = world.clone().get_direct_space_state() else { return };
         let here = self.base().get_global_position();
         if self.placed.x.is_nan() { // new: climb heights count from here
@@ -231,7 +231,7 @@ impl SmoovementBody {
     /// "ground", "crouch", "slide", "air", "wall run", "climb", "mantle" or "grapple".
     #[func]
     fn state(&self) -> GString { self.player.state().name().into() }
-    /// Horizontal speed in inches per second, the unit used in the smoovement docs.
+    /// Horizontal speed in inches per second, the unit used in the Legendary Movement docs.
     #[func]
     fn speed(&self) -> f64 { self.player.speed() }
     /// Camera height above the node, in metres. Ease toward it.

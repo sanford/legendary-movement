@@ -1,4 +1,4 @@
-# smoovement in game engines
+# Legendary Movement in game engines
 
 | Folder | Engine | Recorded runs that match | Tried on |
 |---|---|---|---|
@@ -30,8 +30,8 @@ Needs Godot 4.7 or newer, and Rust 1.94 or newer to build.
 ```sh
 cd engines/godot
 cargo build --release --manifest-path extension/Cargo.toml
-mkdir -p project/addons/smoovement/bin
-cp extension/target/release/*smoovement_godot.{so,dll,dylib} project/addons/smoovement/bin/   # only one of the three exists
+mkdir -p project/addons/legendary_movement/bin
+cp extension/target/release/*legendary_movement_godot.{so,dll,dylib} project/addons/legendary_movement/bin/   # only one of the three exists
 godot --path project --editor     # press F5 for the practice world: WASD, mouse, Space, Ctrl, Q
 ```
 
@@ -39,7 +39,7 @@ Open the editor once before running the project any other way, so Godot finds th
 `godot --headless --path project --editor --quit-after 400`. Don't use `--import` for that first time: with Godot 4.8 it crashes
 on exit with any Rust add-on, even an empty one. It does no harm, but scripts will see a failure.
 
-For your own game, copy `project/addons/smoovement` and [`player.gd`](godot/project/player.gd). `SmoovementBody` is a
+For your own game, copy `project/addons/legendary_movement` and [`player.gd`](godot/project/player.gd). `LegendaryMovementBody` is a
 `CharacterBody3D` whose origin is at the feet. It makes its own collision shape. Set `move_input`, `yaw`, `pitch` and `crouch`, call
 `press_jump()` and friends, then `tick()` from `_physics_process` with the physics rate at 60. The `moved` signal reports
 slides, wall kicks, superglides and the rest. Don't call `move_and_slide()`.
@@ -47,17 +47,17 @@ slides, wall kicks, superglides and the rest. Don't call `move_and_slide()`.
 ## Bevy
 
 ```toml
-smoovement-bevy = { git = "https://github.com/sanford/smoovement" }
+legendary-movement-bevy = { git = "https://github.com/sanford/legendary-movement" }
 ```
 
 ```rust
-app.add_plugins((RapierPhysicsPlugin::<NoUserData>::default(), SmoovementPlugin));
-commands.spawn((Smoovement::default(), Transform::from_xyz(0.0, 0.0, 0.0))); // the feet
+app.add_plugins((RapierPhysicsPlugin::<NoUserData>::default(), LegendaryMovementPlugin));
+commands.spawn((LegendaryMovement::default(), Transform::from_xyz(0.0, 0.0, 0.0))); // the feet
 // each frame: body.input.forward = 1.0; if jump just went down: body.input.jump_pressed = true;
 // afterwards: body.player.events, body.player.eye_height()
 ```
 
-`SmoovementPlugin` sets `FixedUpdate` to 60 Hz. If yours has to run at another rate, skip the plugin and schedule `tick` yourself.
+`LegendaryMovementPlugin` sets `FixedUpdate` to 60 Hz. If yours has to run at another rate, skip the plugin and schedule `tick` yourself.
 
 ## Writing one for another engine
 

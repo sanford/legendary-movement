@@ -1,16 +1,16 @@
-//! smoovement in Bevy, colliding through [`bevy_rapier3d`]. One Bevy unit is one metre.
+//! Legendary Movement in Bevy, colliding through [`bevy_rapier3d`]. One Bevy unit is one metre.
 //!
-//! Add [`SmoovementPlugin`] next to `RapierPhysicsPlugin`, put a [`Smoovement`] on an entity with a `Transform` at its
-//! feet, and fill in [`Smoovement::input`] each frame. It moves 60 times a second in `FixedUpdate`.
+//! Add [`LegendaryMovementPlugin`] next to `RapierPhysicsPlugin`, put a [`LegendaryMovement`] on an entity with a `Transform` at its
+//! feet, and fill in [`LegendaryMovement::input`] each frame. It moves 60 times a second in `FixedUpdate`.
 use bevy::prelude::*;
 use bevy_rapier3d::parry::{bounding_volume::Aabb, query::{cast_shapes, contact, Ray, ShapeCastOptions}, shape::Cuboid};
 use bevy_rapier3d::prelude::{QueryFilter, RapierQueryPipeline, ReadRapierContext};
 use bevy_rapier3d::rapier::{math::Pose, prelude::Collider as RapierCollider};
-use smoovement::{Hull, Input, Params, Player, Trace, World as Solid, GAP, METRES_PER_UNIT};
+use legendary_movement::{Hull, Input, Params, Player, Trace, World as Solid, GAP, METRES_PER_UNIT};
 
-pub use smoovement;
+pub use legendary_movement;
 
-type V = smoovement::Vec3;
+type V = legendary_movement::Vec3;
 
 pub fn to_bevy(v: V) -> Vec3 { Vec3::from_array(v.map(|c| (c * METRES_PER_UNIT) as f32)) }
 pub fn from_bevy(v: Vec3) -> V { v.to_array().map(|c| c as f64 / METRES_PER_UNIT) }
@@ -19,7 +19,7 @@ fn direction(v: Vec3) -> V { v.as_dvec3().normalize().to_array() }
 /// Moves the entity it is on. The entity's own collider, if it has one, is ignored.
 #[derive(Component)]
 #[require(Transform)]
-pub struct Smoovement {
+pub struct LegendaryMovement {
     /// What the player is pressing. The `*_pressed` and `lurch` flags are kept until the next tick, then cleared.
     pub input: Input,
     pub params: Params,
@@ -28,23 +28,23 @@ pub struct Smoovement {
     placed: Option<Vec3>, // where we last put the entity, to notice when something else moves it
 }
 
-impl Default for Smoovement {
+impl Default for LegendaryMovement {
     fn default() -> Self { Self::new(Params::default()) }
 }
 
-impl Smoovement {
+impl LegendaryMovement {
     pub fn new(params: Params) -> Self { Self { input: Input::default(), params, player: Player::new([0.0; 3]), placed: None } }
 }
 
 /// Runs [`tick`] in `FixedUpdate` and sets the fixed rate to 60 Hz.
-pub struct SmoovementPlugin;
+pub struct LegendaryMovementPlugin;
 
-impl Plugin for SmoovementPlugin {
+impl Plugin for LegendaryMovementPlugin {
     fn build(&self, app: &mut App) { app.insert_resource(Time::<Fixed>::from_hz(60.0)).add_systems(FixedUpdate, tick); }
 }
 
 /// Advance every player by 1/60 s.
-pub fn tick(rapier: ReadRapierContext, mut players: Query<(Entity, &mut Smoovement, &mut Transform)>) {
+pub fn tick(rapier: ReadRapierContext, mut players: Query<(Entity, &mut LegendaryMovement, &mut Transform)>) {
     let Ok(rapier) = rapier.single() else { return };
     for (entity, mut body, mut transform) in &mut players {
         let body = &mut *body;
@@ -62,7 +62,7 @@ pub fn tick(rapier: ReadRapierContext, mut players: Query<(Entity, &mut Smooveme
     }
 }
 
-/// Rapier's colliders as a smoovement world.
+/// Rapier's colliders as a Legendary Movement world.
 pub struct Space<'a> { pub query: RapierQueryPipeline<'a> }
 
 /// The hull as a Rapier shape, and where its centre goes.

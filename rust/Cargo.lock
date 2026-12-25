@@ -1123,6 +1123,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "legendary-movement"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "legendary-movement-ffi"
+version = "0.1.0"
+dependencies = [
+ "legendary-movement",
+]
+
+[[package]]
+name = "legendary-movement-harness"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "gilrs",
+ "legendary-movement",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2209,29 +2232,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd538fb6910ac1099850255cf94a94df6551fbdd602454387d0adb2d1ca6dead"
 dependencies = [
  "serde",
-]
-
-[[package]]
-name = "smoovement"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "smoovement-ffi"
-version = "0.1.0"
-dependencies = [
- "smoovement",
-]
-
-[[package]]
-name = "smoovement-harness"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "gilrs",
- "smoovement",
 ]
 
 [[package]]

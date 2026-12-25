@@ -2,7 +2,7 @@
 use bevy::prelude::*;
 use bevy_rapier3d::prelude::*;
 use serde_json::Value;
-use smoovement_bevy::{from_bevy, smoovement::{Input, Params, METRES_PER_UNIT}, tick, to_bevy, Smoovement, SmoovementPlugin};
+use legendary_movement_bevy::{from_bevy, legendary_movement::{Input, Params, METRES_PER_UNIT}, tick, to_bevy, LegendaryMovement, LegendaryMovementPlugin};
 
 /// Runs that part ways with the recording at the limit of the engine's precision, and why.
 const KNOWN: &[(&str, &str)] = &[
@@ -36,7 +36,7 @@ fn matches_the_recorded_runs() {
         app.add_plugins((MinimalPlugins, TransformPlugin, RapierPhysicsPlugin::<NoUserData>::default()));
         let brushes = if r["world"].is_string() { &data["practice"] } else { &r["world"] };
         for b in brushes.as_array().unwrap() { app.world_mut().spawn(collider(b)); }
-        let mut body = Smoovement::new(Params::preset(r["preset"].as_str().unwrap()).unwrap());
+        let mut body = LegendaryMovement::new(Params::preset(r["preset"].as_str().unwrap()).unwrap());
         body.player.vel = vec3(&r["vel"]);
         let h = METRES_PER_UNIT as f32;
         let player = app.world_mut().spawn((body, Transform::from_translation(to_bevy(vec3(&r["pos"]))), Collider::cuboid(16.0 * h, 72.0 * h, 16.0 * h))).id();
@@ -50,7 +50,7 @@ fn matches_the_recorded_runs() {
         for row in r["inputs"].as_array().unwrap() {
             let keys = row[5].as_str().unwrap();
             for _ in 0..row[0].as_u64().unwrap() {
-                app.world_mut().get_mut::<Smoovement>(player).unwrap().input = Input {
+                app.world_mut().get_mut::<LegendaryMovement>(player).unwrap().input = Input {
                     forward: num(&row[1]), side: num(&row[2]), yaw: num(&row[3]), pitch: num(&row[4]),
                     crouch: keys.contains('c'), sprint: keys.contains('s'), jump_pressed: keys.contains('j'),
                     grapple_pressed: keys.contains('g'), lurch: keys.contains('l'),
@@ -60,7 +60,7 @@ fn matches_the_recorded_runs() {
                 spent += began.elapsed();
                 ticks += 1;
                 at += 1;
-                seen.extend(app.world().get::<Smoovement>(player).unwrap().player.events.iter().map(|e| e.kind.name().to_string()));
+                seen.extend(app.world().get::<LegendaryMovement>(player).unwrap().player.events.iter().map(|e| e.kind.name().to_string()));
                 if let Some(s) = states.next_if(|s| s[0].as_u64() == Some(at)) {
                     let p = from_bevy(app.world().get::<Transform>(player).unwrap().translation);
                     let off = (0..3).map(|i| (p[i] - num(&s[i + 1])).powi(2)).sum::<f64>().sqrt();
@@ -83,16 +83,16 @@ fn matches_the_recorded_runs() {
 #[test]
 fn the_plugin_moves_a_player_sixty_times_a_second() {
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, TransformPlugin, RapierPhysicsPlugin::<NoUserData>::default(), SmoovementPlugin));
+    app.add_plugins((MinimalPlugins, TransformPlugin, RapierPhysicsPlugin::<NoUserData>::default(), LegendaryMovementPlugin));
     app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1.0 / 144.0)));
     app.world_mut().spawn((Collider::cuboid(50.0, 1.0, 50.0), Transform::from_xyz(0.0, -1.0, 0.0)));
-    let mut body = Smoovement::default();
+    let mut body = LegendaryMovement::default();
     body.input.forward = 1.0;
     let player = app.world_mut().spawn((body, Transform::from_xyz(0.0, 0.01, 0.0))).id();
     app.finish();
     app.cleanup();
     for _ in 0..288 { app.update(); } // two seconds at 144 frames a second
-    let body = app.world().get::<Smoovement>(player).unwrap();
+    let body = app.world().get::<LegendaryMovement>(player).unwrap();
     let at = app.world().get::<Transform>(player).unwrap().translation;
     assert_eq!(body.player.state().name(), "ground");
     assert!((body.player.speed() - body.params.get("sprintSpeed").unwrap()).abs() < 1.0, "{}", body.player.speed());

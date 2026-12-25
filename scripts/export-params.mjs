@@ -78,5 +78,5 @@ ${all.map(([k]) => `            ${text(k)} => &mut self.${snake(k)},`).join('\n'
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('../params.json', import.meta.url), build());
-  writeFileSync(new URL('../rust/smoovement/src/params.rs', import.meta.url), buildRust());
+  writeFileSync(new URL('../rust/legendary-movement/src/params.rs', import.meta.url), buildRust());
 }

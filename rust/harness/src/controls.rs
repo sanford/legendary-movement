@@ -1,7 +1,7 @@
 //! Turns keyboard, mouse and gamepad into the per-tick input the movement expects.
 use eframe::egui::{Event, Key, PointerButton};
 use gilrs::{Axis, Button, Gamepad, Gilrs};
-use smoovement::{Input, Params};
+use legendary_movement::{Input, Params};
 use std::collections::HashSet;
 
 const MAX_PITCH: f64 = 89.0 * std::f64::consts::PI / 180.0;

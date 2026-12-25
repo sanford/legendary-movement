@@ -28,7 +28,7 @@ func run() -> void:
 		root.add_child(world)
 		for b in (data.practice if r.world is String else r.world):
 			Practice.add_brush(world, b)
-		var body := SmoovementBody.new()
+		var body := LegendaryMovementBody.new()
 		world.add_child(body)
 		body.global_position = Vector3(r.pos[0], r.pos[1], r.pos[2]) * M
 		body.reset()

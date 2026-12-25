@@ -1,5 +1,5 @@
 [package]
-name = "smoovement"
+name = "legendary-movement"
 description = "First-person movement inspired by Titanfall and Apex Legends: slides, wall runs, wall bounces, superglides and grapples. No dependencies, works with any engine"
 keywords = ["gamedev", "movement", "fps", "character-controller", "physics"]
 categories = ["game-development", "simulation"]

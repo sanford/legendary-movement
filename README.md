@@ -1,4 +1,4 @@
-# smoovement
+# Legendary Movement
 
 First-person movement inspired by Titanfall® 2 and Apex Legends™: the moves, the numbers, the timing and working code. Use it
 to make your own game feel better to move around in.
@@ -6,7 +6,7 @@ to make your own game feel better to move around in.
 This is our own interpretation, not a copy of either game. It is built from published values, community measurements and
 some guesswork, and it will differ from the real thing.
 
-**[Play the demo](https://sanford.github.io/smoovement/)** (needs a keyboard and mouse, or a gamepad)
+**[Play the demo](https://sanford.github.io/legendary-movement/)** (needs a keyboard and mouse, or a gamepad)
 
 ![A superglide in the practice world](docs/superglide.png)
 
@@ -19,7 +19,7 @@ some guesswork, and it will differ from the real thing.
 - **Practice world:** eight stations, live tuning, and feedback on your timing
 
 ```sh
-git clone https://github.com/sanford/smoovement && cd smoovement
+git clone https://github.com/sanford/legendary-movement && cd legendary-movement
 npm start   # http://localhost:5173, needs Node and a WebGL2 browser
 npm test
 ```
@@ -387,7 +387,7 @@ The same inputs always give the same result, which suits replays, ghosts, bots a
 ### Rust, C and other engines
 
 ```rust
-use smoovement::{practice, Input, Params, Player};
+use legendary_movement::{practice, Input, Params, Player};
 
 let world = practice::world(); // or implement `World` with your engine's collision
 let params = Params::preset("Titanfall-inspired, multiplayer").unwrap();
@@ -400,14 +400,14 @@ need a port at all:
 
 | You use | Do this |
 |---|---|
-| Godot 4.7+ | Build the add-on and use the `SmoovementBody` node. [Guide](engines/README.md#godot) |
-| Bevy with Rapier | Add `SmoovementPlugin`. [Guide](engines/README.md#bevy) |
-| Rust: Fyrox, macroquad, your own | `cargo add smoovement --git https://github.com/sanford/smoovement`, then implement one method. [Guide](rust/smoovement/README.md) |
+| Godot 4.7+ | Build the add-on and use the `LegendaryMovementBody` node. [Guide](engines/README.md#godot) |
+| Bevy with Rapier | Add `LegendaryMovementPlugin`. [Guide](engines/README.md#bevy) |
+| Rust: Fyrox, macroquad, your own | `cargo add legendary-movement --git https://github.com/sanford/legendary-movement`, then implement one method. [Guide](rust/legendary-movement/README.md) |
 | Unity, Unreal, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
 | The web | Use the JavaScript directly |
 | Anything else | Port it, using the steps below and [`conformance/`](conformance) |
 
-To try the native app: `cd rust && cargo run --release -p smoovement-harness`
+To try the native app: `cd rust && cargo run --release -p legendary-movement-harness`
 
 ### Porting to another engine
 
@@ -447,7 +447,7 @@ felt wrong. Small counts. For numbers, say how you measured them and tag them ho
 
 ## Trademarks
 
-smoovement is an independent fan project, inspired by these games. It is **not affiliated with, sponsored by or endorsed by Electronic Arts or
+Legendary Movement is an independent fan project, inspired by these games. It is **not affiliated with, sponsored by or endorsed by Electronic Arts or
 Respawn Entertainment**. It contains no code or assets from their games.
 
 Titanfall and Apex Legends are trademarks or registered trademarks of Electronic Arts Inc. and/or its affiliates. Respawn

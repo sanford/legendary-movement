@@ -1,6 +1,6 @@
 //! One practice session: the player, the camera and what the HUD shows. No window needed, so it can be tested.
-use smoovement::practice::{self, STATIONS};
-use smoovement::{forward_vec, right_vec, BrushWorld, EventKind, Input, Params, Player, State, Vec3, TICK};
+use legendary_movement::practice::{self, STATIONS};
+use legendary_movement::{forward_vec, right_vec, BrushWorld, EventKind, Input, Params, Player, State, Vec3, TICK};
 use std::collections::VecDeque;
 
 use crate::render::View;

@@ -1,14 +1,14 @@
-# smoovement in Rust
+# Legendary Movement in Rust
 
 | Folder | What it is |
 |---|---|
-| [`smoovement`](smoovement) | The library. No dependencies, no unsafe code. [Start here](smoovement/README.md) for Rust |
+| [`legendary-movement`](legendary-movement) | The library. No dependencies, no unsafe code. [Start here](legendary-movement/README.md) for Rust |
 | [`ffi`](ffi) | A C interface to it, for any engine that can load a library |
 | [`harness`](harness) | A native practice app for Windows, macOS and Linux, with live tuning |
 
 ```sh
 cargo test                                    # library and C interface
-cargo run --release -p smoovement-harness     # the app
+cargo run --release -p legendary-movement-harness     # the app
 ```
 
 ![The native practice app](../docs/native.png)
@@ -19,11 +19,11 @@ web demo has except sound.
 ## From C, C++, C# or GDExtension
 
 ```sh
-cargo build --release -p smoovement-ffi
+cargo build --release -p legendary-movement-ffi
 ```
 
-That gives you `libsmoovement.dylib`, `libsmoovement.so` or `smoovement.dll` (and a static library) in `target/release`. The
-whole interface is [`smoovement.h`](ffi/include/smoovement.h), and [`example.c`](ffi/include/example.c) is a working program.
+That gives you `liblegendary_movement.dylib`, `liblegendary_movement.so` or `legendary_movement.dll` (and a static library) in `target/release`. The
+whole interface is [`legendary_movement.h`](ffi/include/legendary_movement.h), and [`example.c`](ffi/include/example.c) is a working program.
 
 1. Create a player and parameters once: `sm_player_new`, `sm_params_new`.
 2. Write a trace callback that calls your engine's box sweep. Unity: `Physics.BoxCast`. Unreal: `SweepSingleByChannel`. Godot:
