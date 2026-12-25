@@ -16,7 +16,7 @@ const MAX_PITCH = 89 * Math.PI / 180;
 
 export class Input {
   constructor(canvas, getParams) {
-    Object.assign(this, { P: getParams, yaw: 0, pitch: 0, held: new Set(), padLayout: 'Default', padName: '', active: false, device: 'keys', padButtons: [] }); // device: 'keys' or 'pad', whichever was used last
+    Object.assign(this, { P: getParams, yaw: 0, pitch: 0, held: new Set(), padLayout: 'Default', padToggle: false, padName: '', active: false, device: 'keys', padButtons: [] }); // device: 'keys' or 'pad', whichever was used last
     this.reset();
     this.actionOf = Object.fromEntries(Object.entries(KEYS).flatMap(([a, codes]) => codes.map((c) => [c, a])));
 
@@ -84,7 +84,7 @@ export class Input {
   pollPad(dt) {
     const pad = [...(navigator.getGamepads?.() ?? [])].find((g) => g?.connected && g.mapping === 'standard');
     this.padName = pad?.id ?? '';
-    if (!pad) { this.padMove = [0, 0]; this.padLook = 0; this.device = 'keys'; return false; }
+    if (!pad) { this.padMove = [0, 0]; this.padCrouch = false; this.padLook = 0; this.device = 'keys'; return false; }
     const was = this.padButtons, now = pad.buttons.map((b) => b.pressed), hit = (i) => now[i] && !was[i];
     this.padButtons = now;
     if (now.some((down, i) => down && !was[i]) || pad.axes.slice(0, 4).some((v) => Math.abs(v) > 0.5)) this.device = 'pad';
@@ -98,7 +98,8 @@ export class Input {
     const [mx, my, mm] = stick(pad.axes[0], pad.axes[1]);
     this.padMove = [mx, my];
     if (hit(map.jump)) this.jump = true;
-    if (hit(map.crouch)) this.padCrouch = !this.padCrouch;     // toggle, as in the game's default
+    this.padCrouch = this.padToggle ? this.padCrouch !== hit(map.crouch) : now[map.crouch]; // held, like the keyboard, or a toggle as in the game's default
+    if (hit(map.crouch) && this.padCrouch) this.crouchTap = true;
     if (hit(map.grapple)) this.grapple = true;
     if (hit(10)) this.padSprint = true;
     if (mm < 0.3) this.padSprint = false;

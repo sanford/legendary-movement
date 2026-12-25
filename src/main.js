@@ -185,6 +185,7 @@ $('copy').onclick = copyTime;
 $('course').onclick = () => { startCourse(); play(); };
 $('own-rules').onchange = () => { if (race) startCourse(); };
 $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
+$('pad-toggle').onchange = (e) => { input.padToggle = e.target.checked; input.padCrouch = false; };
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
 addEventListener('keydown', (e) => {
   if (!input.active || e.repeat) return;

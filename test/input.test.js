@@ -26,8 +26,15 @@ test('Shift sprints instead when auto-sprint is off', () => {
   key('keydown', 'ShiftLeft'); const s = i.sample(); assert.ok(s.sprint && !s.crouch); key('keyup', 'ShiftLeft');
 });
 
+test("the controller's crouch is held, like the keyboard's, or a toggle if you ask for it", () => {
+  const i = make(), press = (down) => { buttons[1].pressed = down; i.pollPad(0.016); return i.sample().crouch; };
+  assert.deepEqual([press(true), press(true), press(false), press(false)], [true, true, false, false]);
+  i.padToggle = true;
+  assert.deepEqual([press(true), press(false), press(false), press(true), press(false)], [true, true, true, false, false]);
+});
+
 test("a crouch left on by the controller is cleared by the keyboard's crouch", () => {
-  const i = make();
+  const i = make(); i.padToggle = true;
   buttons[1].pressed = true; i.pollPad(0.016); buttons[1].pressed = false; i.pollPad(0.016);
   assert.equal(i.sample().crouch, true);
   key('keydown', 'KeyC'); i.sample(); key('keyup', 'KeyC');
