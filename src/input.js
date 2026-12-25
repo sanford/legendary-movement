@@ -3,8 +3,7 @@ import { emptyInput } from './movement.js';
 
 export const KEYS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  jump: ['Space'], crouch: ['KeyC'], shift: ['ShiftLeft', 'ShiftRight'], hold: ['ControlLeft'], // C and Shift turn crouch on and off, Ctrl holds it
-  grapple: ['KeyE', 'KeyQ'],
+  shift: ['ShiftLeft', 'ShiftRight'], jump: ['Space'], crouch: ['KeyC', 'ControlLeft'], grapple: ['KeyE', 'KeyQ'],
 };
 // Standard gamepad indices: 0 A, 1 B, 4 LB, 5 RB, 10 left stick click
 export const PADS = {
@@ -48,21 +47,15 @@ export class Input {
   reset() {
     this.held.clear();
     Object.assign(this, { jump: false, grapple: false, crouchTap: false, tapped: new Set(), wheelTap: false, wheelLast: false,
-      crouchOn: false, padSprint: false, padMove: [0, 0], padLook: 0, turnTime: 0 });
+      padCrouch: false, padSprint: false, padMove: [0, 0], padLook: 0, turnTime: 0 });
   }
 
   press(action, code) {
     this.held.add(code);
     if (action === 'jump') this.jump = true;
     else if (action === 'grapple') this.grapple = true;
-    else if (action === 'crouch' || (action === 'shift' && this.P().autoSprint)) this.toggleCrouch();
+    else if (action === 'crouch' || (action === 'shift' && this.P().autoSprint)) { this.crouchTap = true; this.padCrouch = false; } // the controller's crouch is a toggle: don't leave it on underneath
     else if (MOVES.includes(action)) this.tapped.add(action);
-  }
-
-  /** The keyboard and the controller share one toggle, so either can undo the other. */
-  toggleCrouch() {
-    this.crouchOn = !this.crouchOn;
-    if (this.crouchOn) this.crouchTap = true; // so two quick presses still count as one crouch
   }
 
   look(dYaw, dPitch) {
@@ -75,13 +68,17 @@ export class Input {
     if (this.device === 'pad') {
       if (action === 'move') return Math.hypot(...this.padMove) > 0;
       if (action === 'look') return this.padLook > 0;
-      return action === 'crouch' ? this.crouchOn : !!this.padButtons[PADS[this.padLayout][action]];
+      return action === 'crouch' ? this.padCrouch : !!this.padButtons[PADS[this.padLayout][action]];
     }
-    if (action === 'crouch') return this.crouchOn || this.down('hold');
     return !!KEYS[action] && (this.down(action) || (action === 'grapple' && this.held.has('Mouse')));
   }
 
-  down(action) { return KEYS[action].some((c) => this.held.has(c)); }
+  /** Shift crouches while sprinting is automatic, and sprints when it isn't. */
+  down(action) {
+    const held = (a) => KEYS[a].some((c) => this.held.has(c));
+    if (action === 'sprint') return !this.P().autoSprint && held('shift');
+    return held(action) || (action === 'crouch' && !!this.P().autoSprint && held('shift'));
+  }
 
   /** Once per rendered frame. Returns true if Start was pressed. */
   pollPad(dt) {
@@ -101,7 +98,7 @@ export class Input {
     const [mx, my, mm] = stick(pad.axes[0], pad.axes[1]);
     this.padMove = [mx, my];
     if (hit(map.jump)) this.jump = true;
-    if (hit(map.crouch)) this.toggleCrouch();     // toggle, as in the game's default
+    if (hit(map.crouch)) this.padCrouch = !this.padCrouch;     // toggle, as in the game's default
     if (hit(map.grapple)) this.grapple = true;
     if (hit(10)) this.padSprint = true;
     if (mm < 0.3) this.padSprint = false;
@@ -128,9 +125,8 @@ export class Input {
     if (!i.forward && !i.side) { i.side = this.padMove[0]; i.forward = -this.padMove[1]; }
     i.yaw = this.yaw; i.pitch = this.pitch;
     i.jumpPressed = this.jump; i.grapplePressed = this.grapple;
-    i.crouch = this.down('hold') || this.crouchTap || this.crouchOn;
-    i.sprint = this.down('shift') || this.padSprint;
-    if (this.jump) this.crouchOn = false; // jumping stands you up, or you couldn't take hold of the next wall
+    i.crouch = this.down('crouch') || this.crouchTap || this.padCrouch;
+    i.sprint = this.down('sprint') || this.padSprint;
     this.jump = this.grapple = this.wheelTap = this.crouchTap = false;
     this.wheelLast = wheel;
     this.tapped.clear();
