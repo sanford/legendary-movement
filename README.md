@@ -106,6 +106,8 @@ sideways part. That keeps direction changes crisp without eating momentum. From 
 
 ### Slide
 
+![A slide from sprint, with the speed boost](docs/clips/slide.webp)
+
 | | Value | Source |
 |---|---|---|
 | Speed needed to start / speed where it ends | 200 / 125 | recon |
@@ -119,6 +121,8 @@ sideways part. That keeps direction changes crisp without eating momentum. From 
 Landing while crouched starts a slide too. A slide from sprint lasts about 2 s and covers 490 hu (*simulated*).
 
 ### Jump and double jump
+
+![A jump, then a second jump in the air](docs/clips/double-jump.webp)
 
 | | Titanfall 2 | Apex | Source |
 |---|---|---|---|
@@ -141,6 +145,8 @@ full height by 0.75 s.
 
 ### Slidehop
 
+![A slide jump followed by hops on each landing](docs/clips/slidehop.webp)
+
 Slide, jump, keep holding crouch, and jump again on each landing. You spend almost no time on the ground, so almost
 nothing slows you down.
 
@@ -149,6 +155,8 @@ Sliding for longer before the jump gives more height. Holding only forward, slid
 (*simulated*). Add air strafing to go faster.
 
 ### Air strafe
+
+![Hopping while turning right and gaining speed](docs/clips/air-strafe.webp)
 
 Let go of forward, hold right and sweep the view right at a matching rate. Mirror it for left.
 
@@ -163,6 +171,8 @@ gains nothing. The 60 and 500 are recon. Raise the 60 for stronger strafing.
 
 ### Lurch and tap-strafe
 
+![A sharp right turn in the air from repeated forward taps](docs/clips/tap-strafe.webp)
+
 When a movement **key** goes down shortly after a jump, momentum bends toward the held direction.
 
 | | Value | Source |
@@ -175,6 +185,8 @@ At sprint speed, one sideways tap turns you 45° and costs 37 hu/s (*simulated*)
 usually with forward on the mouse wheel, to turn far more sharply. Analog sticks don't lurch.
 
 ### Wall run
+
+![A jump onto a wall, a run along it, and a wall jump off](docs/clips/wall-run.webp)
 
 | | Multiplayer | Campaign | Source |
 |---|---|---|---|
@@ -194,6 +206,8 @@ usually with forward on the mouse wheel, to turn far more sharply. Analog sticks
 
 ### Wall jump and wall kick
 
+![Three wall kicks between two facing walls](docs/clips/wall-kick.webp)
+
 A wall jump adds 205 outward and up to 80 in the input direction, and raises upward speed to 230 (game). Jumping while
 looking and pushing straight into the wall is much weaker.
 
@@ -212,6 +226,8 @@ stronger "crouch kick". That isn't modelled for wall runs here.
 
 ### Wall climb
 
+![A climb up a wall and over the top](docs/clips/climb.webp)
+
 Inspired by Apex. All recon.
 
 | | Value |
@@ -224,6 +240,8 @@ Inspired by Apex. All recon.
 | Grab the same wall again | only below the last grab. Walls 25.8° apart count as different |
 
 ### Wall bounce
+
+![A jump into a wall that bounces back onto a box](docs/clips/wall-bounce.webp)
 
 Inspired by Apex. What a jump off a climb does depends on how high your **feet** are above your last footing.
 
@@ -242,10 +260,14 @@ down with you. The 38 to 110 range is derived from measured bounce speeds of 350
 
 ### Mantle
 
+![A jump into a ledge and a pull up onto it](docs/clips/mantle.webp)
+
 Push forward into a ledge up to 60 hu above your feet (guess) and you are pulled onto it in 0.3 s (recon), leaving at
 sprint speed. In code, rise fully *before* moving across, or the body clips the ledge corner.
 
 ### Superglide
+
+![A mantle that launches into a fast jump](docs/clips/superglide.webp)
 
 1. Sprint into a mantle.
 2. In its last 0.15 s, press jump.
@@ -258,6 +280,8 @@ This timing is brutal. For players, consider allowing 3 or 4 ticks, and always s
 reports "same tick", "crouched before jumping", "3 ticks after jump" and "too early".
 
 ### Grapple
+
+![A grapple pull toward a hook, then a release](docs/clips/grapple.webp)
 
 | | Value | Source |
 |---|---|---|
