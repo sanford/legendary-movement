@@ -1,0 +1,97 @@
+// The speed course: a loop over a void. Seven sections, always turning right.
+//
+//   leg A runs toward -Z at x = 0, the first bend carries you round to leg B at x = 2R, which runs back toward +Z,
+//   and the last bend returns you to the start. It drops 400 down the launch ramp and climbs back up along leg B.
+import { World, box, ramp } from './world.js';
+
+const R = 800;          // radius of the racing line round both bends
+const WALL_R = R + 150; // the walls you run are on the outside
+const A = 0, B = 2 * R; // x of each leg
+const BEND_1 = -3900, BEND_2 = 1100; // z where each bend starts
+const LOW = -400, HIGH = -230;
+const RAD = Math.PI / 180;
+
+export const COURSE_VERSION = 1; // raise it whenever a change to the layout makes old times unfair
+
+/** A point on a bend: degrees travelled round it, distance from its centre. */
+const bend = (first, deg, r) => {
+  const a = deg * RAD;
+  return first ? [R - r * Math.cos(a), BEND_1 - r * Math.sin(a), Math.PI - a] : [R + r * Math.cos(a), BEND_2 + r * Math.sin(a), -a];
+};
+
+/** Pieces following a bend from one angle to another. */
+function arc(first, from, to, r, y, w, h, kind) {
+  const n = Math.ceil((to - from) / 5), step = (to - from) / n;
+  return Array.from({ length: n }, (_, i) => {
+    const [x, z, yaw] = bend(first, from + (i + 0.5) * step, r);
+    const piece = box(x, y, z, w, h, 2 * (r + w / 2) * Math.tan(step * RAD / 2) + 1, kind, yaw);
+    // Ends that meet the next piece, so they aren't drawn as edges. Faces 4 and 5 are a box's two ends.
+    piece.seams = [...(i > 0 ? [first ? 4 : 5] : []), ...(i < n - 1 ? [first ? 5 : 4] : [])];
+    return piece;
+  });
+}
+
+/** Direction of travel, offset to the left of the racing line, and rough distance along the track, at a point. */
+export function route([x, , z]) {
+  const round = (first) => {
+    const dx = first ? R - x : x - R, dz = first ? BEND_1 - z : z - BEND_2;
+    const a = Math.atan2(dz, dx);
+    return { yaw: (first ? 0 : -Math.PI) - a, left: Math.hypot(dx, dz) - R, deg: a / RAD, bend: first ? 1 : 2, along: a * R };
+  };
+  if (z < BEND_1) return round(true);
+  if (z > BEND_2) return round(false);
+  return x < R ? { yaw: 0, left: A - x, bend: 0, along: BEND_1 - z } : { yaw: -Math.PI, left: x - B, bend: 0, along: z - BEND_2 };
+}
+
+export function buildCourse() {
+  const slab = (x, top, z0, z1, w = 400, kind = 'floor') => box(x, top - 64, (z0 + z1) / 2, w, 64, Math.abs(z1 - z0), kind);
+  const b = [
+    // 1 Launch ramp: down to speed, then a jump
+    slab(A, 0, BEND_2, 0), box(A, 0, 150, 400, 0.5, 24, 'finish'),
+    box(A, LOW - 64, -320, 400, 64, 640, 'floor'), ramp(A, LOW, 0, -640, 400, -LOW), slab(A, LOW, -640, -1000),
+
+    // 2 Low gates: 56 of headroom, so stand and you stop. Then two hops
+    slab(A, LOW, -1250, -2850),
+    ...[-1650, -2100, -2550].flatMap((z) => [box(A, LOW + 56, z, 640, 364, 40, 'prop')]),
+    slab(A, LOW, -3100, -3350), slab(A, LOW, -3600, BEND_1),
+
+    // 3 Curved wall over the void, with one island halfway
+    ...arc(true, 4, 74, WALL_R, LOW - 150, 24, 600, 'wall'), ...arc(true, 79, 109, R - 20, LOW - 64, 360, 64, 'floor'), ...arc(true, 113, 176, WALL_R, LOW - 150, 24, 600, 'wall'),
+
+    // 4 Kick corridor: left, right, left. No wall reaches across alone
+    slab(B, LOW, BEND_1, -3500),
+    ...[[150, -3150], [-150, -2720], [150, -2290]].map(([side, z]) => box(B + side, LOW - 150, z, 24, 700, 520, 'wall')),
+    slab(B, LOW, -2100, -1650),
+
+    // 5 Fork: climb the block, or swing wide and take the ramp beside it
+    slab(B + 330, LOW, -2000, -1650, 300),
+    box(B, LOW, -1400, 360, HIGH - LOW, 500, 'climb'), slab(B + 330, LOW, -1650, -1150, 200), ramp(B + 330, LOW, -1150, -1650, 200, HIGH - LOW),
+    slab(B, HIGH, -1150, -750, 860),
+
+    // 6 Big gap: too wide to jump. Hook the beam
+    box(B, 330, -100, 600, 40, 60, 'hook'), slab(B, -60, 300, BEND_2),
+
+    // 7 Final curve, back up to the start
+    ...arc(false, 4, 74, WALL_R, -210, 24, 600, 'wall'), ...arc(false, 79, 109, R - 20, -104, 360, 64, 'floor'), ...arc(false, 113, 176, WALL_R, -190, 24, 600, 'wall'),
+  ];
+  const world = new World(b);
+  world.look = 'neon';
+  world.along = (p) => route(p).along;
+
+  // Each section starts at a gate: a line across the track. spawn is where a fall puts you, fallY is what counts as one.
+  const leg = (name, x, y, z, spawnZ, fallY) => ({ name, at: [x, y, z], yaw: x === A ? 0 : -Math.PI, half: 450, spawn: [x, y + 1, spawnZ], fallY });
+  world.course = {
+    version: COURSE_VERSION,
+    start: { pos: [A, 1, 700], yaw: 0 },
+    sections: [
+      leg('Launch ramp', A, 0, 150, 200, LOW - 250),
+      leg('Low gates', A, LOW, -1270, -1300, LOW - 250),
+      leg('Curved wall', A, LOW, -3620, -3650, LOW - 350),
+      leg('Kick corridor', B, LOW, -3880, -3850, LOW - 350),
+      leg('Fork', B, LOW, -2080, -2050, LOW - 250),
+      leg('Big gap', B, HIGH, -1130, -1100, HIGH - 350),
+      leg('Final curve', B, -60, 320, 350, -400),
+    ],
+  };
+  return world;
+}

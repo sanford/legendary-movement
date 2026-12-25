@@ -1,6 +1,8 @@
-import { HU_TO_KMH, TICK } from './params.js';
+import { HU_TO_KMH, SPEC, TICK, applyPreset } from './params.js';
 import { add, len2, norm } from './world.js';
 import { buildLevel } from './level.js';
+import { buildCourse } from './course.js';
+import { createRace, updateRace } from './race.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
 import { Renderer } from './render.js';
@@ -8,13 +10,19 @@ import { Sound } from './audio.js';
 import { buildPanel, loadParams } from './panel.js';
 
 const $ = (id) => document.getElementById(id);
-const P = loadParams();
-const world = buildLevel();
+const tuned = loadParams(); // the panel's values
+const practice = buildLevel(), course = buildCourse();
+let world = practice, race = null; // race: set while you're on the speed course
+
+// The course has one set of rules, so times mean something. Look and sound settings are always yours.
+const RULES = applyPreset('Forgiving'), PERSONAL = Object.keys(SPEC).filter((k) => ['Look', 'Harness'].includes(SPEC[k].group) && k !== 'timeScale');
+let P = tuned;
+const pickRules = () => { P = race && !$('own-rules').checked ? { ...RULES, ...Object.fromEntries(PERSONAL.map((k) => [k, tuned[k]])) } : tuned; };
 const canvas = $('view');
 const renderer = new Renderer(canvas, world);
 const input = new Input(canvas, () => P);
 const sound = new Sound();
-buildPanel($('panel'), P);
+buildPanel($('panel'), tuned);
 
 let player, prev, station = 0, accumulator = 0, last = performance.now();
 let trail = [], showTrail = true, peak = 0;
@@ -23,16 +31,59 @@ const HISTORY = 480;
 const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0 };
 const run = { startTick: null, best: null };
 
-function respawn(i = station) {
-  station = i;
-  const st = world.stations[i];
+/** Put the player somewhere, standing still. */
+function place(st) {
   player = createPlayer(st.pos);
   prev = [...player.pos];
   input.reset(); input.yaw = st.yaw; input.pitch = 0;
   Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0 });
-  trail = []; history.length = 0; peak = 0; run.startTick = null;
-  $('station').textContent = `${i + 1}  ${st.name}`;
+  trail = [];
+}
+
+function setWorld(next) {
+  if (world === next) return;
+  world = next;
+  renderer.setWorld(world);
+  document.body.classList.toggle('neon', world.look === 'neon');
+}
+
+/** Go to a practice station. */
+function respawn(i = station) {
+  station = i; race = null;
+  setWorld(practice); pickRules();
+  place(practice.stations[i]);
+  history.length = 0; peak = 0; run.startTick = null;
+  $('station').textContent = `${i + 1}  ${practice.stations[i].name}`;
   $('timer').textContent = '';
+}
+
+/** Start the speed course from the beginning. */
+function startCourse() {
+  setWorld(course);
+  race = createRace(course.course);
+  pickRules();
+  place(course.course.start);
+  history.length = 0; peak = 0;
+  $('station').textContent = 'Speed course';
+  $('timer').textContent = lapTimes.best ? `best ${lapTimes.best.toFixed(2)}` : '';
+}
+const restart = () => (race ? startCourse() : respawn());
+
+const lapTimes = { best: null, last: '' }; // this visit only
+function courseEvents(from) {
+  for (const e of updateRace(race, from, player)) {
+    if (e.type === 'start') lapTimes.last = '';
+    if (e.type === 'lap') {
+      const gap = lapTimes.best === null ? '' : `  ${e.time < lapTimes.best ? '' : '+'}${(e.time - lapTimes.best).toFixed(2)}`;
+      lapTimes.last = `Last lap ${e.time.toFixed(2)}${gap}`;
+      if (lapTimes.best === null || e.time < lapTimes.best) lapTimes.best = e.time;
+      console.info(`Lap ${e.lap}: ${e.time.toFixed(2)} s, ${e.falls} falls, sections ${e.splits.map((t) => t.toFixed(2)).join(' ')}`);
+    }
+    if (e.type === 'fall') { place(e.spawn); return; }
+  }
+  const at = race.course.sections[race.section];
+  $('station').textContent = at ? `${race.section + 1}/${race.course.sections.length}  ${at.name}` : 'Speed course: the clock starts at the green line';
+  $('timer').textContent = [at && race.time.toFixed(2), lapTimes.last, lapTimes.best && `Best ${lapTimes.best.toFixed(2)}`].filter(Boolean).join('   ');
 }
 
 // ------------------------------------------------------------ pause / play
@@ -58,11 +109,14 @@ $('stations').append(...world.stations.map((s, i) => {
   b.onclick = () => { respawn(i); play(); };
   return b;
 }));
+$('course').onclick = () => { startCourse(); play(); };
+$('own-rules').onchange = () => { if (race) startCourse(); };
 $('layout').append(...Object.keys(PADS).map((n) => new Option(n, n)));
 $('layout').onchange = (e) => { input.padLayout = e.target.value; };
 addEventListener('keydown', (e) => {
   if (!input.active || e.repeat) return;
-  if (e.code === 'KeyR') respawn();
+  if (e.code === 'KeyR') restart();
+  else if (e.code === 'Digit0') startCourse();
   else if (e.code === 'KeyT') showTrail = !showTrail;
   else if (/^Digit[1-8]$/.test(e.code)) respawn(+e.code.at(-1) - 1);
 });
@@ -96,7 +150,7 @@ function report(e) {
 }
 
 function courseTimer() {
-  const c = world.course, [x, , z] = player.pos;
+  const c = practice.course, [x, , z] = player.pos;
   if (station !== 6 || Math.abs(x - c.x) > 600) return;
   if (run.startTick === null && z < c.startZ && z > c.finishZ) run.startTick = player.tick;
   if (run.startTick === null || run.startTick < 0) return;
@@ -120,13 +174,16 @@ function simulate() {
   history.push({ speed, mark });
   if (history.length > HISTORY) history.shift();
   trail.push({ p: add(player.pos, [0, 2, 0]), speed });
-  if (trail.length > 1500) trail.shift();
+  if (trail.length > (race ? 3600 : 1500)) trail.shift(); // on the course, long enough to meet your last lap
+  if (race) return courseEvents(prev);
   courseTimer();
   if (player.pos[1] < world.killY) respawn();
 }
 
 const heat = (speed) => { const t = Math.min(1, speed / 900); return [0.15 + 0.8 * t, 0.35 + 0.15 * t - 0.2 * t * t, 0.75 - 0.65 * t]; };
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)'); // then the lights stay still
+let glowTime = 0;
 function render(alpha, dt) {
   const pos = prev.map((v, i) => v + (player.pos[i] - v) * alpha);
   const ease = (rate) => 1 - Math.exp(-rate * dt);
@@ -157,16 +214,26 @@ function render(alpha, dt) {
   const r = rightVec(input.yaw), sideways = r[0] * cam.tiltNormal[0] + r[2] * cam.tiltNormal[2];
   const up = norm(add([0, 1, 0], r, Math.tan(cam.tilt * sideways)));
 
-  const lines = [];
-  if (showTrail) for (let i = 1; i < trail.length - 6; i++)
+  const lines = [], ribbon = [];
+  if (showTrail && race) { // a low wall of light, fading with age
+    const quad = (a, b, k) => {
+      const c = [0.1 + 0.2 * k, 0.75 * k + 0.1, 0.9 * k + 0.1], hi = [0, 9, 0], v = (p) => ribbon.push(p[0], p[1], p[2], c[0], c[1], c[2]);
+      const a2 = add(a, hi), b2 = add(b, hi);
+      v(a); v(b); v(b2); v(a); v(b2); v(a2);
+    };
+    // Counted from a fixed tick, so the pieces don't crawl as old ones drop off.
+    for (let i = 4 - player.tick % 4 + 4; i < trail.length - 10; i += 4) quad(trail[i - 4].p, trail[i].p, 0.25 + 0.75 * i / trail.length);
+  } else if (showTrail) for (let i = 1; i < trail.length - 6; i++)
     lines.push(...trail[i - 1].p, ...heat(trail[i - 1].speed), ...trail[i].p, ...heat(trail[i].speed));
   const g = player.grapple;
   if (g) {
     const from = add(add(eye, r, -14), up, -16);
     const k = g.attachTick != null ? 1 : Math.min(1, (player.tick - g.startTick + alpha) / Math.max(1, g.travel));
-    lines.push(...from, 0.1, 0.1, 0.12, ...from.map((v, i) => v + (g.point[i] - v) * k), 0.1, 0.1, 0.12);
+    const c = race ? [0.7, 1, 0.4] : [0.1, 0.1, 0.12];
+    lines.push(...from, ...c, ...from.map((v, i) => v + (g.point[i] - v) * k), ...c);
   }
-  renderer.draw(eye, forward, up, P.fov * cam.fov, lines);
+  if (!calm.matches) glowTime += dt;
+  renderer.draw(eye, forward, up, P.fov * cam.fov, lines, { time: glowTime, speed: Math.min(1, len2(player.vel) / 900), ribbon });
 }
 
 const graph = $('graph'), ctx = graph.getContext('2d');
@@ -204,6 +271,7 @@ function hud() {
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  pickRules(); // the panel may have changed
   if (input.pollPad(dt)) { if (input.active) { document.exitPointerLock(); setActive(false); } else setActive(true); }
   $('pad').textContent = input.padName ? `Gamepad: ${input.padName}. Start plays and pauses.` : 'No gamepad detected. Press any button on it to wake it.';
   if (input.active) {
@@ -215,8 +283,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-respawn(0);
+if (location.hash === '#course') startCourse(); else respawn(0);
 setActive(false);
 // For scripting runs from the console: harness.tick(input => …) etc.
-window.harness = { P, world, input, get player() { return player; }, respawn, setActive, simulate };
+window.harness = { P: tuned, input, get world() { return world; }, get race() { return race; }, get player() { return player; }, respawn, startCourse, restart, setActive, simulate };
 requestAnimationFrame(frame);

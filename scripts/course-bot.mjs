@@ -1,0 +1,79 @@
+// Scripted players for the speed course, used by the tests and for tuning.
+import { route } from '../src/course.js';
+import { createPlayer, emptyInput, step } from '../src/movement.js';
+import { applyPreset } from '../src/params.js';
+import { createRace, updateRace } from '../src/race.js';
+import { len2 } from '../src/world.js';
+
+/** The careful line: no slidehops, every wall, the long way at the fork. `without` switches moves off. */
+export function safeBot(world, { without = [] } = {}) {
+  const can = (m) => !without.includes(m);
+  let air = 0;
+  return (s, race) => {
+    const [x, y, z] = s.pos, r = route(s.pos), onB = x > 800;
+    const i = { ...emptyInput(), forward: 1 };
+    air = s.grounded || s.wall ? 0 : air + 1;
+    let want = 0; // offset to aim for, to the left
+    const near = (edge) => { const d = onB ? edge - z : z - edge; return d > -4 && d < 24; }; // about to run out of floor
+
+    if (s.grapple) {
+      i.yaw = r.yaw; i.pitch = 0.2;
+      i.jumpPressed = s.grapple.attachTick !== null && z > -420;
+      return i;
+    }
+    if (r.bend) {
+      const last = r.deg > 90 ? 180 : 71; // hop to the island, but just run off the end of the bend
+      if (s.wall) { i.yaw = r.yaw; i.jumpPressed = r.deg > last; return i; }
+      want = s.grounded ? 0 : r.deg < last - 3 && can('wall run') ? 200 : 0;
+      i.jumpPressed = s.grounded && r.deg > 106.5 && r.deg < 112;
+    } else if (!onB) {
+      i.crouch = can('crouch') && [-1650, -2100, -2550].some((g) => z < g + 130 && z > g - 50);
+      i.jumpPressed = s.grounded && [-1000, -2850, -3350, -3900].some(near);
+      if (z < -3870) want = 200;
+    } else if (z > -3500 && z < -2100) { // corridor
+      const wall = z < -2930 ? 0 : z < -2500 ? 1 : 2, end = [-2930, -2500, -2150][wall];
+      want = [200, -200, 200][wall];
+      if (s.wall) {
+        i.yaw = r.yaw;
+        i.jumpPressed = can('wall kick') && z > end - 30;
+        return i;
+      }
+      if (z > -2180) want = 0;
+    } else {
+      i.jumpPressed = s.grounded && [-3500, -750, 1100].some(near);
+      if (z > -2100 && z < -1150) want = 330;
+      if (z < -3400 && z > -3560) want = 60;
+      if (!s.grounded && z > -750 && z < -300 && can('grapple')) {
+        i.yaw = Math.atan2(-(1600 - x), -(-100 - z)); i.pitch = Math.atan2(350 - y - 60, Math.hypot(1600 - x, -100 - z));
+        i.grapplePressed = air > 8;
+        return i;
+      }
+      if (z > 1070) want = 200;
+    }
+    i.yaw = r.yaw + Math.atan((want - r.left) / 160);
+    // Save the double jump until it's clear that nothing is underneath.
+    if (!s.grounded && air > 5 && s.vel[1] < -150 && s.airJumps && (can('wall kick') || s.tick > s.wallCoyoteUntil)) {
+      const ahead = [x + s.vel[0] * 0.25, y, z + s.vel[2] * 0.25];
+      i.jumpPressed = world.trace(ahead, [ahead[0], y - 420, ahead[2]]).fraction === 1;
+    }
+    return i;
+  };
+}
+
+/** Play the course. Stops after `laps`, after `seconds`, or at the first fall if `stopOnFall`. */
+export function playCourse(world, bot, { laps = 1, seconds = 90, preset = 'Forgiving', stopOnFall = false, from, onTick } = {}) {
+  const P = applyPreset(preset), race = createRace(world.course), events = [];
+  let s = createPlayer((from ?? world.course.start).pos);
+  if (from) race.section = from.section;
+  for (let t = 0; t < seconds * 60; t++) {
+    const prev = [...s.pos];
+    step(s, bot(s, race), P, world);
+    onTick?.(s, race);
+    for (const e of updateRace(race, prev, s)) {
+      events.push({ ...e, tick: t, at: s.pos.map(Math.round), speed: Math.round(len2(s.vel)) });
+      if (e.type === 'fall') { if (stopOnFall) return { events, race, s }; s = createPlayer(e.spawn.pos); }
+    }
+    if (race.lap >= laps) break;
+  }
+  return { events, race, s };
+}
