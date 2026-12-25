@@ -2,7 +2,7 @@
 //
 //   leg A runs toward -Z at x = 0, the first bend carries you round to leg B at x = 2R, which runs back toward +Z,
 //   and the last bend returns you to the start. It drops 400 down the launch ramp and climbs back up along leg B.
-import { World, box, ramp } from './world.js';
+import { World, box, hood, ramp } from './world.js';
 
 const R = 800;          // radius of the racing line round both bends
 const WALL_R = R + 150; // the walls you run are on the outside
@@ -10,6 +10,7 @@ const A = 0, B = 2 * R; // x of each leg
 const BEND_1 = -3900, BEND_2 = 1100; // z where each bend starts
 const LOW = -400, HIGH = -230;
 const BEAM = [B, 60, -300]; // the grapple across the big gap
+const HOOD = 300;       // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
 
 export const COURSE_VERSION = 1; // raise it whenever a change to the layout makes old times unfair
@@ -51,9 +52,13 @@ export function buildCourse() {
     slab(A, 0, BEND_2, 0), box(A, 0, 150, 400, 0.5, 24, 'finish'),
     box(A, LOW - 64, -320, 400, 64, 640, 'floor'), ramp(A, LOW, 0, -640, 400, -LOW), slab(A, LOW, -640, -1000),
 
-    // 2 Low gates: 56 of headroom, so stand and you stop. Then two hops
+    // 2 Low gates: 56 of headroom, so stand and you stop. Then two hops.
+    // Each has a sloped hood, so a jump that comes in high is guided down into a slide rather than stopped dead
     slab(A, LOW, -1250, -2850),
-    ...[-1650, -2100, -2550].flatMap((z) => [box(A, LOW + 56, z, 640, 364, 40, 'prop')]),
+    ...[-1650, -2100, -2550].flatMap((z) => [
+      box(A, LOW + 56, z, 640, 364, 40, 'prop'),
+      hood(A, LOW + 56, z + 20 + HOOD, z + 20, 640, 144), box(A, LOW + 200, z + 20 + HOOD / 2, 640, 220, HOOD, 'prop'),
+    ]),
     slab(A, LOW, -3100, -3350), slab(A, LOW, -3600, BEND_1),
 
     // 3 Curved wall over the void, with one island halfway
@@ -88,7 +93,7 @@ export function buildCourse() {
     start: { pos: [A, 1, 700], yaw: 0 },
     sections: [
       leg('Launch ramp', A, 0, 150, 200, LOW - 250, 'Crouch to slide down the ramp, then jump the gap'),
-      leg('Low gates', A, LOW, -1270, -1300, LOW - 250, 'Hold crouch to slide under the gates'),
+      leg('Low gates', A, LOW, -1270, -1300, LOW - 250, 'Slide under the gates. Jump first and hold crouch before you land: the slide boosts you'),
       leg('Curved wall', A, LOW, -3620, -3650, LOW - 350, 'Jump at the wall and hold forward. It carries you to the island'),
       leg('Kick corridor', B, LOW, -3880, -3850, LOW - 350, 'Run along a wall, then jump across to the next'),
       leg('Fork', B, LOW, -2080, -2050, LOW - 250, 'Look at the block and climb it, or take the ramp on the left'),

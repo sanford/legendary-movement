@@ -99,7 +99,10 @@ Worked out from those, not published:
 - A superglide is a slide boost plus a full jump with no ground friction. Holstered, that predicts
   sqrt(460² + 285²) = 541, against a measured value of about 540. Unholstered it caps at 400 horizontally.
 
-Not modelled: weapon holstering, mantle hang and cancel, Mantle Boost, and Apex's separate air-slide thresholds.
+Not modelled: weapon holstering, mantle hang and cancel, and Mantle Boost.
+
+A slide from the ground needs 200 hu/s. Landing crouched needs only 90, if you fall faster than 200, and gets the same boost
+([slide page]).
 
 ## Field of view
 
@@ -128,6 +131,7 @@ Independent research, not affiliated with or endorsed by Electronic Arts or Resp
 [player's guide]: https://jeebsy.tumblr.com/post/616620840598093824/titanfall-advanced-movement-guide/amp
 [climbing]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EClimb%20Fundamentals%3EClimb%20Fundamentals
 [wall bounce]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EWallbounce%3EWallbounce%20article
+[slide page]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3ESlide%3EFundamental%20Slide%20Tech%20Article
 [superglide]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3ESuperglide%3ESuperglide%20article
 [jump and fatigue]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3EGround%3EFundamental%20Ground%20Movement%20article
 [forum thread]: https://mouse-sensitivity.com/forums/topic/5037-apex-legends/page/3

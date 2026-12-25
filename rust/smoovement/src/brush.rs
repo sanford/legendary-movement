@@ -85,6 +85,25 @@ impl Brush {
             face([-1.0, 0.0, 0.0], &[[l, y, z_high], [l, y, z_low], [l, t, z_high]]),
         ], kind)
     }
+
+    /// Wedge with a sloped underside, `width` wide and centred on `x`: at `y` where it meets `z_low`, rising to
+    /// `y + height` at `z_high`. The top is flat. Put it over a low gap to guide players under.
+    pub fn hood(x: f64, y: f64, z_high: f64, z_low: f64, width: f64, height: f64, kind: Kind) -> Self {
+        let (l, r, run, t) = (x - width / 2.0, x + width / 2.0, z_low - z_high, y + height);
+        let dir = if run < 0.0 { -1.0 } else { 1.0 };
+        let face = |normal, points: &[Vec3]| {
+            let mut points = points.to_vec();
+            if run < 0.0 { points.reverse(); } // keep corners in the same order seen from outside
+            Face { normal, points }
+        };
+        Self::new(vec![
+            face(norm([0.0, -run.abs(), -height * dir]), &[[l, t, z_high], [r, t, z_high], [r, y, z_low], [l, y, z_low]]),
+            face([0.0, 1.0, 0.0], &[[l, t, z_low], [r, t, z_low], [r, t, z_high], [l, t, z_high]]),
+            face([0.0, 0.0, dir], &[[l, y, z_low], [r, y, z_low], [r, t, z_low], [l, t, z_low]]),
+            face([1.0, 0.0, 0.0], &[[r, y, z_low], [r, t, z_high], [r, t, z_low]]),
+            face([-1.0, 0.0, 0.0], &[[l, y, z_low], [l, t, z_low], [l, t, z_high]]),
+        ], kind)
+    }
 }
 
 /// A [`World`] made of [`Brush`]es. Checks every brush, which is fine for a few hundred.

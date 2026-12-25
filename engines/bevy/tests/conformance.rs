@@ -19,8 +19,9 @@ fn collider(b: &Value) -> (Collider, Transform) {
         let place = Transform::from_translation(to_bevy([n(1), n(2) + n(5) / 2.0, n(3)])).with_rotation(Quat::from_rotation_y(n(7) as f32));
         return (Collider::cuboid(half.x, half.y, half.z), place);
     }
+    let third = if b[0] == "ramp" { [n(2), n(3)] } else { [n(2) + n(6), n(4)] }; // or a hood
     let points: Vec<Vec3> = [n(1) - n(5) / 2.0, n(1) + n(5) / 2.0].iter()
-        .flat_map(|&x| [[x, n(2), n(3)], [x, n(2), n(4)], [x, n(2) + n(6), n(3)]]).map(to_bevy).collect();
+        .flat_map(|&x| [[x, third[0], third[1]], [x, n(2), n(4)], [x, n(2) + n(6), n(3)]]).map(to_bevy).collect();
     (Collider::convex_hull(&points).unwrap(), Transform::IDENTITY)
 }
 

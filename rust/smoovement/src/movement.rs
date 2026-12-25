@@ -427,15 +427,17 @@ impl Player {
         if c.input.crouch {
             let pressed = !self.ducked;
             self.ducked = true;
-            if pressed && self.grounded { self.start_slide(c.p); }
+            if pressed && self.grounded { self.start_slide(c.p, 0.0); }
         } else if self.ducked && !self.sliding && !c.world.trace(self.pos, self.pos, &Hull::STANDING).start_solid {
             self.ducked = false;
         }
     }
 
-    fn start_slide(&mut self, p: &Params) {
+    /// `fall`: how fast you landed, or 0 on the ground. Landing crouched from a jump needs far less speed.
+    fn start_slide(&mut self, p: &Params, fall: f64) {
         let speed = len2(self.vel);
-        if self.sliding || speed < p.slide_start_speed { return; }
+        let needed = if fall > p.slide_air_fall { p.slide_air_speed.min(p.slide_start_speed) } else { p.slide_start_speed };
+        if self.sliding || speed < needed { return; }
         self.sliding = true;
         let mut boost = 0.0;
         if self.tick >= self.slide_ready_tick && speed > 0.0 {
@@ -617,7 +619,16 @@ impl Player {
             }
             if c.input.lurch { self.lurch(c); }
         }
-        self.slide_move(c, |s, n| if s.try_mantle(c, n) || s.try_climb(c, n) || s.try_wall_run(c, n) { Hit::Stop } else { Hit::Slide });
+        self.slide_move(c, |s, n| if s.try_mantle(c, n) || s.try_climb(c, n) || s.try_wall_run(c, n) { Hit::Stop } else if s.duck_under(n) { Hit::Turned } else { Hit::Slide });
+    }
+
+    /// A ceiling that slopes down ahead of you steers you under it. Your speed over the ground is kept, not clipped.
+    fn duck_under(&mut self, n: Vec3) -> bool {
+        if n[1] > -GROUND_NORMAL || n[1] < -0.999 { return false; } // too steep to follow, or flat
+        let down = -(self.vel[0] * n[0] + self.vel[2] * n[2]) / n[1];
+        if down >= 0.0 || down >= self.vel[1] { return false; }
+        self.vel[1] = down;
+        true
     }
 
     fn lurch<W: ?Sized>(&mut self, c: &Ctx<W>) {
@@ -648,7 +659,7 @@ impl Player {
                 self.wall_coyote_until = -1;
                 self.vel[1] = 0.0;
                 self.emit(EventKind::Land { fall_speed });
-                if self.ducked { self.start_slide(p); }
+                if self.ducked { self.start_slide(p, fall_speed); }
             }
         } else {
             if was_grounded && self.grounded { // ran off an edge

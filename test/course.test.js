@@ -131,3 +131,18 @@ test('the big gap has a slow way round without the grapple, and the grapple beat
   assert.ok(slow - fast >= 0.3, `grapple ${fast.toFixed(2)} s, blocks ${slow.toFixed(2)} s`);
   console.log(`# big gap: grapple ${fast.toFixed(2)} s, blocks ${slow.toFixed(2)} s`);
 });
+
+test('at every low gate, jumping in with crouch held keeps your speed and earns the slide boost', () => {
+  const P = applyPreset('Forgiving');
+  for (const gate of [-1650, -2100, -2550]) for (let from = 360; from >= 150; from -= 30) for (const late of [3, 12]) {
+    const s = createPlayer([0, -399, gate + from + 20]); s.vel = [0, 0, -260];
+    let air = 0, boost = 0, slowest = 1e9;
+    for (let i = 0; i < 160 && s.pos[2] > gate - 60; i++) {
+      if (air) air++; else if (s.grounded && s.pos[2] < gate + from) air = 1;
+      step(s, { ...emptyInput(), forward: 1, jumpPressed: air === 1, crouch: air > late }, P, world);
+      for (const e of s.events) if (e.type === 'slide') boost = e.boost;
+      slowest = Math.min(slowest, len2(s.vel));
+    }
+    assert.ok(s.pos[2] < gate - 55 && boost > 100 && slowest > 240, `gate ${gate}, from ${from}, crouch after ${late}: z ${s.pos[2].toFixed(0)}, boost ${boost}, slowest ${slowest.toFixed(0)}`);
+  }
+});

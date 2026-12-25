@@ -15,6 +15,7 @@ fn brush(v: &Value) -> Brush {
     match a[0].as_str().unwrap() {
         "box" => Brush::turned_block([n(1), n(2), n(3)], [n(4), n(5), n(6)], n(7), kind),
         "ramp" => Brush::ramp(n(1), n(2), n(3), n(4), n(5), n(6), kind),
+        "hood" => Brush::hood(n(1), n(2), n(3), n(4), n(5), n(6), kind),
         s => panic!("unknown shape {s}"),
     }
 }

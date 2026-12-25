@@ -53,6 +53,19 @@ export function ramp(x, y, zHigh, zLow, w, h, kind = 'ramp') {
   ], kind, ['ramp', x, y, zHigh, zLow, w, h]);
 }
 
+/** A wedge with a sloped underside: at height y where it meets zLow, rising to y + h at zHigh. The top is flat. */
+export function hood(x, y, zHigh, zLow, w, h, kind = 'prop') {
+  const l = x - w / 2, r = x + w / 2, run = zLow - zHigh, t = y + h, sgn = Math.sign(run);
+  const turn = (pts) => (sgn > 0 ? pts : [...pts].reverse()); // keep corners in the same order seen from outside
+  return brush([
+    { n: norm([0, -Math.abs(run), -h * sgn]), pts: turn([[l, t, zHigh], [r, t, zHigh], [r, y, zLow], [l, y, zLow]]) },
+    { n: [0, 1, 0], pts: turn([[l, t, zLow], [r, t, zLow], [r, t, zHigh], [l, t, zHigh]]) },
+    { n: [0, 0, sgn], pts: turn([[l, y, zLow], [r, y, zLow], [r, t, zLow], [l, t, zLow]]) },
+    { n: [1, 0, 0], pts: turn([[r, y, zLow], [r, t, zHigh], [r, t, zLow]]) },
+    { n: [-1, 0, 0], pts: turn([[l, y, zLow], [l, t, zLow], [l, t, zHigh]]) },
+  ], kind, ['hood', x, y, zHigh, zLow, w, h]);
+}
+
 export class World {
   constructor(brushes) { this.brushes = brushes; }
 

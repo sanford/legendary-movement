@@ -16,11 +16,12 @@ static func add_brush(parent: Node, b: Array, visible := false) -> void:
 		shape.shape = box
 		body.position = Vector3(b[1], b[2] + b[5] / 2.0, b[3]) * M
 		body.rotation.y = b[7]
-	else: # ramp: x, y, zHigh, zLow, width, height
+	else: # ramp or hood: x, y, zHigh, zLow, width, height
 		var hull := ConvexPolygonShape3D.new()
 		var pts := PackedVector3Array()
 		for x in [b[1] - b[5] / 2.0, b[1] + b[5] / 2.0]:
-			pts.append_array([Vector3(x, b[2], b[3]) * M, Vector3(x, b[2], b[4]) * M, Vector3(x, b[2] + b[6], b[3]) * M])
+			var third := Vector3(x, b[2], b[3]) if b[0] == "ramp" else Vector3(x, b[2] + b[6], b[4])
+			pts.append_array([third * M, Vector3(x, b[2], b[4]) * M, Vector3(x, b[2] + b[6], b[3]) * M])
 		hull.points = pts
 		shape.shape = hull
 	body.add_child(shape)

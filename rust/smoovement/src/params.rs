@@ -60,6 +60,10 @@ pub struct Params {
     pub lurch_zero_at: f64,
     /// Min start speed (recon)
     pub slide_start_speed: f64,
+    /// Min start speed, landing. Hold crouch before you land from a jump (recon)
+    pub slide_air_speed: f64,
+    /// Fall speed that counts as landing (recon)
+    pub slide_air_fall: f64,
     /// Ends below (recon)
     pub slide_stop_speed: f64,
     /// Boost (recon)
@@ -240,7 +244,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 115] = [
+pub const SPECS: [Spec; 117] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -269,6 +273,8 @@ pub const SPECS: [Spec; 115] = [
     Spec { name: "lurchFullUntil", group: "Lurch", label: "Full strength until", default: 0.2, min: 0.0, max: 2.0, step: 0.05, source: Source::Recon, note: "" },
     Spec { name: "lurchZeroAt", group: "Lurch", label: "Fades out by", default: 0.5, min: 0.05, max: 3.0, step: 0.05, source: Source::Recon, note: "" },
     Spec { name: "slideStartSpeed", group: "Slide", label: "Min start speed", default: 200.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Recon, note: "" },
+    Spec { name: "slideAirSpeed", group: "Slide", label: "Min start speed, landing", default: 90.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Recon, note: "Hold crouch before you land from a jump" },
+    Spec { name: "slideAirFall", group: "Slide", label: "Fall speed that counts as landing", default: 200.0, min: 0.0, max: 800.0, step: 10.0, source: Source::Recon, note: "" },
     Spec { name: "slideStopSpeed", group: "Slide", label: "Ends below", default: 125.0, min: 0.0, max: 400.0, step: 5.0, source: Source::Recon, note: "" },
     Spec { name: "slideBoost", group: "Slide", label: "Boost", default: 150.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Recon, note: "" },
     Spec { name: "slideBoostCap", group: "Slide", label: "Boost cap", default: 400.0, min: 0.0, max: 1200.0, step: 10.0, source: Source::Recon, note: "The boost never lifts you past this" },
@@ -389,6 +395,8 @@ impl Default for Params {
             lurch_full_until: 0.2,
             lurch_zero_at: 0.5,
             slide_start_speed: 200.0,
+            slide_air_speed: 90.0,
+            slide_air_fall: 200.0,
             slide_stop_speed: 125.0,
             slide_boost: 150.0,
             slide_boost_cap: 400.0,
@@ -525,6 +533,8 @@ impl Params {
             "lurchFullUntil" => self.lurch_full_until,
             "lurchZeroAt" => self.lurch_zero_at,
             "slideStartSpeed" => self.slide_start_speed,
+            "slideAirSpeed" => self.slide_air_speed,
+            "slideAirFall" => self.slide_air_fall,
             "slideStopSpeed" => self.slide_stop_speed,
             "slideBoost" => self.slide_boost,
             "slideBoostCap" => self.slide_boost_cap,
@@ -647,6 +657,8 @@ impl Params {
             "lurchFullUntil" => &mut self.lurch_full_until,
             "lurchZeroAt" => &mut self.lurch_zero_at,
             "slideStartSpeed" => &mut self.slide_start_speed,
+            "slideAirSpeed" => &mut self.slide_air_speed,
+            "slideAirFall" => &mut self.slide_air_fall,
             "slideStopSpeed" => &mut self.slide_stop_speed,
             "slideBoost" => &mut self.slide_boost,
             "slideBoostCap" => &mut self.slide_boost_cap,

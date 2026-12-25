@@ -43,6 +43,8 @@ export const SPEC = {
   lurchZeroAt:      p('Lurch', 'Fades out by', 0.5, 0.05, 3, 0.05, 'recon'),
 
   slideStartSpeed:  p('Slide', 'Min start speed', 200, 0, 600, 5, 'recon'),
+  slideAirSpeed:    p('Slide', 'Min start speed, landing', 90, 0, 600, 5, 'recon', 'Hold crouch before you land from a jump'),
+  slideAirFall:     p('Slide', 'Fall speed that counts as landing', 200, 0, 800, 10, 'recon'),
   slideStopSpeed:   p('Slide', 'Ends below', 125, 0, 400, 5, 'recon'),
   slideBoost:       p('Slide', 'Boost', 150, 0, 600, 5, 'recon'),
   slideBoostCap:    p('Slide', 'Boost cap', 400, 0, 1200, 10, 'recon', 'The boost never lifts you past this'),

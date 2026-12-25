@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { buildLevel } from '../src/level.js';
 import { createPlayer, emptyInput, stateName, step } from '../src/movement.js';
 import { PRESETS, applyPreset } from '../src/params.js';
-import { World } from '../src/world.js';
+import { World, box, hood } from '../src/world.js';
 import { CLIPS, TF, floor, gauntletBot } from './scenes.mjs';
 
 const FLAGS = { jumpPressed: 'j', crouch: 'c', sprint: 's', grapplePressed: 'g', lurch: 'l' };
@@ -57,6 +57,8 @@ export function build() {
     record(at(1, { name: 'slope slide', ticks: 420, input: (s, i) => ({ forward: 1, crouch: i > 40 }) })),
     record(at(1, { name: 'stairs', pos: [-1560, 1, 600], yaw: 0, ticks: 200, input: (s, i) => ({ forward: 1, yaw: i < 100 ? 0 : 3 }) })),
     record(at(4, { name: 'curved wall', preset: 'Forgiving', pos: [2200, 60, -900], vel: [260, 200, -350], ticks: 260, input: (s) => ({ forward: 1, yaw: s.wall ? Math.atan2(-s.vel[0], -s.vel[2]) : -0.4 }) })),
+    record({ name: 'jump under a gate', preset: 'Forgiving', brushes: [floor, box(0, 56, -700, 400, 300, 40, 'prop'), hood(0, 56, -380, -680, 400, 144, 'prop')], pos: [0, 0, 0], ticks: 240,
+      input: (s, i) => ({ forward: 1, yaw: 0.1, jumpPressed: i === 90, crouch: i > 100 }) }),
     ...[[13, 13], [14, 17], [2, 3], [99, 14]].map(([j, c], n) => record({ ...CLIPS.superglide, name: `superglide miss ${n + 1}`, preset: TF, brushes: [floor, ...CLIPS.superglide.brushes], pos: [0, 0, 0], ticks: 130,
       input: (s, i, m) => { if (s.mantle || m.t) m.t = (m.t ?? 0) + 1; return { forward: 1, jumpPressed: i === 40 || m.t === j, crouch: m.t >= c }; } })),
   );

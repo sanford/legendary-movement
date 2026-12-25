@@ -27,6 +27,8 @@ Blocks are one of:
 
 - `["box", x, y, z, width, height, depth, yaw, kind]`, standing on the centre of its base
 - `["ramp", x, y, zHigh, zLow, width, height, kind]`, full height at `zHigh`, falling to `y` at `zLow`
+- `["hood", x, y, zHigh, zLow, width, height, kind]`, a wedge with a sloped underside: at `y` where it meets `zLow`, rising to
+  `y + height` at `zHigh`, with a flat top at `y + height`
 
 `kind` is only for colour.
 

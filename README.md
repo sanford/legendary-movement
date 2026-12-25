@@ -114,6 +114,7 @@ sideways part. That keeps direction changes crisp without eating momentum. From 
 | | Value | Source |
 |---|---|---|
 | Speed needed to start / speed where it ends | 200 / 125 | recon |
+| Speed needed when landing crouched | 90, falling faster than 200 | recon |
 | Boost | +150, never past 400 | recon |
 | Boost cooldown | 2 s, restarted by *every* slide | recon |
 | Slowdown | keeps 70% of speed per second, minus 50 hu/s² | game |
@@ -121,7 +122,12 @@ sideways part. That keeps direction changes crisp without eating momentum. From 
 | Steering | 50 hu/s² | recon |
 | Slope pull | gravity along the slope | recon |
 
-Landing while crouched starts a slide too. A slide from sprint lasts about 2 s and covers 490 hu (*simulated*).
+**Jump slide:** press crouch in the air and you slide as you land, boost included. It only needs 90 hu/s if you're falling
+faster than 200, which any full jump gives you (recon, [slide page][w-Slide]). So a jump from a near standstill still earns the boost.
+
+A ceiling that slopes down, like the hoods on the speed course's gates, guides you under without costing speed (our own rule).
+
+A slide from sprint lasts about 2 s and covers 490 hu (*simulated*).
 
 ### Jump and double jump
 

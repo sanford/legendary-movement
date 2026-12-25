@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayer, emptyInput, step } from '../src/movement.js';
 import { applyPreset, defaults, PRESETS } from '../src/params.js';
-import { World, box, ramp, len, len2 } from '../src/world.js';
+import { World, box, hood, ramp, len, len2 } from '../src/world.js';
 import { buildLevel } from '../src/level.js';
 import { gauntletBot } from '../scripts/scenes.mjs';
 
@@ -358,5 +358,30 @@ test('a wall run holds its height while you keep your speed, and sinks when you 
     const before = s.pos[1];
     a.run(45, {});
     assert.ok(s.pos[1] < before - 10 && s.vel[1] < -100, `${preset}: letting go of forward sinks, only ${before - s.pos[1]} at ${s.vel[1]}`);
+  }
+});
+
+test('jump slide: crouching before you land slides with the boost, from much less speed than on the ground', () => {
+  const run = (speed, jump) => {
+    const a = sim({ P: applyPreset('Titanfall-inspired, multiplayer') });
+    a.run(5, {});
+    a.s.vel = [0, 0, -speed];
+    a.run(90, (s, i) => ({ jumpPressed: jump && i === 0, crouch: jump ? i > 10 : true }));
+    return a.last('slide');
+  };
+  near(run(120, true).boost, 150, 1);
+  near(run(260, true).boost, 140, 1);
+  assert.ok(!run(120, false), 'too slow from the ground');
+  assert.ok(!run(60, true), 'too slow even from a jump');
+});
+
+test('a ceiling that slopes down guides a jump under it without slowing you', () => {
+  const world = new World([floor(), box(0, 56, -700, 400, 300, 40, 'prop'), hood(0, 56, -380, -680, 400, 144)]);
+  for (let from = -120; from >= -300; from -= 20) {
+    const a = sim({ world, P: applyPreset('Forgiving') }), s = a.s;
+    Object.assign(s, createPlayer([0, 1, from]), { vel: [0, 0, -260] });
+    a.run(4, { forward: 1 });
+    a.run(160, (s, i) => ({ forward: 1, jumpPressed: i === 0, crouch: i > 5 }));
+    assert.ok(s.pos[2] < -740 && a.last('slide')?.boost > 100, `jumped at ${from}: ended at ${s.pos[2].toFixed(0)}`);
   }
 });

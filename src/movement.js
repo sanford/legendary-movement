@@ -171,12 +171,13 @@ function duck(ctx) {
   }
 }
 
-function startSlide({ s, P, emit, ticks }) {
+/** fall: how fast you landed, or 0 on the ground. Landing crouched from a jump needs far less speed. */
+function startSlide({ s, P, emit, ticks }, fall = 0) {
   const speed = len2(s.vel);
-  if (s.sliding || speed < P.slideStartSpeed) return;
+  if (s.sliding || speed < (fall > P.slideAirFall ? Math.min(P.slideAirSpeed, P.slideStartSpeed) : P.slideStartSpeed)) return;
   s.sliding = true;
   let boost = 0;
-  if (s.tick >= s.slideReadyTick) {
+  if (s.tick >= s.slideReadyTick && speed > 0) {
     boost = clamp(P.slideBoostCap - speed, 0, P.slideBoost);
     const k = (speed + boost) / speed;
     s.vel[0] *= k; s.vel[2] *= k;
@@ -337,7 +338,16 @@ function airMove(ctx) {
     }
     if (input.lurch) lurch(ctx);
   }
-  slideMove(ctx, (n) => tryMantle(ctx, n) || tryClimb(ctx, n) || tryWallRun(ctx, n));
+  slideMove(ctx, (n) => tryMantle(ctx, n) || tryClimb(ctx, n) || tryWallRun(ctx, n) || (duckUnder(s, n) && 'turned'));
+}
+
+/** A ceiling that slopes down ahead of you steers you under it. Your speed over the ground is kept, not clipped. */
+function duckUnder(s, n) {
+  if (n[1] > -GROUND_NORMAL || n[1] < -0.999) return false; // too steep to follow, or flat
+  const down = -(s.vel[0] * n[0] + s.vel[2] * n[2]) / n[1];
+  if (down >= 0 || down >= s.vel[1]) return false;
+  s.vel[1] = down;
+  return true;
 }
 
 function lurch({ s, P, wish, emit }) {
@@ -363,7 +373,7 @@ function categorize(ctx, wasGrounded) {
       s.landTick = s.tick; s.airJumps = P.airJumps; s.lastWall = null; s.lastClimb = null; s.wallLift = false; s.wallCoyoteUntil = -1;
       s.vel[1] = 0;
       emit('land', { fall });
-      if (s.ducked) startSlide(ctx);
+      if (s.ducked) startSlide(ctx, fall);
     }
   } else {
     if (wasGrounded && s.grounded) { s.coyoteUntil = s.tick + ticks(P.coyoteTime); s.fatigued = false; } // ran off an edge
