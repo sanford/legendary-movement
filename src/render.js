@@ -5,6 +5,7 @@ import { cross, dot, norm, sub } from './world.js';
 const COLORS = {
   floor: [0.40, 0.45, 0.50], prop: [0.56, 0.53, 0.47], ramp: [0.72, 0.58, 0.34],
   wall: [0.27, 0.56, 0.60], hook: [0.72, 0.36, 0.28], finish: [0.36, 0.62, 0.38],
+  body: [0.95, 0.45, 0.20], trail: [0.98, 0.80, 0.30], // used by the clip maker
 };
 const SKY = [0.80, 0.85, 0.88];
 
@@ -66,14 +67,20 @@ export class Renderer {
     this.solid = program(VS, FS, ['aPos', 'aNormal', 'aColor']);
     this.line = program(LVS, LFS, ['aPos', 'aColor']);
 
-    const data = [];
-    for (const b of world.brushes) for (const f of b.faces)
-      for (let i = 2; i < f.pts.length; i++) for (const q of [f.pts[0], f.pts[i - 1], f.pts[i]]) data.push(...q, ...f.n, ...COLORS[b.kind]);
     this.mesh = vao(3);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-    this.count = data.length / 9;
+    this.setBrushes(world.brushes);
     this.lines = vao(2);
     gl.enable(gl.DEPTH_TEST);
+  }
+
+  setBrushes(brushes) {
+    const { gl } = this, data = [];
+    for (const b of brushes) for (const f of b.faces)
+      for (let i = 2; i < f.pts.length; i++) for (const q of [f.pts[0], f.pts[i - 1], f.pts[i]]) data.push(...q, ...f.n, ...COLORS[b.kind]);
+    gl.bindVertexArray(this.mesh.v);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.mesh.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    this.count = data.length / 9;
   }
 
   /** lines: flat array of [x,y,z,r,g,b] vertices, two per segment. */

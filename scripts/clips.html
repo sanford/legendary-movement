@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clip maker</title>
+<style>
+  body { margin: 0; overflow: hidden; font: 600 20px system-ui, sans-serif; color: #fff; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  div { position: fixed; background: #1c252be0; border-radius: 6px; padding: 6px 12px; }
+  #speed { left: 14px; top: 14px; font-variant-numeric: tabular-nums; }
+  #event { right: 14px; top: 14px; background: #f2c14e; color: #1c252b; } #event:empty, #keys:empty { display: none; }
+  #keys { left: 14px; bottom: 14px; }
+</style>
+<canvas id="c"></canvas><div id="speed"></div><div id="event"></div><div id="keys"></div>
+<script type="module">
+// Plays scripted runs through the real movement code, seen from outside. Driven by make-clips.mjs.
+import { World, add, box, len2, norm, sub } from '../src/world.js';
+import { createPlayer, emptyInput, step } from '../src/movement.js';
+import { applyPreset } from '../src/params.js';
+import { Renderer } from '../src/render.js';
+
+const TF = 'Titanfall-inspired, multiplayer', APEX = 'Apex-inspired';
+const floor = box(0, -64, 0, 12000, 64, 12000);
+const heading = (s) => Math.atan2(-s.vel[0], -s.vel[2]);
+const W = { forward: 1 };
+const hop = (s, m) => { const j = s.grounded && !m.was; m.was = s.grounded; return j; };
+
+// skip: ticks run before recording. cam: offset from player. input(s, i, m): m is scratch memory per run.
+const CLIPS = {
+  slide: { cam: [330, 110, 60], skip: 25, ticks: 105, input: (s, i) => ({ ...W, crouch: i > 50 }) },
+  'double-jump': { cam: [420, 120, 60], skip: 25, ticks: 120, input: (s, i) => ({ ...W, jumpPressed: i === 38 || i === 67 }) },
+  slidehop: { cam: [420, 130, 60], skip: 30, ticks: 150, input: (s, i, m) => ({ ...W, crouch: i > 45, jumpPressed: i > 60 && hop(s, m) }) },
+  'air-strafe': { cam: [50, 400, 250], skip: 55, ticks: 150, input: (s, i, m) => {
+    const c = { crouch: i > 45, jumpPressed: i > 50 && hop(s, m) };
+    if (s.grounded || i < 58) return { ...W, ...c, yaw: i < 58 ? 0 : heading(s) };
+    return { ...c, side: 1, yaw: heading(s) + Math.asin(Math.min(1, 51 / len2(s.vel))) };
+  } },
+  'tap-strafe': { cam: [50, 340, 220], skip: 40, ticks: 100, input: (s, i, m) => {
+    m.yaw ??= 0;
+    if (i > 66 && i < 92) m.yaw -= 0.06;
+    return { ...W, yaw: m.yaw, crouch: i > 45 && i < 70, jumpPressed: i === 60, lurch: i > 66 && i < 92 && i % 2 === 0 };
+  } },
+  'wall-run': { cam: [-380, 90, 170], skip: 20, ticks: 150, brushes: [box(92, 0, -700, 24, 330, 1300, 'wall')], input: (s, i) => ({ ...W, yaw: s.wall || i > 75 ? 0 : -0.32, jumpPressed: i === 40 || i === 135 }) },
+  'wall-kick': { cam: [0, 300, 330], skip: 0, ticks: 120, pos: [0, 60, 0], vel: [260, 260, -480], brushes: [box(105, 0, -900, 24, 300, 2600, 'wall'), box(-105, 0, -900, 24, 300, 2600, 'wall')],
+    input: (s, i, m) => { if (s.wall) m.dir = Math.sign(s.wall.normal[0]); return { ...W, side: m.dir ?? 0, jumpPressed: !!s.wall && s.tick + 1 - s.wall.startTick === 1 }; } },
+  climb: { preset: APEX, cam: [330, 90, 190], skip: 5, ticks: 105, brushes: [box(0, 0, -250, 360, 180, 260, 'wall')], input: (s, i) => ({ ...W, jumpPressed: i === 16 }) },
+  'wall-bounce': { preset: APEX, cam: [420, 120, 110], skip: 5, ticks: 110, brushes: [box(0, 0, -330, 500, 420, 24, 'wall'), box(0, 0, -30, 400, 80, 150, 'prop')], pos: [0, 0, -300],
+    input: (s, i, m) => { const go = s.climb && s.pos[1] >= 20 && !m.done; if (go) m.done = true; return { forward: m.done ? 0 : 1, jumpPressed: i === 20 || !!go }; } },
+  mantle: { cam: [330, 110, 120], skip: 10, ticks: 80, brushes: [box(0, 0, -330, 360, 90, 260, 'ramp')], input: (s, i) => ({ ...W, jumpPressed: i === 28 }) },
+  superglide: { cam: [400, 120, 90], skip: 15, ticks: 105, brushes: [box(0, 0, -330, 360, 90, 200, 'ramp')],
+    input: (s, i, m) => { if (s.mantle) m.t = (m.t ?? 0) + 1; return { ...W, jumpPressed: i === 28 || m.t === 14, crouch: m.t >= 15 }; } },
+  grapple: { cam: [620, 150, 200], skip: 25, ticks: 130, brushes: [box(0, 330, -900, 500, 40, 60, 'hook')],
+    input: (s, i) => ({ ...W, pitch: i < 60 ? Math.atan2(345 - s.pos[1] - 60, s.pos[2] + 870) : 0.1, grapplePressed: i === 40, jumpPressed: !!s.grapple && s.pos[2] < -740 }) },
+};
+const LABEL = {
+  slide: (e) => `Slide boost +${e.boost.toFixed(0)}`, jump: () => 'Jump', 'slide jump': () => 'Slide jump', hop: () => 'Hop', 'double jump': () => 'Double jump',
+  wall: () => 'Wall run', 'wall jump': () => 'Wall jump', 'wall kick': (e) => `Wall kick ${e.gain >= 0.5 ? '+' : ''}${Math.round(e.gain) || 0}`, lurch: () => 'Lurch', climb: () => 'Climb', mantle: () => 'Mantle',
+  'wall bounce': (e) => `Wall bounce, rises ${e.rise.toFixed(0)}`, superglide: () => 'Superglide', 'superglide miss': (e) => e.why, grapple: () => 'Hooked', release: () => 'Release', 'grapple end': (e) => e.reason,
+};
+
+const renderer = new Renderer(document.getElementById('c'), new World([floor]));
+let run;
+window.names = Object.keys(CLIPS);
+window.begin = (name) => {
+  const c = CLIPS[name], brushes = [floor, ...(c.brushes ?? [])], s = createPlayer(c.pos ?? [0, 0, 0]);
+  if (c.vel) s.vel = [...c.vel]; else for (let i = 0; i < 12; i++) step(s, emptyInput(), applyPreset(c.preset ?? TF), new World(brushes));
+  s.pos = c.pos ? [...c.pos] : s.pos;
+  run = { c, s, brushes, P: applyPreset(c.preset ?? TF), world: new World(brushes), i: 0, m: {}, trail: [], label: '', until: 0, seen: [], focus: null, input: emptyInput(), pressed: {} };
+  for (let i = 0; i < c.skip; i++) tick();
+  return c.ticks;
+};
+function tick() {
+  const r = run, held = r.c.input(r.s, r.i++, r.m), input = r.input = { ...emptyInput(), ...held };
+  step(r.s, input, r.P, r.world);
+  for (const k of ['jumpPressed', 'grapplePressed']) if (input[k]) r.pressed[k] = r.i + 9; // keep quick taps readable
+  for (const e of r.s.events) { r.seen.push(`${e.type}@${r.i}${e.why ? ':' + e.why : ''}`); if (LABEL[e.type]) { r.label = LABEL[e.type](e); r.until = r.i + 40; } }
+  if (r.i % 4 === 0) r.trail.push(add(r.s.pos, [0, 3, 0]));
+}
+window.frame = (ticks) => {
+  for (let i = 0; i < ticks; i++) tick();
+  const { s, c, input } = run, [x, y, z] = s.pos, tall = s.ducked ? 47 : 72, yaw = input.yaw;
+  const body = [box(x, y, z, 24, tall - 16, 16, 'body', yaw), box(x, y + tall - 14, z, 13, 14, 13, 'body', yaw)];
+  renderer.setBrushes([...run.brushes, ...body, ...run.trail.slice(0, -2).map((p) => box(...p, 5, 5, 5, 'trail'))]);
+  const aim = add(s.pos, [0, 45, 0]);
+  run.focus = run.focus ? run.focus.map((v, i) => v + (aim[i] - v) * (i === 1 ? 0.12 : 0.6)) : aim;
+  const eye = add(run.focus, c.cam), rope = s.grapple ? [x, y + 45, z, 0.1, 0.1, 0.1, ...s.grapple.point, 0.1, 0.1, 0.1] : [];
+  renderer.draw(eye, norm(sub(run.focus, eye)), [0, 1, 0], 62, rope);
+  const keys = [input.forward > 0 && 'W', input.side < 0 && 'A', input.side > 0 && 'D', input.crouch && 'Crouch', run.pressed.jumpPressed > run.i && 'Jump', run.pressed.grapplePressed > run.i && 'Grapple'];
+  document.getElementById('speed').textContent = `${len2(s.vel).toFixed(0)} hu/s`;
+  document.getElementById('event').textContent = run.i < run.until ? run.label : '';
+  document.getElementById('keys').textContent = keys.filter(Boolean).join(' + ');
+};
+window.report = () => run.seen.join(' ');
+</script>

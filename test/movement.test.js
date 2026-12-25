@@ -280,3 +280,12 @@ test('the README example runs', () => {
   for (let i = 0; i < 60; i++) step(player, { ...emptyInput(), forward: 1, yaw: 0 }, params, world);
   near(len2(player.vel), 260, 1);
 });
+
+test('a player placed exactly on the floor can move and jump', () => {
+  const params = applyPreset('Titanfall-inspired, multiplayer'), player = createPlayer();
+  const world = new World([box(0, -64, 0, 4000, 64, 4000)]);
+  for (let i = 0; i < 60; i++) step(player, { ...emptyInput(), forward: 1 }, params, world);
+  assert.ok(player.grounded && player.pos[2] < -100, `stuck at ${player.pos}`);
+  step(player, { ...emptyInput(), forward: 1, jumpPressed: true }, params, world);
+  assert.ok(player.vel[1] > 100);
+});

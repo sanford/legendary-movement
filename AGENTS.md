@@ -14,7 +14,8 @@
 - No runtime dependencies. Keep `src/movement.js` free of browser code, clocks and randomness.
 - Never upgrade a `guess` to `recon` or `game` without a source in `docs/research.md`.
 - Don't paste in code from other projects unless its license allows it. Facts and numbers are fine; credit them.
-- New move: add its parameters, a test, a README section, and a spot in the practice world.
+- New move: add its parameters, a test, a README section, a clip in `scripts/clips.html`, and a spot in the practice world.
+- `npm run clips` rebuilds the README clips from our own code. Don't add footage or clips from the games or other sites.
 
 ## A word about what you just did
 

@@ -66,10 +66,10 @@ export class World {
       for (const { n, d } of b.planes) {
         const dist = d - (n[0] * (n[0] > 0 ? mins[0] : maxs[0]) + n[1] * (n[1] > 0 ? mins[1] : maxs[1]) + n[2] * (n[2] > 0 ? mins[2] : maxs[2]));
         const d1 = dot(n, s) - dist, d2 = dot(n, e) - dist;
-        if (d1 > 0) startOut = true;
+        if (d1 >= 0) startOut = true; // exactly touching is not inside
         if (d2 > 0) endOut = true;
-        if (d1 > 0 && (d2 >= EPS || d2 >= d1)) { miss = true; break; }
-        if (d1 <= 0 && d2 <= 0) continue;
+        if (d1 >= 0 && (d2 >= EPS || d2 >= d1)) { miss = true; break; }
+        if (d1 < 0 && d2 <= 0) continue;
         if (d1 > d2) {
           const f = Math.max(0, (d1 - EPS) / (d1 - d2));
           if (f > enter) { enter = f; normal = n; }

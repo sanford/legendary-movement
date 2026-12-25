@@ -57,24 +57,38 @@ If you take nothing else, take these.
 
 ## Moves at a glance
 
-| Move | Input | What you get | Key timing |
-|---|---|---|---|
-| [Sprint](#ground) | Forward | 260 | Top speed in 0.12 s |
-| [Slide](#slide) | Crouch above 200 | +150, up to 400 | Boost every 2 s |
-| [Jump](#jump-and-double-jump) | Jump | 60 hu setting, 75 hu apex | 0.2 s coyote time |
-| [Double jump](#jump-and-double-jump) | Jump in the air | Height, and a new direction | Refreshed by ground or wall |
-| [Slidehop](#slidehop) | Hold crouch, jump on landing | Keeps slide speed | Within 0.1 s of landing |
-| [Air strafe](#air-strafe) | Side key and matching turn | Speed and turning | Continuous |
-| [Lurch, tap-strafe](#lurch-and-tap-strafe) | Fresh key press after a jump | Sharp turn | Full for 0.2 s, gone by 0.5 s |
-| [Wall run](#wall-run) | Jump at a wall, hold forward | About 375 | 1.75 s limit |
-| [Wall kick](#wall-jump-and-wall-kick) | Jump on wall contact | 205 out, 230 up | 1 to 5 ticks |
-| [Climb](#wall-climb) | Face a wall, hold forward | 225 upward | 100 hu per climb |
-| [Wall bounce](#wall-bounce) | Jump off low in a climb | 258 out, 38 to 110 hu up | Feet 19 to 47 hu up |
-| [Mantle](#mantle) | Forward into a ledge | Onto the ledge at sprint speed | 0.3 s |
-| [Superglide](#superglide) | Jump, then crouch, late in a mantle | 400 and a full jump | Last 0.15 s, 1 tick apart |
-| [Grapple](#grapple) | Fire, steer, let go | The biggest speeds | 1.5 s pull ramp |
+| Move | Input | What you get | Key timing | Apex wiki |
+|---|---|---|---|---|
+| [Sprint](#ground) | Forward | 260 | Top speed in 0.12 s | [Sprint][w-Sprint] |
+| [Slide](#slide) | Crouch above 200 | +150, up to 400 | Boost every 2 s | [Slide][w-Slide] |
+| [Jump](#jump-and-double-jump) | Jump | 60 hu setting, 75 hu apex | 0.2 s coyote time | [Jump][w-Jump] |
+| [Double jump](#jump-and-double-jump) | Jump in the air | Height, and a new direction | Refreshed by ground or wall | – |
+| [Slidehop](#slidehop) | Hold crouch, jump on landing | Keeps slide speed | Within 0.1 s of landing | [Slidehop][w-Slidehop] |
+| [Air strafe](#air-strafe) | Side key and matching turn | Speed and turning | Continuous | [Air strafe][w-Air strafe] |
+| [Lurch, tap-strafe](#lurch-and-tap-strafe) | Fresh key press after a jump | Sharp turn | Full for 0.2 s, gone by 0.5 s | [Lurch][w-Lurch], [Tap-strafe][w-Tap-strafe] |
+| [Wall run](#wall-run) | Jump at a wall, hold forward | About 375 | 1.75 s limit | [Wallrun][w-Wallrun] |
+| [Wall kick](#wall-jump-and-wall-kick) | Jump on wall contact | 205 out, 230 up | 1 to 5 ticks | – |
+| [Climb](#wall-climb) | Face a wall, hold forward | 225 upward | 100 hu per climb | [Climb][w-Climb] |
+| [Wall bounce](#wall-bounce) | Jump off low in a climb | 258 out, 38 to 110 hu up | Feet 19 to 47 hu up | [Wallbounce][w-Wallbounce] |
+| [Mantle](#mantle) | Forward into a ledge | Onto the ledge at sprint speed | 0.3 s | [Mantle][w-Mantle] |
+| [Superglide](#superglide) | Jump, then crouch, late in a mantle | 400 and a full jump | Last 0.15 s, 1 tick apart | [Superglide][w-Superglide] |
+| [Grapple](#grapple) | Fire, steer, let go | The biggest speeds | 1.5 s pull ramp | [Grapple][w-Grapple] |
 
 Values follow Titanfall 2 multiplayer, except for moves inspired by Apex alone (climb, wall bounce).
+
+The last column links to the same move in Apex on the [Apex Movement Wiki](https://apexmovement.tech/wiki), which has video
+of each one. Double jumps and wall kicks are Titanfall moves, so they have no page there. Apex's "wallrun" is a short sideways
+climb, not a Titanfall wall run, but it's the closest match.
+
+### See them move
+
+Recorded from this project's own code, not from either game.
+
+| [**Slide**](#slide)<br>![Slide](docs/clips/slide.webp) | [**Double jump**](#jump-and-double-jump)<br>![Double jump](docs/clips/double-jump.webp) | [**Slidehop**](#slidehop)<br>![Slidehop](docs/clips/slidehop.webp) |
+|---|---|---|
+| [**Air strafe**](#air-strafe)<br>![Air strafe](docs/clips/air-strafe.webp) | [**Tap-strafe**](#lurch-and-tap-strafe)<br>![Tap-strafe](docs/clips/tap-strafe.webp) | [**Wall run**](#wall-run)<br>![Wall run](docs/clips/wall-run.webp) |
+| [**Wall kick**](#wall-jump-and-wall-kick)<br>![Wall kick](docs/clips/wall-kick.webp) | [**Climb**](#wall-climb)<br>![Climb](docs/clips/climb.webp) | [**Wall bounce**](#wall-bounce)<br>![Wall bounce](docs/clips/wall-bounce.webp) |
+| [**Mantle**](#mantle)<br>![Mantle](docs/clips/mantle.webp) | [**Superglide**](#superglide)<br>![Superglide](docs/clips/superglide.webp) | [**Grapple**](#grapple)<br>![Grapple](docs/clips/grapple.webp) |
 
 ## Moves in detail
 
@@ -215,9 +229,9 @@ Inspired by Apex. What a jump off a climb does depends on how high your **feet**
 
 | Zone | Feet height | Outward | Extra height | Lowers the zones by |
 |---|---|---|---|---|
-| Mini-bounce | 0 to 19 | 188 | 28 | 128 |
+| [Mini-bounce][w-Mini-bounce] | 0 to 19 | 188 | 28 | 128 |
 | **Green: wall bounce** | 19 to 47 | 258 | 110 at the bottom to 38 at the top | 256 |
-| Wall push | 47 to 147 | 258 | none | 256 |
+| [Wall push][w-Wall push] | 47 to 147 | 258 | none | 256 |
 
 1. Jump into the wall, facing it.
 2. Let go of forward. If you hold it, you go up but not away.
@@ -353,3 +367,19 @@ Respawn Entertainment**. It contains no code or assets from their games.
 Titanfall and Apex Legends are trademarks or registered trademarks of Electronic Arts Inc. and/or its affiliates. Respawn
 and Respawn Entertainment are trademarks of their respective owner. All other trademarks belong to their owners. Game names are used here
 only to say which games' movement is being described.
+
+[w-Sprint]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3EGround%3EFundamental%20Ground%20Movement%20article#Sprint
+[w-Slide]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3ESlide%3EFundamental%20Slide%20Tech%20Article#Slide
+[w-Jump]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3EGround%3EFundamental%20Ground%20Movement%20article#Jump
+[w-Slidehop]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3ESlide%3EFundamental%20Slide%20Tech%20Article#Slidehop
+[w-Air strafe]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3EAir%3EFundamental%20Air%20Tech%20article#Air_strafe
+[w-Lurch]: https://apexmovement.tech/wiki/tech/General%20Tech%3ELurch%20Tech%3ELurch%20Fundamentals%3ELurch%20Fundamentals%20Techpage#Lurch
+[w-Tap-strafe]: https://apexmovement.tech/wiki/tech/General%20Tech%3ELurch%20Tech%3EBasic%20Lurch%20Tech%3EBasic%20Lurch%20Tech%20article#Tap_strafe
+[w-Wallrun]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EClimb%20Fundamentals%3EClimb%20Fundamentals#Sideways_climb_-_Wallrun
+[w-Climb]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EClimb%20Fundamentals%3EClimb%20Fundamentals#Climb
+[w-Wall push]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EClimb%20Fundamentals%3EClimb%20Fundamentals#Wall_push
+[w-Wallbounce]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EWallbounce%3EWallbounce%20article#Basic_Wallbounce
+[w-Mini-bounce]: https://apexmovement.tech/wiki/tech/General%20Tech%3EWall%20Tech%3EWallbounce%3EWallbounce%20article#Mini-bounce
+[w-Mantle]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3EMantle%3EMantle%20article#Mantle
+[w-Superglide]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3ESuperglide%3ESuperglide%20article#Superglide
+[w-Grapple]: https://apexmovement.tech/wiki/tech/Legend%20Tech%3EPathfinder%3EFundamental%20Grapple%20Tech%3EBasic%20Grapple%20Tech%20page#Grapple_basics
