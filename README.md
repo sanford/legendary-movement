@@ -363,7 +363,7 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 | Grapple (tactical) | Mouse wheel click | LB |
 
 Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle.
-Back buttons work in Chrome, Edge and Brave, without Steam, once you connect the controller from the menu (`src/hidpad.js`): on a
+Back buttons work in Chrome, Edge and Brave, without Steam, once you press **Connect controller** in the menu (`src/hidpad.js`): on a
 Steam Controller (2026) L5 holds crouch, R4 jumps and R5 grapples; on an Xbox Elite Series 2 over Bluetooth the lower left paddle
 holds crouch. On a Mac the browser also needs Input Monitoring, in Privacy & Security. Shift goes back to sprinting if you switch auto-sprint off.
 
