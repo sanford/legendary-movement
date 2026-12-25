@@ -2,10 +2,10 @@
 
 **Addictive first-person movement for your game. Test your skill, then take the code.**
 
-Part of what makes games like Titanfall® 2 and Apex Legends™ great is how good it feels just to move. This is movement inspired
-by them: the moves, the numbers, the timing and working code.
+Some shooters are great because it feels so good just to move. This is that part: wall runs, slides, grapples and superglides, with
+the numbers, the timing and working code.
 
-This is our own interpretation, not a copy of either game. It is built from published values, community measurements and
+It is inspired by Titanfall® 2 and Apex Legends™. This is our own unofficial interpretation, not a copy of either game. It is built from published values, community measurements and
 some guesswork, and it will differ from the real thing.
 
 **[Run the speed course](https://sanford.github.io/legendary-movement/)** or **[practice single moves](https://sanford.github.io/legendary-movement/#practice)**
