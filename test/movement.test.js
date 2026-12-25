@@ -124,8 +124,8 @@ test('wall run follows the inside of a curve without losing speed', () => {
   assert.ok(a.s.wall, 'still attached'); assert.ok(len2(a.s.vel) > 340, `${len2(a.s.vel)}`);
 });
 
-test('grapple reels in, and at full keep a jump releases with momentum intact', () => {
-  const a = sim({ P: { ...defaults(), grappleKeep: 1 }, brushes: [floor(), box(0, 0, -900, 200, 1000, 40)] });
+test('grapple reels in, and jump releases with momentum intact', () => {
+  const a = sim({ brushes: [floor(), box(0, 0, -900, 200, 1000, 40)] });
   const pitch = 0.5;
   a.run(1, { pitch, grapplePressed: true }); a.run(45, { pitch });
   assert.ok(a.s.grapple); const v = len(a.s.vel); assert.ok(v > 300, `${v}`);
@@ -153,18 +153,36 @@ test('the grapple rope pulls when stretched, hangs slack when outrun, and never 
   assert.ok(-a.s.vel[2] > 1490, `slack rope braked: ${a.s.vel[2]}`);
 });
 
-test('letting go keeps a share of what the grapple gave you, and all of what you brought', () => {
-  const leave = (keep, speed, how) => {
-    const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), grappleKeep: keep } });
+test('letting go keeps your forward speed, and trims only the climb the grapple added, smoothly', () => {
+  const leave = (keep, vel, how, entryRise = 0) => {
+    const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), grappleLaunch: keep } });
     a.s.vel = [0, 0, -500]; a.run(1, { grapplePressed: true });
     while (a.s.grapple.attachTick == null) a.run(1);
-    a.s.grapple.entrySpeed = 500; a.s.vel = [0, 0, -speed]; a.run(1, { [how]: true });
-    assert.equal(a.s.grapple, null); return len(a.s.vel);
+    a.s.grapple.entryRise = entryRise; a.s.vel = [...vel]; a.run(1, { [how]: true });
+    assert.equal(a.s.grapple, null);
+    let worst = 0, top = a.s.pos[1], from = top;
+    for (let i = 0; i < 90; i++) { const before = a.s.vel[1]; a.run(1); if (a.s.vel[1] > 0) worst = Math.max(worst, before - a.s.vel[1]); top = Math.max(top, a.s.pos[1]); }
+    return { rise: top - from, forward: len2(a.s.vel), worst };
   };
   for (const how of ['jumpPressed', 'grapplePressed']) {
-    near(leave(1, 1300, how), 1300, 20, how); near(leave(0.5, 1300, how), 900, 20, how); near(leave(0, 1300, how), 500, 20, how);
-    near(leave(0, 400, how), 400, 20, `${how}, slower than you came`);
+    const all = leave(1, [0, 900, 700], how), some = leave(0.7, [0, 900, 700], how), none = leave(0, [0, 900, 700], how);
+    for (const x of [all, some, none]) near(x.forward, 700, 20, `${how}, forward`);
+    assert.ok(all.rise > some.rise * 1.4 && some.rise > none.rise * 1.3, `${all.rise} ${some.rise} ${none.rise}`);
+    assert.ok(some.worst < 45, `eased off, not cut: ${some.worst} in one tick`);
+    near(leave(0, [0, 900, 700], how, 900).rise, all.rise, 1, 'a climb you brought in is yours');
   }
+});
+
+test('landing fast off a grapple: running eases down to a sprint, sliding carries it', () => {
+  const land = (crouch) => {
+    const a = sim({ pos: [0, 200, 0] }); a.s.vel = [0, -200, -900]; a.s.grounded = false;
+    while (!a.s.grounded) a.run(1, { forward: 1, crouch });
+    const at = len2(a.s.vel); a.run(12, { forward: 1, crouch }); const soon = len2(a.s.vel); a.run(48, { forward: 1, crouch });
+    return [at, soon, len2(a.s.vel)];
+  };
+  const run = land(false), slide = land(true);
+  assert.ok(run[0] > 850 && run[1] > 500 && run[1] < 700, `${run}`); near(run[2], 260, 5);
+  assert.ok(slide[0] > 850 && slide[2] > 500, `${slide}`);
 });
 
 test('mantles a chest-high ledge', () => {

@@ -182,8 +182,8 @@ pub struct Params {
     pub grapple_damp: f64,
     /// Tug on the bite. Inches of stretch the rope starts with, so it yanks you off your feet (guess)
     pub grapple_tug: f64,
-    /// Release speed kept. How much of the speed the grapple gave you survives letting go. 1 is a slingshot. Speed you brought in is always yours (guess)
-    pub grapple_keep: f64,
+    /// Upward launch kept. How much of the climb the grapple gave you survives letting go. 1 is a slingshot. The rest eases off like a running slowdown. Forward speed is always yours (guess)
+    pub grapple_launch: f64,
     /// Steering accel. Look away from the hook and hold forward to swing (game)
     pub grapple_air_accel: f64,
     /// Steering speed cap (game)
@@ -344,7 +344,7 @@ pub const SPECS: [Spec; 122] = [
     Spec { name: "grappleSpring", group: "Grapple", label: "Rope springiness", default: 20.0, min: 0.0, max: 200.0, step: 1.0, source: Source::Guess, note: "Pull per inch of stretch. Lower is bungee, higher is cable, 0 is a plain winch with no rope" },
     Spec { name: "grappleDamp", group: "Grapple", label: "Rope damping", default: 3.0, min: 0.0, max: 20.0, step: 0.5, source: Source::Guess, note: "How fast the bounce dies away" },
     Spec { name: "grappleTug", group: "Grapple", label: "Tug on the bite", default: 80.0, min: 0.0, max: 200.0, step: 5.0, source: Source::Guess, note: "Inches of stretch the rope starts with, so it yanks you off your feet" },
-    Spec { name: "grappleKeep", group: "Grapple", label: "Release speed kept", default: 0.5, min: 0.0, max: 1.0, step: 0.05, source: Source::Guess, note: "How much of the speed the grapple gave you survives letting go. 1 is a slingshot. Speed you brought in is always yours" },
+    Spec { name: "grappleLaunch", group: "Grapple", label: "Upward launch kept", default: 0.7, min: 0.0, max: 1.0, step: 0.05, source: Source::Guess, note: "How much of the climb the grapple gave you survives letting go. 1 is a slingshot. The rest eases off like a running slowdown. Forward speed is always yours" },
     Spec { name: "grappleAirAccel", group: "Grapple", label: "Steering accel", default: 650.0, min: 0.0, max: 4000.0, step: 25.0, source: Source::Game, note: "Look away from the hook and hold forward to swing" },
     Spec { name: "grappleAirSpeed", group: "Grapple", label: "Steering speed cap", default: 420.0, min: 0.0, max: 2000.0, step: 10.0, source: Source::Game, note: "" },
     Spec { name: "grappleDecel", group: "Grapple", label: "Sideways decel, no input", default: 425.0, min: 0.0, max: 2000.0, step: 25.0, source: Source::Game, note: "" },
@@ -471,7 +471,7 @@ impl Default for Params {
             grapple_spring: 20.0,
             grapple_damp: 3.0,
             grapple_tug: 80.0,
-            grapple_keep: 0.5,
+            grapple_launch: 0.7,
             grapple_air_accel: 650.0,
             grapple_air_speed: 420.0,
             grapple_decel: 425.0,
@@ -614,7 +614,7 @@ impl Params {
             "grappleSpring" => self.grapple_spring,
             "grappleDamp" => self.grapple_damp,
             "grappleTug" => self.grapple_tug,
-            "grappleKeep" => self.grapple_keep,
+            "grappleLaunch" => self.grapple_launch,
             "grappleAirAccel" => self.grapple_air_accel,
             "grappleAirSpeed" => self.grapple_air_speed,
             "grappleDecel" => self.grapple_decel,
@@ -743,7 +743,7 @@ impl Params {
             "grappleSpring" => &mut self.grapple_spring,
             "grappleDamp" => &mut self.grapple_damp,
             "grappleTug" => &mut self.grapple_tug,
-            "grappleKeep" => &mut self.grapple_keep,
+            "grappleLaunch" => &mut self.grapple_launch,
             "grappleAirAccel" => &mut self.grapple_air_accel,
             "grappleAirSpeed" => &mut self.grapple_air_speed,
             "grappleDecel" => &mut self.grapple_decel,

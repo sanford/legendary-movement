@@ -309,7 +309,7 @@ reports "same tick", "crouched before jumping", "3 ticks after jump" and "too ea
 | Pull speed added at full ramp | 900 | guess |
 | Rope springiness / damping | 20 / 3 | guess |
 | Tug on the bite | 80 of stretch | guess |
-| Kept on letting go | 50% of what it added | guess |
+| Upward launch kept on letting go | 70% of what it added | guess |
 | Steering acceleration / limit | 650 / 420 | game |
 | Gravity while attached | 70% falling to 25% | game |
 | Lets go when the hook is within | 50 | game |
@@ -323,8 +323,9 @@ harder the further it stretches, and hangs slack when you outrun it. So a fall s
 starts it 80 inches short, which is the yank. We found no published numbers for this, so it is tuned by feel. Springiness 0
 turns the rope off and leaves a plain winch.
 
-Letting go keeps half of the speed the grapple gave you, and all of the speed you brought in. For a game built around big
-slingshots, set `grappleKeep` to 1. At 0 the grapple only moves you and never speeds you up.
+Let go and your forward speed is all yours. Land running and it eases down to a sprint; land crouched and you carry it into a
+slide. Only the climb is trimmed: 30% of the upward speed the grapple added eases off, at the rate extra speed does when
+running. For a game built around big slingshots, set `grappleLaunch` to 1.
 
 ## Chains worth building levels around
 
