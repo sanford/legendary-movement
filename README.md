@@ -11,13 +11,14 @@ some guesswork, and it will differ from the real thing.
 
 [![The neon speed course over a void: the two curved walls of the S-curve in front, with a glowing line showing the path of a run, and the rest of the loop behind](docs/speed-course.png)](https://sanford.github.io/legendary-movement/)
 
+- **[Speed course](https://sanford.github.io/legendary-movement/):** a neon loop in eleven sections, with medals, a ghost of your best lap, and a link to dare your friends
+- **[Practice world](https://sanford.github.io/legendary-movement/#practice):** eight stations for single moves, live tuning, and feedback on your timing
 - **Reference:** every move below, with its rules and values
 - **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
 - **Godot and Bevy:** [`engines/`](engines), ready to use and tested against each engine's own collision
 - **Rust:** [`rust/`](rust), a library with no dependencies, a C interface for other engines, and a native app for Windows, macOS and Linux
 - **Data:** [`params.json`](params.json), every value with its source, for any language
 - **Proof for ports:** [`conformance/`](conformance), recorded runs to check your version against
-- **Practice world:** eight stations, live tuning, and feedback on your timing
 
 ```sh
 git clone https://github.com/sanford/legendary-movement && cd legendary-movement
@@ -326,8 +327,9 @@ harder the further it stretches, and hangs slack when you outrun it. So a fall s
 starts it 80 inches short, which is the yank. We found no published numbers for this, so it is tuned by feel. Springiness 0
 turns the rope off and leaves a plain winch.
 
-A wall can keep you from ever getting close enough to its hook to arrive. So if you were being pulled in and then slide past the
-hook along its own wall, or up over the top of it, the rope lets go and you keep your speed. Otherwise it hauls you back. Our own rule, tuned by feel.
+A wall can keep you from ever getting close enough to its hook to arrive. So if you were being pulled in and then slide past
+the hook along its own wall, or up over the top of it, the rope lets go and you keep your speed. Otherwise it would haul you back.
+This is our own rule, tuned by feel.
 
 Let go and your forward speed is all yours. Land running and it eases down to a sprint; land crouched and you carry it into a
 slide. Only the climb is trimmed: 30% of the upward speed the grapple added eases off, at the rate extra speed does when
@@ -348,9 +350,11 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 
 - A panel over the start line shows your time, your best, and the next medal: bronze 80 s, silver 64 s, gold 56 s. A scripted
   player taking the careful line does it in about 66 s. The gold time is a guess, and nobody has earned it yet.
-- Your ten best laps stay in your browser. A ghost of the best one runs with you (G hides it), and each section shows how far ahead or behind you are.
-- **Copy my time** (L while playing, or the button in the menu) copies your best lap with a link. Whoever opens it sees your time to beat
-  on the panel. The time is just a number in the link, so it's a dare, not proof.
+- Your ten best laps stay in your browser. A ghost of the best one runs with you (G hides it), and each section shows how far
+  ahead or behind you are.
+- Grapple targets forgive a near miss, and a press that comes a little too early (`src/aim.js`).
+- **Copy my time** (L while playing, or the button in the menu) copies your best lap with a link. Whoever opens it sees your time
+  to beat on the panel. The time is just a number in the link, so it's a dare, not proof.
 - Strips on the floor push you along, launch pads throw you, and the ring gives a second throw if you double jump through it. They
   are part of the course (`src/race.js`), not the movement. Their speeds are our own.
 - Changed values from the panel are fine to play with, but those laps don't go on the board.
@@ -365,11 +369,15 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 | Sprint | Left Shift | Left stick click |
 | Grapple (tactical) | Mouse wheel click | LB |
 
-Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle.
-Back buttons work in Chrome, Edge and Brave, without Steam, once you press **Connect controller** in the menu (`src/hidpad.js`): on a
-Steam Controller (2026) L5 holds crouch, R4 jumps and R5 grapples; on an Xbox Elite Series 2 over Bluetooth the lower left paddle
-holds crouch. If a Mac doesn't detect
-it, turn on your browser in System Settings, Privacy & Security, Input Monitoring, then quit the browser completely and reopen it. Shift goes back to sprinting if you switch auto-sprint off.
+Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle. Shift goes back to
+sprinting if you switch auto-sprint off.
+
+Back buttons work without Steam in Chrome, and should in Edge and Brave. Press **Connect controller** in the menu first.
+
+- **Steam Controller (2026):** L5 holds crouch, R4 jumps, R5 grapples. Tried over a cable.
+- **Xbox Elite Series 2, over Bluetooth:** the lower left paddle holds crouch, with no profile on. Not tried on a real one yet.
+- **Not detected on a Mac?** Turn on your browser in System Settings, Privacy & Security, Input Monitoring. Then quit the browser
+  completely and open it again.
 
 Bumper Jumper swaps A and LB, so you can jump and aim at once. Sticks use input squared ("Classic") or cubed ("Steady").
 Default-level turning is 240°/s, plus 220°/s more after 0.3 s at full stick. [All eight levels](docs/research.md#controls).
@@ -402,11 +410,14 @@ The same inputs always give the same result, which suits replays, ghosts, bots a
 | `src/movement.js` | All the moves |
 | `src/params.js` | Values, sources, presets |
 | `src/world.js` | Collision. Replace with your engine's sweep test |
-| `src/level.js`, `input.js`, `main.js`, `render.js`, `panel.js`, `audio.js` | The practice world |
+| `src/course.js`, `path.js`, `race.js`, `records.js`, `challenge.js`, `aim.js`, `neon.js` | The speed course |
+| `src/level.js` | The practice world |
+| `src/input.js`, `hidpad.js`, `controls.js` | Keyboard, mouse and gamepads |
+| `src/main.js`, `render.js`, `rope.js`, `panel.js`, `audio.js` | The rest of the demo |
 | `rust/` | Rust library, C interface, native app |
 | `engines/` | Godot add-on and Bevy plugin |
 | `conformance/` | Recorded runs for checking ports |
-| `test/` | Tests for every move, including a bot that finishes the gauntlet |
+| `test/` | Tests for every move, including bots that finish the gauntlet and the speed course |
 
 ### Rust, C and other engines
 
