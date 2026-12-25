@@ -110,7 +110,7 @@ These games quote FOV for a 4:3 screen ([forum thread]). 108 is about 123° acro
 
 ## Not found
 
-Grapple pull speed and hook speed, exact air acceleration, default stick deadzone, climb acceleration and slip rate, and
+Grapple pull speed, hook speed and how springy the rope is, exact air acceleration, default stick deadzone, climb acceleration and slip rate, and
 any published Apex air-control values. These are guesses or assumptions.
 
 ## Further reading

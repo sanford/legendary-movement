@@ -133,6 +133,26 @@ test('grapple reels in, and jump releases with momentum intact', () => {
   assert.equal(a.s.grapple, null); near(len(a.s.vel), v, 25);
 });
 
+test('the grapple rope pulls when stretched, hangs slack when outrun, and never pushes', () => {
+  const hooked = (over = {}) => {
+    const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), ...over } });
+    a.s.vel = [0, 0, 0]; a.run(1, { grapplePressed: true });
+    while (a.s.grapple.attachTick == null) a.run(1);
+    return a;
+  };
+  const gain = (stretch, over) => { // speed toward the hook gained in one tick at this much stretch
+    const a = hooked(over), g = a.s.grapple, d = g.point.map((v, i) => v - a.s.pos[i] - (i === 1 ? 40 : 0)), l = len(d);
+    a.s.vel = [0, 0, 0]; g.rope = l - stretch;
+    a.run(1); return -a.s.vel[2];
+  };
+  assert.ok(gain(100) > gain(50) + 10, 'more stretch, more pull');
+  near(gain(-100), 0, 1, 'slack');
+  near(gain(5000), defaults().grapplePullAccel / 60, 2, 'a huge stretch is capped');
+  assert.ok(gain(-100, { grappleSpring: 0 }) > 0, '0 is the plain winch');
+  const a = hooked(); a.s.grapple.rope = 900; a.s.vel = [0, 0, -1500]; a.run(5);
+  assert.ok(-a.s.vel[2] > 1490, `slack rope braked: ${a.s.vel[2]}`);
+});
+
 test('mantles a chest-high ledge', () => {
   const a = sim({ brushes: [floor(), box(0, 0, -400, 400, 110, 400)] });
   a.run(120, (s, i) => ({ forward: 1, jumpPressed: i === 30 }));

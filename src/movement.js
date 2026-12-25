@@ -39,7 +39,7 @@ export function createPlayer(pos = [0, 0, 0]) {
     wall: null,                 // { normal, startTick } while wall-running
     lastWall: null,             // { normal, y } since last touching ground
     wallCoyoteUntil: -1, wallLift: true,
-    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, slowTicks, blockedTicks }
+    grapple: null,              // { point, dir, startTick, attachTick, baseSpeed, rope, slowTicks, blockedTicks }
     grappleReadyTick: 0,
     mantle: null,
     climb: null,                // { normal, startTick, y } while climbing
@@ -735,12 +735,13 @@ function grappleInput(ctx) {
     if (s.tick < s.grappleReadyTick) return;
     const point = aimGrapple(s, input.yaw, input.pitch, P, world);
     if (!point) { emit('grapple miss'); return; }
-    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, slowTicks: 0, blockedTicks: 0 };
+    s.grapple = { point, startTick: s.tick, travel: ticks(len(sub(point, s.pos)) / P.grappleHookSpeed), attachTick: null, rope: 0, slowTicks: 0, blockedTicks: 0 };
   }
   const g = s.grapple;
   if (g && g.attachTick == null && s.tick - g.startTick >= g.travel) {
     g.attachTick = s.tick;
     g.baseSpeed = Math.max(0, dot(s.vel, norm(sub(g.point, chest(s)))));
+    g.rope = len(sub(g.point, chest(s))) - P.grappleTug;
     s.wall = s.climb = null;
     if (s.grounded) { s.vel[1] = Math.max(s.vel[1], 180); s.grounded = false; s.sliding = false; }
     s.airJumps = P.airJumps;
@@ -755,7 +756,13 @@ function grappleMove(ctx) {
   const along = dot(s.vel, dir), target = g.baseSpeed + lerp(P.grappleRampMin, P.grapplePull, pullRamp(s, P));
 
   // Pull only touches speed toward the hook. Sideways momentum survives, which is where swings come from.
-  if (along < target) s.vel = add(s.vel, dir, Math.min(target - along, P.grapplePullAccel * TICK));
+  if (P.grappleSpring > 0) {
+    // A rope on a winch. It pulls only when stretched, harder the further it stretches; when you outrun it, it hangs slack.
+    // Past the pull limit it slips, so a long stretch can't build up a catapult.
+    g.rope = Math.max(0, g.rope - target * TICK, dist - P.grapplePullAccel / P.grappleSpring);
+    const stretch = dist - g.rope;
+    if (stretch > 0) s.vel = add(s.vel, dir, clamp(stretch * P.grappleSpring + (target - along) * P.grappleDamp, 0, P.grapplePullAccel) * TICK);
+  } else if (along < target) s.vel = add(s.vel, dir, Math.min(target - along, P.grapplePullAccel * TICK));
   if (len(wish)) {
     const look = norm(add(scale(forwardVec(input.yaw, input.pitch), input.forward), rightVec(input.yaw), input.side));
     s.vel = accelAlong(s.vel, look, P.grappleAirSpeed * wishAmount, P.grappleAirAccel);

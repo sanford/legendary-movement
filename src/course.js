@@ -10,7 +10,7 @@ const WALL_R = R + 150; // the walls you run are on the outside
 const A = 0, B = 2 * R; // x of each leg
 const BEND_1 = -3900, BEND_2 = 1100; // z where each bend starts
 const LOW = -400, HIGH = -230;
-const BEAM = [B, 60, -300]; // the grapple across the big gap
+const BEAM = [B, 90, -270]; // the grapple across the big gap
 const HOOD = 300;       // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
 

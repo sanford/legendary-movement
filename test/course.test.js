@@ -97,14 +97,14 @@ test('holding only W off the end of each bend\'s first wall drops you on the isl
 });
 
 test('the big gap: hooking the beam and holding on gets you across, jumping alone never does', () => {
-  const P = COURSE_RULES, spawn = world.course.sections[5].spawn;
+  const P = COURSE_RULES, spawn = world.course.sections[5].spawn, [beam] = world.course.targets;
   const go = (speed, { fire, doubleJump, then = 1 }) => {
     const s = createPlayer(spawn); s.vel = [0, 0, speed];
     let air = 0, hooked = false;
     for (let i = 0; i < 600 && s.pos[1] > -580; i++) {
       const input = { ...emptyInput(), forward: 1, yaw: -Math.PI };
       if (air) air++; else if (s.pos[2] > -775) { input.jumpPressed = true; air = 1; }
-      if (air === fire) { input.pitch = Math.atan2(60 - s.pos[1] - 60, -300 - s.pos[2]); input.grapplePressed = true; }
+      if (air === fire) { input.pitch = Math.atan2(beam[1] - s.pos[1] - 60, beam[2] - s.pos[2]); input.grapplePressed = true; }
       if (air === doubleJump) input.jumpPressed = true;
       hooked ||= !!s.grapple;
       if (hooked && !s.grapple) input.forward = then;

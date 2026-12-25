@@ -21,9 +21,9 @@ function frame(d) {
 /**
  * hand: where the cable leaves you. point: what it's going for. age: seconds since firing. fly: seconds the claw takes
  * to get there. held: seconds since it bit, or null. back: seconds since letting go, or null; reach: how far out it was then, 0 to 1.
- * pull: 0 to 1, how hard it's pulling. still: true leaves out the wobble and the running lights.
+ * pull: 0 to 1, how hard it's pulling. slack: inches of rope hanging loose. still: true leaves out the wobble and the running lights.
  */
-export function ropeMesh({ eye, hand, point, age, fly, held = null, back = null, reach = 1, pull = 0, still = false, look = 'neon' }) {
+export function ropeMesh({ eye, hand, point, age, fly, held = null, back = null, reach = 1, pull = 0, slack = 0, still = false, look = 'neon' }) {
   const out = [], { strands, claw, light } = LOOKS[look];
   const tri = (a, b, c, color) => out.push(...a, ...color, ...b, ...color, ...c, ...color);
   const whole = sub(point, hand), d = norm(whole);
@@ -33,7 +33,8 @@ export function ropeMesh({ eye, hand, point, age, fly, held = null, back = null,
   const [u, v] = frame(d);
 
   // Loose while it flies, a quick hum when it bites, slack again on the way back.
-  let coil = 0, hum = 0, sag = 0;
+  // Loose rope hangs in a curve: a droop of about sqrt(3/8 * span * slack).
+  let coil = 0, hum = 0, sag = held === null ? 0 : Math.min(length * 0.3, Math.sqrt(0.375 * length * Math.max(0, slack - 2)));
   if (!still) {
     if (back !== null) { coil = 0.5 * FLY_COILS * Math.min(1, back / 0.08); sag = length * 0.1; }
     else if (held === null) coil = FLY_COILS * (1 - 0.45 * out01);

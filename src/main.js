@@ -269,6 +269,7 @@ function render(alpha, dt) {
       eye, hand: add(add(add(eye, r, -13), up, -15), forward, 12), point: rope.point, look: world.look ?? 'day', still: calm.matches,
       age: since(rope.startTick), fly: rope.travel * TICK, held: bit === null || rope.end !== null ? null : since(bit),
       back: rope.end === null ? null : since(rope.end), reach: bit !== null ? 1 : Math.min(1, (last - rope.startTick) / Math.max(1, rope.travel)),
+      slack: g && bit !== null && P.grappleSpring > 0 ? g.rope - Math.hypot(...sub(g.point, add(player.pos, [0, 40, 0]))) : 0,
       pull: bit === null ? 0 : Math.min(1, since(bit) / P.grappleRampTime),
     }));
   }

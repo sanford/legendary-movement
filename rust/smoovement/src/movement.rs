@@ -170,7 +170,7 @@ struct Touched { normal: Vec3, y: f64 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Mantle { from: Vec3, to: Vec3, t: f64, exit: Vec3, jump_tick: Option<i64>, told: bool }
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, slow_ticks: i32, blocked_ticks: i32 }
+struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, rope: f64, slow_ticks: i32, blocked_ticks: i32 }
 
 /// What to do after `slide_move` hits something.
 #[derive(Clone, Copy, PartialEq)]
@@ -1060,12 +1060,13 @@ impl Player {
             if self.tick < self.grapple_ready_tick { return; }
             let Some(point) = self.aim_grapple(c.input.yaw, c.input.pitch, p, c.world) else { return self.emit(EventKind::GrappleMiss) };
             let travel = ticks(len(sub(point, self.pos)) / p.grapple_hook_speed);
-            self.grapple = Some(Grapple { point, start_tick: self.tick, travel, attach_tick: None, base_speed: 0.0, slow_ticks: 0, blocked_ticks: 0 });
+            self.grapple = Some(Grapple { point, start_tick: self.tick, travel, attach_tick: None, base_speed: 0.0, rope: 0.0, slow_ticks: 0, blocked_ticks: 0 });
         }
         let Some(mut g) = self.grapple else { return };
         if g.attach_tick.is_none() && self.tick - g.start_tick >= g.travel {
             g.attach_tick = Some(self.tick);
             g.base_speed = dot(self.vel, norm(sub(g.point, self.chest()))).max(0.0);
+            g.rope = len(sub(g.point, self.chest())) - p.grapple_tug;
             self.grapple = Some(g);
             self.wall = None;
             self.climb = None;
@@ -1082,12 +1083,24 @@ impl Player {
 
     fn grapple_move<W: World + ?Sized>(&mut self, c: &Ctx<W>, mut g: Grapple, attached: i64) {
         let (p, input) = (c.p, c.input);
-        let dir = norm(sub(g.point, self.chest()));
+        let to = sub(g.point, self.chest());
+        let (dist, dir) = (len(to), norm(to));
         let along = dot(self.vel, dir);
         let target = g.base_speed + lerp(p.grapple_ramp_min, p.grapple_pull, self.pull_ramp(p, attached));
 
         // Pull only touches speed toward the hook. Sideways momentum survives, which is where swings come from.
-        if along < target { self.vel = add_scaled(self.vel, dir, (target - along).min(p.grapple_pull_accel * TICK)); }
+        if p.grapple_spring > 0.0 {
+            // A rope on a winch. It pulls only when stretched, harder the further it stretches; when you outrun it, it hangs slack.
+            // Past the pull limit it slips, so a long stretch can't build up a catapult.
+            g.rope = (g.rope - target * TICK).max(dist - p.grapple_pull_accel / p.grapple_spring).max(0.0);
+            let stretch = dist - g.rope;
+            if stretch > 0.0 {
+                let pull = (stretch * p.grapple_spring + (target - along) * p.grapple_damp).max(0.0).min(p.grapple_pull_accel);
+                self.vel = add_scaled(self.vel, dir, pull * TICK);
+            }
+        } else if along < target {
+            self.vel = add_scaled(self.vel, dir, (target - along).min(p.grapple_pull_accel * TICK));
+        }
         if c.steering() {
             let look = norm(add_scaled(scale(forward_vec(input.yaw, input.pitch), input.forward), c.right, input.side));
             self.vel = accel_along(self.vel, look, p.grapple_air_speed * c.wish_amount, p.grapple_air_accel);

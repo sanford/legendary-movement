@@ -176,6 +176,12 @@ pub struct Params {
     pub grapple_ramp_time: f64,
     /// Pull accel limit (guess)
     pub grapple_pull_accel: f64,
+    /// Rope springiness. Pull per inch of stretch. Lower is bungee, higher is cable, 0 is a plain winch with no rope (guess)
+    pub grapple_spring: f64,
+    /// Rope damping. How fast the bounce dies away (guess)
+    pub grapple_damp: f64,
+    /// Tug on the bite. Inches of stretch the rope starts with, so it yanks you off your feet (guess)
+    pub grapple_tug: f64,
     /// Steering accel. Look away from the hook and hold forward to swing (game)
     pub grapple_air_accel: f64,
     /// Steering speed cap (game)
@@ -246,7 +252,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 118] = [
+pub const SPECS: [Spec; 121] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -333,6 +339,9 @@ pub const SPECS: [Spec; 118] = [
     Spec { name: "grappleRampMin", group: "Grapple", label: "Pull speed at start", default: 50.0, min: 0.0, max: 1000.0, step: 10.0, source: Source::Game, note: "" },
     Spec { name: "grappleRampTime", group: "Grapple", label: "Pull ramp time", default: 1.5, min: 0.05, max: 4.0, step: 0.05, source: Source::Game, note: "" },
     Spec { name: "grapplePullAccel", group: "Grapple", label: "Pull accel limit", default: 2400.0, min: 200.0, max: 10000.0, step: 100.0, source: Source::Guess, note: "" },
+    Spec { name: "grappleSpring", group: "Grapple", label: "Rope springiness", default: 20.0, min: 0.0, max: 200.0, step: 1.0, source: Source::Guess, note: "Pull per inch of stretch. Lower is bungee, higher is cable, 0 is a plain winch with no rope" },
+    Spec { name: "grappleDamp", group: "Grapple", label: "Rope damping", default: 3.0, min: 0.0, max: 20.0, step: 0.5, source: Source::Guess, note: "How fast the bounce dies away" },
+    Spec { name: "grappleTug", group: "Grapple", label: "Tug on the bite", default: 80.0, min: 0.0, max: 200.0, step: 5.0, source: Source::Guess, note: "Inches of stretch the rope starts with, so it yanks you off your feet" },
     Spec { name: "grappleAirAccel", group: "Grapple", label: "Steering accel", default: 650.0, min: 0.0, max: 4000.0, step: 25.0, source: Source::Game, note: "Look away from the hook and hold forward to swing" },
     Spec { name: "grappleAirSpeed", group: "Grapple", label: "Steering speed cap", default: 420.0, min: 0.0, max: 2000.0, step: 10.0, source: Source::Game, note: "" },
     Spec { name: "grappleDecel", group: "Grapple", label: "Sideways decel, no input", default: 425.0, min: 0.0, max: 2000.0, step: 25.0, source: Source::Game, note: "" },
@@ -456,6 +465,9 @@ impl Default for Params {
             grapple_ramp_min: 50.0,
             grapple_ramp_time: 1.5,
             grapple_pull_accel: 2400.0,
+            grapple_spring: 20.0,
+            grapple_damp: 3.0,
+            grapple_tug: 80.0,
             grapple_air_accel: 650.0,
             grapple_air_speed: 420.0,
             grapple_decel: 425.0,
@@ -595,6 +607,9 @@ impl Params {
             "grappleRampMin" => self.grapple_ramp_min,
             "grappleRampTime" => self.grapple_ramp_time,
             "grapplePullAccel" => self.grapple_pull_accel,
+            "grappleSpring" => self.grapple_spring,
+            "grappleDamp" => self.grapple_damp,
+            "grappleTug" => self.grapple_tug,
             "grappleAirAccel" => self.grapple_air_accel,
             "grappleAirSpeed" => self.grapple_air_speed,
             "grappleDecel" => self.grapple_decel,
@@ -720,6 +735,9 @@ impl Params {
             "grappleRampMin" => &mut self.grapple_ramp_min,
             "grappleRampTime" => &mut self.grapple_ramp_time,
             "grapplePullAccel" => &mut self.grapple_pull_accel,
+            "grappleSpring" => &mut self.grapple_spring,
+            "grappleDamp" => &mut self.grapple_damp,
+            "grappleTug" => &mut self.grapple_tug,
             "grappleAirAccel" => &mut self.grapple_air_accel,
             "grappleAirSpeed" => &mut self.grapple_air_speed,
             "grappleDecel" => &mut self.grapple_decel,

@@ -43,7 +43,8 @@ export function safeBot(world, { without = [] } = {}) {
       if (z < -3400 && z > -3560) want = 60;
       if (!can('grapple') && z > -1150 && z < -150) want = z < -500 ? 400 : 310; // the slow way: hop the blocks
       if (!s.grounded && z > -750 && z < -300 && can('grapple')) {
-        i.yaw = Math.atan2(-(1600 - x), -(-300 - z)); i.pitch = Math.atan2(60 - y - 60, Math.hypot(1600 - x, -300 - z));
+        const [bx, by, bz] = world.course.targets[0];
+        i.yaw = Math.atan2(x - bx, z - bz); i.pitch = Math.atan2(by - y - 60, Math.hypot(bx - x, bz - z));
         i.grapplePressed = air > 8;
         return i;
       }
@@ -61,8 +62,8 @@ export function safeBot(world, { without = [] } = {}) {
 }
 
 /** Play the course. Stops after `laps`, after `seconds`, or at the first fall if `stopOnFall`. */
-export function playCourse(world, bot, { laps = 1, seconds = 90, preset, stopOnFall = false, from, onTick } = {}) {
-  const P = preset ? applyPreset(preset) : COURSE_RULES, race = createRace(world.course), events = [];
+export function playCourse(world, bot, { laps = 1, seconds = 90, preset, rules, stopOnFall = false, from, onTick } = {}) {
+  const P = { ...(preset ? applyPreset(preset) : COURSE_RULES), ...rules }, race = createRace(world.course), events = [];
   let s = createPlayer((from ?? world.course.start).pos);
   if (from) race.section = from.section;
   for (let t = 0; t < seconds * 60; t++) {
