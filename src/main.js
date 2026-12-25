@@ -5,6 +5,8 @@ import { WHIP, ropeMesh } from './rope.js';
 import { controls, grappleKey } from './controls.js';
 import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
+import { createTape, ghostAt, medal, nextMedal, openRecords } from './records.js';
+import { ghost as drawGhost, pads, panel, text } from './neon.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
 import { Renderer } from './render.js';
@@ -56,7 +58,7 @@ function respawn(i = station) {
   setWorld(practice); pickRules();
   place(practice.stations[i]);
   history.length = 0; peak = 0; run.startTick = null;
-  $('tip').textContent = '';
+  $('tip').textContent = ''; flash('');
   $('station').textContent = `${i + 1}  ${practice.stations[i].name}`;
   $('timer').textContent = '';
 }
@@ -64,35 +66,72 @@ function respawn(i = station) {
 /** Start the speed course from the beginning. */
 function startCourse() {
   setWorld(course);
-  race = createRace(course.course);
+  race = createRace(course.course); ranked = true; tape = createTape();
   pickRules();
   place(course.course.start);
   history.length = 0; peak = 0;
   $('tip').textContent = '';
   $('station').textContent = 'Speed course';
-  $('timer').textContent = lapTimes.best ? `best ${lapTimes.best.toFixed(2)}` : '';
+  $('timer').textContent = ''; flash('');
 }
 const restart = () => (race ? startCourse() : respawn());
 
-const lapTimes = { best: null, last: '' }; // this visit only
+let store = null;
+try { store = localStorage; } catch { /* blocked: laps last until you leave */ }
+const records = openRecords(store ?? { getItem: () => null, setItem() {} }, course.course.version, course.course.sections.length);
+let ranked = true, tape = createTape(), lastLap = null, showGhost = true;
+const signed = (t) => `${t < 0 ? '-' : '+'}${Math.abs(t).toFixed(2)}`;
+
+/** A message near the top for a couple of seconds. */
+let flashTimer;
+function flash(title, note = '', good = false) {
+  clearTimeout(flashTimer);
+  $('split').textContent = title; $('split').classList.toggle('good', good);
+  if (note) $('split').append(Object.assign(document.createElement('small'), { textContent: note }));
+  if (title) flashTimer = setTimeout(() => { $('split').textContent = ''; }, 2600);
+}
+
+function showBoard() {
+  const { best, laps } = records, next = nextMedal(best?.time ?? null);
+  $('goal').textContent = next ? `Next: ${next[0].toLowerCase()}, under ${next[1]} seconds. Kept in this browser only.` : 'You have gold. Now beat yourself. Kept in this browser only.';
+  $('board').replaceChildren(...laps.map((l, i) => {
+    const li = document.createElement('li');
+    li.append(...[`${i + 1}`, l.time.toFixed(3), medal(l.time) ?? '', `${l.falls} fall${l.falls === 1 ? '' : 's'}, ${new Date(l.when).toLocaleDateString()}`].map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+    return li;
+  }));
+}
+showBoard();
+
 const cleared = new Set(); // sections you've got past this visit: no more tips there
 function courseEvents(from) {
-  for (const e of updateRace(race, from, player)) {
-    if (e.type === 'start') lapTimes.last = '';
-    if (e.type === 'section') cleared.add(e.section - 1);
+  const best = records.best, events = updateRace(race, from, player), done = tape.lap;
+  if (race.section >= 0) tape.record(race.time, player.pos, race.began);
+  if (P === tuned) ranked = false; // your own values: play all you like, but it doesn't go on the board
+  for (const e of events) {
+    let good = false;
+    if (e.type === 'section') {
+      cleared.add(e.section - 1);
+      const mine = race.splits.reduce((a, b) => a + b, 0), gap = best && mine - best.splits.slice(0, e.section).reduce((a, b) => a + b, 0);
+      good = best !== null && gap < 0;
+      if (best) flash(signed(gap), `${race.course.sections[e.section - 1].name} ${race.splits.at(-1).toFixed(2)}`, good);
+    }
+    if (e.type === 'ring') flash('Through the ring!', '', true);
     if (e.type === 'lap') {
       cleared.add(race.course.sections.length - 1);
-      const gap = lapTimes.best === null ? '' : `  ${e.time < lapTimes.best ? '' : '+'}${(e.time - lapTimes.best).toFixed(2)}`;
-      lapTimes.last = `Last lap ${e.time.toFixed(2)}${gap}`;
-      if (lapTimes.best === null || e.time < lapTimes.best) lapTimes.best = e.time;
+      lastLap = e.time; good = ranked && (!best || e.time < best.time);
+      const won = medal(e.time), note = [ranked ? won && `${won} medal` : 'Your own values, so not on the board', best && `${signed(e.time - best.time)} to your best`].filter(Boolean).join('. ');
+      flash(`${good && best ? 'New best! ' : ''}${e.time.toFixed(3)}`, note, good);
+      if (ranked) { records.add({ time: e.time, splits: e.splits, falls: e.falls, when: Date.now() }, done); showBoard(); }
+      ranked = P !== tuned; // each lap is judged on its own
       console.info(`Lap ${e.lap}: ${e.time.toFixed(2)} s, ${e.falls} falls, sections ${e.splits.map((t) => t.toFixed(2)).join(' ')}`);
     }
+    sound.race(e.type, good);
     if (e.type === 'fall') { place(e.spawn); return; }
   }
   const at = race.course.sections[race.section];
   $('tip').textContent = at && !cleared.has(race.section) ? at.tip.replace('{grapple}', grappleKey(input.device, input.padLayout, input.padName)) : '';
-  $('station').textContent = at ? `${race.section + 1}/${race.course.sections.length}  ${at.name}` : 'Speed course: the clock starts at the green line';
-  $('timer').textContent = [at && race.time.toFixed(2), lapTimes.last, lapTimes.best && `Best ${lapTimes.best.toFixed(2)}`].filter(Boolean).join('   ');
+  $('station').textContent = at ? `${race.section + 1}/${race.course.sections.length}  ${at.name}` : 'Speed course: the clock starts at the line';
+  $('timer').textContent = [at && race.time.toFixed(2), records.best && `Best ${records.best.time.toFixed(2)}`].filter(Boolean).join('   ');
 }
 
 // ------------------------------------------------------------ pause / play
@@ -127,6 +166,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') restart();
   else if (e.code === 'Digit0') startCourse();
   else if (e.code === 'KeyT') showTrail = !showTrail;
+  else if (e.code === 'KeyG') showGhost = !showGhost;
   else if (/^Digit[1-8]$/.test(e.code)) respawn(+e.code.at(-1) - 1);
 });
 
@@ -204,6 +244,29 @@ const heat = (speed) => { const t = Math.min(1, speed / 900); return [0.15 + 0.8
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'); // then the lights stay still
 let glowTime = 0;
+
+const WHITE = [0.9, 1, 1], ICE = [0.25, 0.75, 1], METAL = { Gold: [1, 0.78, 0.2], Silver: [0.8, 0.88, 0.95], Bronze: [0.95, 0.5, 0.22] };
+/** Everything on the course that's made of light: the panel over the line, names of sections, pads, rings, the ghost. */
+function lights(out, eye, alpha) {
+  const { sections, pads: list } = race.course, first = sections[0].at, best = records.best?.time ?? null, next = nextMedal(best), t = calm.matches ? 0 : glowTime;
+  const running = race.section >= 0, bob = 4 * Math.sin(t * 1.4);
+  panel(out, {
+    at: [first[0], first[1] + 260 + bob, first[2]], yaw: 0, width: 470, height: 232, color: ICE,
+    rows: [
+      { text: running ? race.time.toFixed(2) : 'Ready', size: 62, color: WHITE },
+      { text: `Best ${best?.toFixed(2) ?? '--.--'}`, size: 28, color: best ? METAL[medal(best)] ?? ICE : ICE },
+      lastLap ? { text: `Last ${lastLap.toFixed(2)}`, size: 22, color: ICE } : { text: 'Cross to start', size: 22, color: ICE },
+      next ? { text: `${next[0]} ${next[1].toFixed(2)}`, size: 22, color: METAL[next[0]] } : { text: 'Beat yourself', size: 22, color: METAL.Gold },
+    ],
+  });
+  sections.forEach((s, i) => {
+    const d = sub(s.at, eye), f = forwardVec(s.yaw), ahead = d[0] * f[0] + d[2] * f[2];
+    if (i && ahead > 0 && Math.hypot(...d) < 1800) text(out, `${i + 1} ${s.name}`, add(s.at, [0, 250, 0]), s.yaw, 30, ICE);
+  });
+  pads(out, list, t);
+  const then = showGhost && running && records.ghost && ghostAt(records.ghost, race.time - (1 - alpha) * TICK);
+  if (then && Math.hypot(...sub(then.pos, player.pos)) > 60) drawGhost(out, then.pos, then.yaw); // out of your way when you're level
+}
 function render(alpha, dt) {
   const pos = prev.map((v, i) => v + (player.pos[i] - v) * alpha);
   const ease = (rate) => 1 - Math.exp(-rate * dt);
@@ -248,6 +311,7 @@ function render(alpha, dt) {
     for (let i = 4 - player.tick % 4 + 4; i < trail.length - 10; i += 4) quad(trail[i - 4].p, trail[i].p, 0.25 + 0.75 * i / trail.length);
   } else if (showTrail) for (let i = 1; i < trail.length - 6; i++)
     lines.push(...trail[i - 1].p, ...heat(trail[i - 1].speed), ...trail[i].p, ...heat(trail[i].speed));
+  if (race) lights(ribbon, eye, alpha);
   // Grapple targets: a ring and dot facing you. They close up and brighten when a grapple would catch there.
   if (!player.grapple) for (const point of race?.course.targets ?? []) {
     const on = !!targetAim(point, input.yaw, input.pitch), at = add(point, norm(sub(eye, point)), 40); // clear of the beam

@@ -1,24 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSE_RULES, buildCourse, route } from '../src/course.js';
+import { COURSE_RULES, PART, PATH, buildCourse, route } from '../src/course.js';
 import { createRace, updateRace } from '../src/race.js';
 import { createPlayer, emptyInput, forwardVec, step } from '../src/movement.js';
 import { len2 } from '../src/world.js';
+import { along, locate } from '../src/path.js';
 import { playCourse, safeBot } from '../scripts/course-bot.mjs';
 
 const world = buildCourse(), { sections, start } = world.course;
 
-test('the careful line finishes three laps in a row, 35 to 55 seconds each', () => {
-  const { events, race } = playCourse(world, safeBot(world), { laps: 3, seconds: 200, stopOnFall: true });
+test('the careful line finishes three laps in a row, 55 to 80 seconds each', () => {
+  const { events, race } = playCourse(world, safeBot(world), { laps: 3, seconds: 260, stopOnFall: true });
   assert.equal(race.lap, 3, `last event ${JSON.stringify(events.at(-1))}`);
   for (const l of events.filter((e) => e.type === 'lap')) {
-    assert.ok(l.time > 35 && l.time < 55, `lap took ${l.time}`);
+    assert.ok(l.time > 55 && l.time < 80, `lap took ${l.time}`);
     assert.equal(l.splits.length, sections.length);
     assert.ok(Math.abs(l.splits.reduce((a, b) => a + b, 0) - l.time) < 1e-9);
   }
 });
 
-for (const [move, section] of [['crouch', 1], ['wall run', 2], ['wall kick', 3]])
+for (const [move, section] of [['crouch', 1], ['wall run', 2], ['wall kick', 3], ['grapple', 9]])
   test(`section ${section + 1} needs the ${move}`, () => {
     const { race, events } = playCourse(world, safeBot(world, { without: [move] }), { seconds: 90 });
     assert.equal(race.section, section, `reached ${race.section}: ${JSON.stringify(events.slice(-2))}`);
@@ -70,29 +71,37 @@ test('every spawn point stands on solid ground, just past its own line', () => {
   assert.equal(world.trace(start.pos, start.pos, [-16, 0, -16], [16, 72, 16]).startSolid, false);
 });
 
-test('holding only W carries you round both bends at full speed, with the view following or not', () => {
-  const P = COURSE_RULES;
-  // where you are just after jumping at the first wall of each bend, and which way you look
-  for (const [pos, vel, look] of [[[-60, -330, -3930], [-150, 250, -260], 0], [[1660, 10, 1130], [150, 250, 260], -Math.PI]])
+/** Hold W on a wall, with the view following the bend. */
+function ride(pos, vel, yaw, { off = 0, follow = 1, ticks = 300, until = () => false } = {}) {
+  const s = createPlayer(pos); s.vel = vel; yaw += off;
+  let ran = 0, best = 0, slowest = 1e9;
+  for (let i = 0; i < ticks && !until(s); i++) {
+    step(s, { ...emptyInput(), forward: 1, yaw }, COURSE_RULES, world);
+    yaw += s.wallTurn * follow;
+    if (s.wall) { ran++; best = Math.max(best, len2(s.vel)); if (ran > 45) slowest = Math.min(slowest, len2(s.vel)); }
+  }
+  return { s, ran, best, slowest };
+}
+
+test('holding only W carries you round the first bend, the S-curve and the broken wall at full speed, with the view following or not', () => {
+  // where you are just after jumping at each wall, and which way you look
+  for (const [name, pos, vel, look] of [['first bend', [-60, -330, -3930], [-150, 250, -260], 0], ['S-curve', [1540, 10, 1130], [-150, 250, 260], -Math.PI], ['broken wall', [2860, 720, 4930], [150, 250, 260], -Math.PI]])
     for (const follow of [0, 1]) for (const off of [-0.2, 0, 0.17]) {
-      const s = createPlayer(pos); s.vel = vel;
-      let yaw = look + off, best = 0, ran = 0;
-      for (let i = 0; i < 140; i++) {
-        step(s, { ...emptyInput(), forward: 1, yaw }, P, world);
-        yaw += s.wallTurn * follow;
-        if (s.wall) { ran++; best = Math.max(best, len2(s.vel)); if (ran > 45) assert.ok(len2(s.vel) > 380, `slowed to ${len2(s.vel).toFixed(0)} after ${ran} ticks, view off by ${off}, follow ${follow}`); }
-      }
-      assert.ok(ran > 90 && best > 400, `ran ${ran} ticks, best ${best.toFixed(0)}, off ${off}, follow ${follow}`);
+      const { ran, best, slowest } = ride(pos, vel, look, { off, follow, ticks: 115 });
+      assert.ok(ran > 70 && best > 400 && slowest > 380, `${name}: ran ${ran} ticks, best ${best.toFixed(0)}, slowest ${slowest.toFixed(0)}, off ${off}, follow ${follow}`);
     }
 });
 
-test('holding only W off the end of each bend\'s first wall drops you on the island', () => {
-  const P = COURSE_RULES;
-  for (const [pos, vel, look] of [[[-60, -330, -3930], [-150, 250, -260], 0], [[1660, 10, 1130], [150, 250, 260], -Math.PI]]) {
-    const s = createPlayer(pos); s.vel = vel;
-    let yaw = look;
-    for (let i = 0; i < 300 && !s.grounded; i++) { step(s, { ...emptyInput(), forward: 1, yaw }, P, world); yaw += s.wallTurn; }
-    assert.ok(s.grounded && route(s.pos).deg > 79 && route(s.pos).deg < 109, `ended at ${s.pos.map(Math.round)}`);
+test("holding only W off the end of the first bend's wall drops you on the island", () => {
+  const { s } = ride([-60, -330, -3930], [-150, 250, -260], 0, { until: (p) => p.grounded });
+  const at = route(s.pos);
+  assert.ok(s.grounded && at.part === PART.bend && at.deg > 79 && at.deg < 109, `ended at ${s.pos.map(Math.round)}`);
+});
+
+test('the S-curve and the broken wall have no floor: holding W without jumping across ends in a fall', () => {
+  for (const [pos, vel, section] of [[[1540, 10, 1130], [-150, 250, 260], 6], [[2860, 720, 4930], [150, 250, 260], 8]]) {
+    const { s } = ride(pos, vel, -Math.PI, { ticks: 900, until: (p) => p.grounded || p.pos[1] < sections[section].fallY });
+    assert.ok(s.pos[1] < sections[section].fallY, `${sections[section].name}: ended at ${s.pos.map(Math.round)}`);
   }
 });
 
@@ -123,7 +132,7 @@ test('the big gap has a slow way round without the grapple, and the grapple beat
   const time = (without) => {
     const { events } = playCourse(world, safeBot(world, { without }), { stopOnFall: true });
     const at = (n) => events.find((e) => e.type === 'section' && e.section === n)?.tick;
-    assert.ok(events.some((e) => e.type === 'lap'), `no lap without ${without}: ${JSON.stringify(events.at(-1))}`);
+    assert.ok(at(6), `not across without ${without}: ${JSON.stringify(events.at(-1))}`);
     return (at(6) - at(5)) / 60;
   };
   const fast = time([]), slow = time(['grapple']);
@@ -161,4 +170,80 @@ test('curved walls: jump left round the start, double jump right, and you run th
     assert.ok(!climbed, `climbed the wall instead: ${at}`);
     assert.ok(ran > 100, `ran for ${ran} ticks: ${at}`);
   }
+});
+
+test('the line closes on itself, and every point on it knows where it is', () => {
+  assert.ok(Math.hypot(PATH.end.x - PATH.segs[0].x, PATH.end.z - PATH.segs[0].z) < 1e-6);
+  PATH.segs.forEach((g, part) => { for (const k of [0.1, 0.5, 0.9]) for (const left of [-150, 0, 200]) {
+    const [x, z] = along(PATH, part, g.len * k, left), at = locate(PATH, [x, 0, z]);
+    assert.ok(at.part === part && Math.abs(at.d - g.len * k) < 0.01 && Math.abs(at.left - left) < 0.01, `part ${part}, ${k}, ${left}: ${JSON.stringify(at)}`);
+  } });
+});
+
+test('falling past the next gate does not count as reaching it', () => {
+  for (const [i, s] of sections.entries()) {
+    const race = Object.assign(createRace(world.course), { section: (i + sections.length - 1) % sections.length }), f = forwardVec(s.yaw);
+    const under = (d) => [s.at[0] + f[0] * d, s.at[1] - 150, s.at[2] + f[2] * d];
+    updateRace(race, under(-5), { pos: under(5) });
+    assert.notEqual(race.section, i, s.name);
+  }
+});
+
+test('every face of the course is flat and points outwards', () => {
+  for (const b of world.brushes) {
+    const pts = b.faces.flatMap((f) => f.pts), mid = [0, 1, 2].map((k) => pts.reduce((a, p) => a + p[k], 0) / pts.length);
+    for (const f of b.faces) {
+      const out = (p) => p.reduce((a, v, k) => a + (v - f.pts[0][k]) * f.n[k], 0);
+      assert.ok(out(mid) < 0 && f.pts.every((p) => Math.abs(out(p)) < 0.01), `${b.shape[0]} face ${b.faces.indexOf(f)}`);
+    }
+  }
+});
+
+test('the launch pads: hands off lands both throws, and the ring skips the middle platform', () => {
+  const go = (doubleJump) => {
+    const s = createPlayer([2800, -59, 2500]), race = Object.assign(createRace(world.course), { section: 7 }), seen = [];
+    let air = -1;
+    for (let i = 0; i < 700 && race.section === 7; i++) {
+      const prev = [...s.pos];
+      if (air >= 0) air++;
+      step(s, { ...emptyInput(), forward: 1, yaw: -Math.PI, jumpPressed: air === doubleJump }, COURSE_RULES, world);
+      for (const e of updateRace(race, prev, s)) { seen.push(e.type); if (e.type === 'launch') air = Math.max(air, 0); }
+    }
+    return { seen: seen.join(' '), ticks: s.tick };
+  };
+  const plain = go(), ring = go(30);
+  assert.equal(plain.seen, 'boost launch launch section');
+  assert.equal(ring.seen, 'boost launch ring section');
+  assert.ok(ring.ticks < plain.ticks - 18, `ring ${ring.ticks}, pads ${plain.ticks}`);
+});
+
+test('the twin hooks swing you into the slide, never over it, and the slide brings you home', () => {
+  const [, ...hooks] = world.course.targets;
+  for (const speed of [260, 420]) for (const wait of [3, 12, 25]) for (const jumpZ of [4600, 4520]) {
+    const time = [true, false].map((crouch) => {
+      const s = createPlayer([1200, 641, 4800]), race = Object.assign(createRace(world.course), { section: 9 });
+      s.vel = [0, 0, -speed];
+      let air = 0, lap = false;
+      for (let i = 0; i < 1200 && !lap; i++) {
+        const prev = [...s.pos], r = route(s.pos), input = { ...emptyInput(), forward: 1, yaw: r.yaw - Math.atan(r.left / 200), crouch: crouch && s.pos[2] < 2900 };
+        if (s.grounded && s.pos[2] < jumpZ && s.pos[2] > 4480) { input.jumpPressed = true; air = 0; }
+        const at = hooks.find((h) => s.pos[2] > h[2] + 40);
+        if (!s.grounded && !s.grapple && at && ++air > wait && s.pos[2] > 3000) Object.assign(input, { yaw: Math.atan2(s.pos[0] - at[0], s.pos[2] - at[2]), pitch: Math.atan2(at[1] - s.pos[1] - 60, s.pos[2] - at[2]), grapplePressed: true });
+        step(s, input, COURSE_RULES, world);
+        const events = updateRace(race, prev, s), where = `speed ${speed}, wait ${wait}, jump at ${jumpZ}, ${s.pos.map(Math.round)}`;
+        assert.ok(!events.some((e) => e.type === 'fall'), `fell: ${where}`);
+        if (s.pos[2] < 2000 && s.pos[2] > 1200) assert.ok(s.pos[1] < 700, `flew over the slide: ${where}`);
+        lap = events.some((e) => e.type === 'lap');
+      }
+      assert.ok(lap, 'got home');
+      return s.tick;
+    });
+    assert.ok(time[0] < time[1], `slide ${time[0]}, run ${time[1]}`);
+  }
+});
+
+test('holding crouch against a wall in the air keeps your speed along it, instead of starting a wall run', () => {
+  const s = createPlayer([-60, -300, -3930]); s.vel = [-300, 0, -1000];
+  for (let i = 0; i < 20; i++) { step(s, { ...emptyInput(), forward: 1, crouch: true }, COURSE_RULES, world); assert.equal(s.wall, null); }
+  assert.ok(len2(s.vel) > 850, `slowed to ${len2(s.vel).toFixed(0)}`);
 });

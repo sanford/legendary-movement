@@ -5,15 +5,15 @@ import { cross, dot, norm, sub } from './world.js';
 const COLORS = {
   floor: [0.40, 0.45, 0.50], prop: [0.56, 0.53, 0.47], ramp: [0.72, 0.58, 0.34],
   wall: [0.27, 0.56, 0.60], hook: [0.72, 0.36, 0.28], finish: [0.36, 0.62, 0.38],
-  climb: [0.45, 0.42, 0.66],
+  climb: [0.45, 0.42, 0.66], chute: [0.72, 0.58, 0.34],
   body: [0.95, 0.45, 0.20], trail: [0.98, 0.80, 0.30], // used by the clip maker
 };
 // Neon: edges glow, faces are dark glass. Each kind has a pattern as well as a colour, so colour is never the only clue.
 const NEON = {
   floor: [0.16, 0.55, 1.0], prop: [1.0, 0.22, 0.12], ramp: [1.0, 0.62, 0.08],
-  wall: [1.0, 0.14, 0.72], hook: [0.50, 1.0, 0.20], finish: [0.85, 1.0, 1.0], climb: [0.52, 0.30, 1.0],
+  wall: [1.0, 0.14, 0.72], hook: [0.50, 1.0, 0.20], finish: [0.85, 1.0, 1.0], climb: [0.52, 0.30, 1.0], chute: [1.0, 0.62, 0.08],
 };
-const PATTERN = { floor: 0, wall: 1, prop: 2, hook: 3, ramp: 4, finish: 5, climb: 6 };
+const PATTERN = { floor: 0, wall: 1, prop: 2, hook: 3, ramp: 4, finish: 5, climb: 6, chute: 7 };
 const SKY = [0.80, 0.85, 0.88];
 
 const VS = `#version 300 es
@@ -60,7 +60,7 @@ void main(){
   vec2 p=vec2(dot(vPos,t),dot(vPos,b));
   float d=distance(vPos,uEye), e=min(min(vEdge.x,vEdge.y),min(vEdge.z,vEdge.w)), px=fwidth(e), w=max(2.2,px*1.1);
   float line=1.-smoothstep(w-px,w+px,e), glow=line+.30*exp(-e/16.), fill=.05;
-  glow+=grid(p,64.,1.)*.10+grid(p,256.,1.4)*.22;
+  if(vKind!=7) glow+=grid(p,64.,1.)*.10+grid(p,256.,1.4)*.22;
   if(vKind==0) glow+=pulse(vAlong,1400.,700.,14.)*.20;
   else if(vKind==1){ float v=abs(fract(vPos.y/150.)-.5)*150.; glow+=pulse(vAlong+v*.8,300.,420.,9.)*.50+grid(p,64.,1.4)*.16; fill+=.10+.06*fract(vAlong/128.); }          // chevrons pointing the way
   else if(vKind==2){ float s=fract((p.x+p.y)/90.), a=fwidth((p.x+p.y)/90.); fill+=.22*smoothstep(.5-a,.5+a,s); }          // hazard stripes
@@ -68,6 +68,7 @@ void main(){
   else if(vKind==4) glow+=pulse(vAlong,220.,520.,5.)*.40;                                                             // light running downhill
   else if(vKind==5) fill+=.9;
   else if(vKind==6){ float f=fract((vPos.y-uTime*60.)/44.); glow+=smoothstep(.80,1.,f)*smoothstep(1.,.985,f)*.45*(1.-abs(n.y)); } // rungs climbing
+  else if(vKind==7){ float a=vAlong/96., k=abs(fract(a-.5)-.5)/max(fwidth(a),1e-5); glow+=(1.-smoothstep(.6,1.8,k))*.30+pulse(vAlong,380.,900.,6.)*.30; fill+=.06; } // rungs across a bent slope, where a flat grid would break up
   float rim=pow(1.-max(0.,dot(n,view)),3.);
   vec3 glass=vec3(.010,.016,.034)+vColor*(fill*.55+rim*.07)+vec3(.02,.03,.06)*max(0.,n.y);
   float fog=1.-exp(-pow(d/7500.,1.5));
@@ -169,7 +170,7 @@ export class Renderer {
         const next = f.pts[(i + 1) % f.pts.length];
         return ends.some((pts) => has(pts, q) && has(pts, next)) ? null : { q, in: norm(cross(f.n, sub(next, q))) };
       });
-      const corner = (q) => [...q, ...f.n, ...colors[b.kind], ...[0, 1, 2, 3].map((i) => (sides[i] ? Math.abs(dot(sub(q, sides[i].q), sides[i].in)) : 1e4)), PATTERN[b.kind] ?? 0, along(q)];
+      const corner = (q) => [...q, ...f.n, ...colors[b.kind], ...[0, 1, 2, 3].map((i) => (sides[i] ? Math.abs(dot(sub(q, sides[i].q), sides[i].in)) : 1e4)), PATTERN[b.kind] ?? 0, along(q, b)];
       for (let i = 2; i < f.pts.length; i++) for (const q of [f.pts[0], f.pts[i - 1], f.pts[i]]) data.push(...corner(q));
     }
     gl.bindVertexArray(this.mesh.v);

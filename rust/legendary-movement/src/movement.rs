@@ -711,7 +711,7 @@ impl Player {
     /// Called on airborne contact.
     fn try_wall_run<W: World + ?Sized>(&mut self, c: &Ctx<W>, n: Vec3) -> bool {
         let p = c.p;
-        if self.grapple.is_some() || !self.can_wall_run(p, c.world, n, self.pos) { return false; }
+        if self.grapple.is_some() || c.input.crouch || !self.can_wall_run(p, c.world, n, self.pos) { return false; }
         if p.climb != 0.0 && -dot(c.forward, n) >= FACING && !self.keeps_running(c, n) { return false; } // that's a climb, and it may be used up
         let entry_speed = len2(self.vel);
         self.vel = clip(self.vel, n);

@@ -66,6 +66,13 @@ export function hood(x, y, zHigh, zLow, w, h, kind = 'prop') {
   ], kind, ['hood', x, y, zHigh, zLow, w, h]);
 }
 
+/** An upright three-sided block: a sloped triangle on top, flat at height y underneath. Corners go anticlockwise seen from above. Any curved, banked surface can be tiled with these. */
+export function wedge(top, y, kind = 'ramp') {
+  const [a, b, c] = top, low = top.map((p) => [p[0], y, p[2]]);
+  const side = (i, j) => ({ n: norm([top[i][2] - top[j][2], 0, top[j][0] - top[i][0]]), pts: [low[i], low[j], top[j], top[i]] });
+  return brush([{ n: norm(cross(sub(b, a), sub(c, a))), pts: top }, { n: [0, -1, 0], pts: [...low].reverse() }, side(0, 1), side(1, 2), side(2, 0)], kind, ['wedge', top, y]);
+}
+
 export class World {
   constructor(brushes) { this.brushes = brushes; }
 

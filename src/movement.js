@@ -425,8 +425,8 @@ function keepsRunning({ s, P, forward }, n) {
 
 /** Called on airborne contact. */
 function tryWallRun(ctx, n) {
-  const { s, P, emit, forward } = ctx;
-  if (s.grapple || !canWallRun(ctx, n, s.pos)) return false;
+  const { s, P, emit, forward, input } = ctx;
+  if (s.grapple || input.crouch || !canWallRun(ctx, n, s.pos)) return false; // crouch lets go of walls, so it doesn't take hold either
   if (P.climb && -dot(forward, n) >= FACING && !keepsRunning(ctx, n)) return false; // that's a climb, and it may be used up
   const before = len2(s.vel);
   s.vel = clip(s.vel, n);

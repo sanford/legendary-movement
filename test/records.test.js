@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TICK } from '../src/params.js';
+import { KEEP, MEDALS, createTape, ghostAt, medal, nextMedal, openRecords } from '../src/records.js';
+import { ghost, pads, panel, text } from '../src/neon.js';
+import { buildCourse } from '../src/course.js';
+
+const shelf = (data = {}) => ({ data, getItem: (k) => data[k] ?? null, setItem(k, v) { data[k] = v; } });
+const lap = (time) => ({ time, splits: [time / 2, time / 2], falls: 0, when: 1 });
+const tape = { first: 0, at: [0, 0, 0, 1, 1, 1] };
+
+test('the board survives a reload, keeps the ten best in order, and the ghost is the best one', () => {
+  const s = shelf(), r = openRecords(s, 2, 2);
+  for (let i = 0; i < 14; i++) r.add(lap(60 + (i * 5) % 14), { first: 0, at: [i, 0, 0, i, 0, 0] });
+  const again = openRecords(s, 2, 2);
+  assert.deepEqual(again.laps.map((l) => l.time), Array.from({ length: KEEP }, (_, i) => 60 + i));
+  assert.equal(again.ghost.at[0], 0);
+  assert.equal(again.add(lap(99), tape), null);
+  assert.equal(openRecords(s, 3, 2).best, null, 'a new layout starts a new board');
+});
+
+test('blocked, full or damaged storage never breaks anything', () => {
+  const blocked = { getItem() { throw new Error('no'); }, setItem() { throw new Error('full'); } }, r = openRecords(blocked, 2, 2);
+  assert.equal(r.add(lap(60), tape), 1);
+  assert.equal(r.best.time, 60);
+  for (const bad of ['{', '[]', '7', '{"laps":5}', '{"laps":[null,{"time":"x"},{"time":1,"splits":[1],"falls":0,"when":0}],"ghost":{"at":[1]}}'])
+    assert.equal(openRecords(shelf({ 'legendary-movement/course-2': bad }), 2, 2).best, null, bad);
+});
+
+test('the ghost is within an inch of where you were, at every tick', () => {
+  const where = (t) => [Math.sin(t) * 400, t * 5, -t * 420], t0 = 0.007, r = createTape();
+  for (let i = 0; i <= 600; i++) r.record(t0 + i * TICK, where(i * TICK), i === 0);
+  for (let i = 0; i <= 595; i++) {
+    const g = ghostAt(r.lap, t0 + i * TICK), p = where(i * TICK);
+    assert.ok(Math.hypot(...g.pos.map((v, k) => v - p[k])) < 1, `tick ${i}`);
+  }
+  assert.equal(ghostAt(r.lap, 60), null);
+});
+
+test('medals run from bronze to gold', () => {
+  const [[, gold], [, silver], [, bronze]] = MEDALS;
+  assert.ok(gold < silver && silver < bronze);
+  assert.deepEqual([gold, silver, bronze, bronze + 1].map(medal), ['Gold', 'Silver', 'Bronze', null]);
+  assert.deepEqual([null, bronze + 1, bronze, silver, gold].map((t) => nextMedal(t)?.[0]), ['Bronze', 'Bronze', 'Silver', 'Gold', undefined]);
+});
+
+test('signs are whole triangles of real numbers, and every section name has all its letters', () => {
+  const { course } = buildCourse(), out = [];
+  text(out, '0123456789.:-+/', [0, 0, 0], 1, 30, [1, 1, 1]);
+  panel(out, { at: [0, 0, 0], yaw: 0, width: 400, height: 200, color: [1, 1, 1], rows: [{ text: 'Ready', size: 60, color: [1, 1, 1] }] });
+  pads(out, course.pads, 3.7); ghost(out, [1, 2, 3], 2);
+  assert.ok(out.length % 18 === 0 && out.every(Number.isFinite));
+  const words = [...course.sections.map((s) => s.name), 'Best Last Ready Cross to start Beat yourself Gold Silver Bronze'].join('');
+  for (const ch of new Set(words.replaceAll(' ', ''))) { const one = []; text(one, ch, [0, 0, 0], 0, 30, [1, 1, 1]); assert.ok(one.length, `no letter ${ch}`); }
+});

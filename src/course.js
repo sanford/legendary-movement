@@ -1,69 +1,96 @@
-// The speed course: a loop over a void. Seven sections, always turning right.
+// The speed course: a loop over a void, eleven sections. src/path.js holds the line it follows.
 //
-//   leg A runs toward -Z at x = 0, the first bend carries you round to leg B at x = 2R, which runs back toward +Z,
-//   and the last bend returns you to the start. It drops 400 down the launch ramp and climbs back up along leg B.
+//   Leg A runs toward -Z at x = 0 and bends round to leg B at x = 1600, which runs back. An S-curve swings out to leg D at
+//   x = 2800, where launch pads throw you up to the high road. It bends round to leg E at x = 1200, and a banked S-shaped
+//   slide carries you down to the start. Heights: 0 at the start, -400 down the launch ramp, 640 on the high road.
 import { applyPreset } from './params.js';
-import { World, box, hood, ramp } from './world.js';
+import { along, createPath, locate } from './path.js';
+import { World, box, hood, ramp, wedge } from './world.js';
 
-const R = 800;          // radius of the racing line round both bends
-const WALL_R = R + 150; // the walls you run are on the outside
-const A = 0, B = 2 * R; // x of each leg
-const BEND_1 = -3900, BEND_2 = 1100; // z where each bend starts
-const LOW = -400, HIGH = -230;
-const LEAD = 200;       // how far a curved wall reaches back beside the platform
-const LANE = 140;       // extra floor outside the curved walls, for running their backs
+const R = 800, S = 600;    // radius of the racing line round the big bends, and round the S-curves
+const A = 0, B = 2 * R, D = B + 2 * S, E = D - 2 * R; // x of each leg
+const BEND_1 = -3900, BEND_2 = 1100, TOP = 4900, S_END = BEND_2 + 2 * S; // z where things turn
+const LOW = -400, HIGH = -230, OVER = -60, HALFWAY = 290, SKY = 640; // heights
+const LEAD = 200;          // how far a curved wall reaches back beside the platform
+const LANE = 140;          // extra floor outside the curved walls, for running their backs
+const SIDE = 150;          // curved walls stand this far from the line
 const BEAM = [B, 90, -270]; // the grapple across the big gap
-const HOOD = 300;       // how far a gate's sloped hood reaches out
+const HOOKS = [[E, SKY + 320, 4020], [E, SKY + 330, 3330]]; // the two across the high gap
+const HOOD = 300;          // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
 
 /** One set of rules for everyone, so times mean something. There is nothing to shoot yet, so you sprint whichever way you go. */
 export const COURSE_RULES = Object.freeze({ ...applyPreset('Forgiving'), sprintAnyWay: 1 });
 
-export const COURSE_VERSION = 1; // raise it whenever a change to the layout makes old times unfair
+export const COURSE_VERSION = 2; // raise it whenever a change to the layout makes old times unfair
 
-/** A point on a bend: degrees travelled round it, distance from its centre. */
-const bend = (first, deg, r) => {
-  const a = deg * RAD;
-  return first ? [R - r * Math.cos(a), BEND_1 - r * Math.sin(a), Math.PI - a] : [R + r * Math.cos(a), BEND_2 + r * Math.sin(a), -a];
-};
+export const PATH = createPath([A, BEND_2], 0, [
+  { go: BEND_2 - BEND_1 }, { turn: 180, r: R }, { go: BEND_2 - BEND_1 },
+  { turn: -90, r: S }, { turn: 90, r: S }, { go: TOP - S_END }, { turn: 180, r: R }, { go: TOP - S_END },
+  { turn: -90, r: S }, { turn: 90, r: S },
+]);
+export const PART = { a: 0, bend: 1, b: 2, sLeft: 3, sRight: 4, d: 5, sky: 6, e: 7, lugeLeft: 8, lugeRight: 9 };
 
-/** Pieces following a bend from one angle to another. */
-function arc(first, from, to, r, y, w, h, kind) {
-  const n = Math.ceil((to - from) / 5), step = (to - from) / n;
+/** Where a point is on the course. See locate() in path.js. */
+export const route = (p) => locate(PATH, p);
+
+/** Pieces following a turn from one angle to another, `left` of the line. */
+function arc(part, from, to, left, y, w, h, kind) {
+  const g = PATH.segs[part], r = g.r + left * Math.sign(g.turn), n = Math.ceil((to - from) / 5), step = (to - from) / n;
   return Array.from({ length: n }, (_, i) => {
-    const [x, z, yaw] = bend(first, from + (i + 0.5) * step, r);
+    const [x, z, yaw] = along(PATH, part, (from + (i + 0.5) * step) * RAD * g.r, left);
     const piece = box(x, y, z, w, h, 2 * (r + w / 2) * Math.tan(step * RAD / 2) + 1, kind, yaw);
-    // Ends that meet the next piece, so they aren't drawn as edges. Faces 4 and 5 are a box's two ends.
-    piece.seams = [...(i > 0 ? [first ? 4 : 5] : []), ...(i < n - 1 ? [first ? 5 : 4] : [])];
+    piece.seams = [...(i > 0 ? [4] : []), ...(i < n - 1 ? [5] : [])]; // ends that meet the next piece aren't drawn as edges. 4 is the back, 5 the front
     return piece;
   });
 }
 
-/** Direction of travel, offset to the left of the racing line, and rough distance along the track, at a point. */
-export function route([x, , z]) {
-  const round = (first) => {
-    const dx = first ? R - x : x - R, dz = first ? BEND_1 - z : z - BEND_2;
-    const a = Math.atan2(dz, dx);
-    return { yaw: (first ? 0 : -Math.PI) - a, left: Math.hypot(dx, dz) - R, deg: a / RAD, bend: first ? 1 : 2, along: a * R };
-  };
-  if (z < BEND_1) return round(true);
-  if (z > BEND_2) return round(false);
-  return x < R ? { yaw: 0, left: A - x, bend: 0, along: BEND_1 - z } : { yaw: -Math.PI, left: x - B, bend: 0, along: z - BEND_2 };
+/** The straight start of a curved wall. It stands beside the platform, so you pick a side before you jump. */
+function lead(part, y) {
+  const g = PATH.segs[part], before = PATH.segs[part - 1], step = Math.abs(g.turn) / Math.ceil(Math.abs(g.turn) / RAD / 5 - 1e-9);
+  const out = ((g.r + SIDE) / Math.cos(step / 2) - g.r) * Math.sign(g.turn); // in line with the corner of the bend's first piece, so there's no lip to catch on
+  const [x, z] = along(PATH, part - 1, before.len - LEAD / 2, out);
+  const piece = box(x, y, z, 24, 600, LEAD + 2, 'wall', before.yaw);
+  piece.seams = [5];
+  return piece;
 }
 
-/** The straight start of a curved wall. It stands beside the platform, so you pick a side before you jump. */
-const lead = (first, y) => {
-  const out = WALL_R / Math.cos(2.5 * RAD) - R; // in line with the corner of the bend's first 5-degree piece, so there's no lip to catch on
-  const piece = first ? box(A - out, y, BEND_1 + LEAD / 2, 24, 600, LEAD + 2, 'wall') : box(B + out, y, BEND_2 - LEAD / 2, 24, 600, LEAD + 2, 'wall');
-  piece.seams = [first ? 5 : 4]; // the end that meets the bend
-  return piece;
-};
+/** The banked slide: height and tilt along it, u from 0 to 1. Tilt is how much higher the outside of the turn is, per unit across. */
+// The tilt eases in from flat: any lip where the pieces meet would catch a fast landing.
+const LUGE = { half: 170, bank: 0.4 };
+const ease = (u) => u * u * (3 - 2 * u);
+const lugeY = (u) => SKY * (1 - (0.8 * u + 0.2 * ease(u)));
+function luge() {
+  const pieces = [], n = 18, h = LUGE.half;
+  for (const part of [PART.lugeLeft, PART.lugeRight]) {
+    const outside = Math.sign(PATH.segs[part].turn), len = PATH.segs[part].len, first = part === PART.lugeLeft;
+    const at = (i, left) => {
+      const t = i / n, [x, z] = along(PATH, part, t * len, left), tilt = LUGE.bank * Math.sin(Math.PI * t) ** 2;
+      return [x, lugeY((t + (first ? 0 : 1)) / 2) + tilt * left * outside, z];
+    };
+    for (let i = 0; i < n; i++) {
+      const low = Math.min(at(i, -h)[1], at(i, h)[1], at(i + 1, -h)[1], at(i + 1, h)[1]) - 40;
+      for (const [l, r] of [[h, 0], [0, -h]]) {
+        const [bl, br, fl, fr] = [at(i, l), at(i, r), at(i + 1, l), at(i + 1, r)];
+        const one = wedge([bl, br, fr], low, 'chute'), two = wedge([bl, fr, fl], low, 'chute'); // sides: 2, 3, 4 follow the corners round
+        one.seams = [2, 4, ...(r ? [] : [3])]; two.seams = [2, 3, ...(l ? [] : [4])];
+        pieces.push(one, two);
+      }
+      // A tall wall on the outside, to ride at speed. The inside is open: that's where the risk is.
+      const [x, z, yaw] = along(PATH, part, (i + 0.5) / n * len, (h + 10) * outside), top = Math.max(at(i, h * outside)[1], at(i + 1, h * outside)[1]) + 300;
+      const rail = box(x, top - 400, z, 20, 400, 2 * (S + h + 20) * Math.tan(Math.PI / 4 / n) + 1, 'wall', yaw);
+      rail.seams = [...(i > 0 ? [4] : []), ...(i < n - 1 ? [5] : [])];
+      pieces.push(rail);
+    }
+  }
+  return pieces;
+}
 
 export function buildCourse() {
   const slab = (x, top, z0, z1, w = 400, kind = 'floor') => box(x, top - 64, (z0 + z1) / 2, w, 64, Math.abs(z1 - z0), kind);
   const b = [
     // 1 Launch ramp: down to speed, then a jump
-    slab(A, 0, 800, 0), slab(A - LANE / 2, 0, BEND_2, 800, 400 + LANE), box(A, 0, 150, 400, 0.5, 24, 'finish'),
+    slab(A, 0, BEND_2, 0), box(A, 0, 450, 400, 0.5, 24, 'finish'),
     box(A, LOW - 64, -320, 400, 64, 640, 'floor'), ramp(A, LOW, 0, -640, 400, -LOW), slab(A, LOW, -640, -1000),
 
     // 2 Low gates: 56 of headroom, so stand and you stop. Then two hops.
@@ -76,7 +103,8 @@ export function buildCourse() {
     slab(A, LOW, -3100, -3350), slab(A - LANE / 2, LOW, -3600, BEND_1, 400 + LANE),
 
     // 3 Curved wall over the void, with one island halfway
-    lead(true, LOW - 150), ...arc(true, 0, 74, WALL_R, LOW - 150, 24, 600, 'wall'), ...arc(true, 79, 109, R - 20 + LANE / 2, LOW - 64, 360 + LANE, 64, 'floor'), ...arc(true, 101, 176, WALL_R, LOW - 150, 24, 600, 'wall'),
+    lead(PART.bend, LOW - 150), ...arc(PART.bend, 0, 74, SIDE, LOW - 150, 24, 600, 'wall'),
+    ...arc(PART.bend, 79, 109, LANE / 2 - 20, LOW - 64, 360 + LANE, 64, 'floor'), ...arc(PART.bend, 101, 176, SIDE, LOW - 150, 24, 600, 'wall'),
 
     // 4 Kick corridor: left, right, left. No wall reaches across alone
     slab(B + LANE / 2, LOW, BEND_1, -3500, 400 + LANE),
@@ -89,30 +117,71 @@ export function buildCourse() {
     slab(B, HIGH, -1150, -750, 860),
 
     // 6 Big gap: too wide to jump. Hook the beam and hold on, or hop the blocks on the left, which is slower
-    box(B, BEAM[1] - 20, BEAM[2], 500, 40, 60, 'hook'), slab(B, -60, -50, 700), slab(B + LANE / 2, -60, 700, BEND_2, 400 + LANE),
+    box(B, BEAM[1] - 20, BEAM[2], 500, 40, 60, 'hook'), slab(B, OVER, -50, 700), slab(B - LANE / 2, OVER, 700, BEND_2, 400 + LANE),
     slab(B + 400, -190, -640, -500, 180), slab(B + 330, -130, -360, -190, 180),
 
-    // 7 Final curve, back up to the start
-    lead(false, -210), ...arc(false, 0, 74, WALL_R, -210, 24, 600, 'wall'), ...arc(false, 79, 109, R - 20 + LANE / 2, -104, 360 + LANE, 64, 'floor'), ...arc(false, 101, 176, WALL_R, -190, 24, 600, 'wall'),
+    // 7 S-curve: a wall on the right, then kick across to one on the left. No floor at all
+    lead(PART.sLeft, OVER - 150), ...arc(PART.sLeft, 0, 80, -SIDE, OVER - 150, 24, 600, 'wall'), ...arc(PART.sRight, 8, 90, SIDE, OVER - 150, 24, 640, 'wall'),
+
+    // 8 Launch pads: up to the high road in two throws, or in one if you make the ring
+    slab(D, OVER, S_END, 2960), slab(D, HALFWAY, 3540, 3960, 340), slab(D, SKY, 4480, TOP - 200), slab(D + LANE / 2, SKY, TOP - 200, TOP, 400 + LANE),
+
+    // 9 Broken wall: kick off before each gap, and the bend carries you back out to the next piece
+    lead(PART.sky, SKY - 150), ...[[0, 46], [62, 110], [126, 178]].flatMap(([from, to]) => arc(PART.sky, from, to, SIDE, SKY - 150, 24, 640, 'wall')),
+
+    // 10 Twin hooks: let go of the first in time to catch the second
+    slab(E, SKY, TOP, 4500), ...HOOKS.map(([x, y, z]) => box(x, y - 20, z, 420, 40, 60, 'hook')), slab(E, SKY, 2960, S_END), ramp(E, SKY - 200, 2960, 3260, 400, 200), // a sloped lip, so coming in low doesn't stop you dead
+
+    // 11 The slide home, with rails to catch you at the bottom. The mouth over its entrance is sloped, so a fast swing is
+    // guided down into it rather than flying over the whole thing
+    hood(E, SKY + 170, 2960, S_END + 40, 560, 560, 'ramp'),
+    ...[-1, 1].map((side) => box(A + side * 210, -64, 900, 20, 164, 400, 'prop')),
+    ...luge(),
   ];
   const world = new World(b);
   world.look = 'neon';
-  world.along = (p) => route(p).along;
+  // For the lights that run along the track. Measured near each piece's own middle, so nothing jumps where the loop closes.
+  world.along = (p, piece) => {
+    const s = route(p).s, mid = route(piece.min.map((v, i) => (v + piece.max[i]) / 2)).s;
+    return s - Math.round((s - mid) / PATH.length) * PATH.length;
+  };
 
   // Each section starts at a gate: a line across the track. spawn is where a fall puts you, fallY is what counts as one.
-  const leg = (name, x, y, z, spawnZ, fallY, tip) => ({ name, tip, at: [x, y, z], yaw: x === A ? 0 : -Math.PI, half: 450, spawn: [x, y + 1, spawnZ], fallY });
+  const leg = (name, x, y, z, on, fallY, tip) => {
+    const yaw = x === A || x === E ? 0 : -Math.PI;
+    return { name, tip, at: [x, y, z], yaw, half: 450, spawn: [x, y + 1, z - Math.cos(yaw) * on], fallY };
+  };
+  const down = (part, t) => { // on the slide, t of the way along that half
+    const [x, z, yaw] = along(PATH, part, PATH.segs[part].len * t);
+    const u = (t + (part === PART.lugeLeft ? 0 : 1)) / 2, outside = Math.sign(PATH.segs[part].turn);
+    return { at: [x, lugeY(u), z], yaw, rise: (lugeY(u + 0.02) - lugeY(u - 0.02)) / (0.04 * 2 * PATH.segs[part].len), tilt: -LUGE.bank * Math.sin(Math.PI * t) ** 2 * outside };
+  };
   world.course = {
-    targets: [[BEAM[0], BEAM[1], BEAM[2] - 34]], // grapple points, drawn as something to aim at
+    targets: [BEAM, ...HOOKS].map(([x, y, z], i) => [x, y, z + (i ? 34 : -34)]), // grapple points, drawn as something to aim at
+    pads: [
+      { type: 'boost', at: [B, OVER, 560], yaw: -Math.PI, half: [70, 110], speed: 560 },
+      { type: 'boost', at: [D, OVER, 2560], yaw: -Math.PI, half: [70, 110], speed: 560 },
+      { type: 'launch', at: [D, OVER, 2880], yaw: -Math.PI, half: [110, 60], speed: 480, up: 760 },
+      { type: 'launch', at: [D, HALFWAY, 3880], yaw: -Math.PI, half: [110, 60], speed: 480, up: 760 },
+      { type: 'ring', at: [D, 560, 3420], yaw: -Math.PI, radius: 75, speed: 760, up: 560 },
+      { type: 'boost', at: [E, SKY, 2460], yaw: 0, half: [70, 110], speed: 620 },
+      ...[[PART.lugeLeft, 0.4], [PART.lugeRight, 0], [PART.lugeRight, 0.35], [PART.lugeRight, 0.75]].map(([part, t]) => ({ type: 'boost', ...down(part, t), half: [150, 90], speed: 760 })),
+      { type: 'boost', at: [A, 0, 820], yaw: 0, half: [175, 110], speed: 700 },
+    ],
     version: COURSE_VERSION,
-    start: { pos: [A, 1, 700], yaw: 0 },
+    start: { pos: [A, 1, 1010], yaw: 0 },
     sections: [
-      leg('Launch ramp', A, 0, 150, 200, LOW - 250, 'Crouch to slide down the ramp, then jump the gap'),
-      leg('Low gates', A, LOW, -1270, -1300, LOW - 250, 'Slide under the gates. Jump first and hold crouch before you land: the slide boosts you'),
-      leg('Curved wall', A, LOW, -3620, -3650, LOW - 350, 'Jump at the wall and hold forward. It carries you to the island'),
-      leg('Kick corridor', B, LOW, -3880, -3850, LOW - 350, 'Run along a wall, then jump across to the next'),
-      leg('Fork', B, LOW, -2080, -2050, LOW - 250, 'Look at the block and climb it, or take the ramp on the left'),
-      leg('Big gap', B, HIGH, -1130, -1100, HIGH - 350, 'Too far to jump. Aim at the glowing target and grapple ({grapple}), or hop the blocks on the left'),
-      leg('Final curve', B, -60, 320, 350, -400, 'Wall, island, wall, then the finish line'),
+      leg('Launch ramp', A, 0, 450, 0, LOW - 250, 'Crouch to slide down the ramp, then jump the gap'),
+      leg('Low gates', A, LOW, -1270, 30, LOW - 250, 'Slide under the gates. Jump first and hold crouch before you land: the slide boosts you'),
+      leg('Curved wall', A, LOW, -3620, 30, LOW - 350, 'Jump at the wall and hold forward. It carries you to the island'),
+      leg('Kick corridor', B, LOW, -3880, 30, LOW - 350, 'Run along a wall, then jump across to the next'),
+      leg('Fork', B, LOW, -2080, 30, LOW - 250, 'Look at the block and climb it, or take the ramp on the left'),
+      leg('Big gap', B, HIGH, -1130, 30, HIGH - 350, 'Too far to jump. Aim at the glowing target and grapple ({grapple}), or hop the blocks on the left'),
+      leg('S-curve', B, OVER, 320, 30, OVER - 350, 'Run the wall on the right, then jump across to the one on the left'),
+      leg('Launch pads', D, OVER, 2330, 30, OVER - 300, 'Step on the arrows. Double jump through the ring to skip the middle platform'),
+      leg('Broken wall', D, SKY, 4520, 30, SKY - 450, 'Jump off the wall before each gap. The bend carries you back to the next piece'),
+      leg('Twin hooks', E, SKY, 4870, 30, SKY - 500, 'Grapple the first target ({grapple}), let go as you swing up, and grapple the second'),
+      leg('The slide', E, SKY, 2900, 30, -300, 'Hold crouch and ride it. The bright strips push you: slide over them'),
     ],
   };
   return world;

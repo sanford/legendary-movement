@@ -243,7 +243,7 @@ share of your speed each tick, while the push is fixed. Speed change by ticks on
 
 So kick fast when you arrive faster than wall-run speed. When you arrive slower, ride the wall first.
 
-Crouching drops you off the wall. In Titanfall 2, pressing crouch and jump together on contact gives a
+Crouching drops you off the wall, and while you hold it you don't take hold of one, so a slide keeps its speed. In Titanfall 2, pressing crouch and jump together on contact gives a
 stronger "crouch kick". That isn't modelled for wall runs here.
 
 ### Wall climb
@@ -337,6 +337,18 @@ running. For a game built around big slingshots, set `grappleLaunch` to 1.
 - **Downhill:** jump far, land crouched on the slope. Falling speed becomes forward speed ("slant boost")
 - **Rooftops:** mantle, superglide, slide on landing
 - **Gap:** wall run, wall jump, double jump, grapple, release at the bottom of the swing
+
+## The speed course
+
+A loop over a void in eleven sections: launch ramp, low gates, curved wall, kick corridor, fork, big gap, S-curve, launch pads,
+broken wall, twin hooks, and a banked slide home. It uses one set of rules (the `Forgiving` preset), so times can be compared.
+
+- A panel over the start line shows your time, your best, and the next medal: bronze 80 s, silver 64 s, gold 56 s. A scripted
+  player taking the careful line does it in about 66 s. The gold time is a guess, and nobody has earned it yet.
+- Your ten best laps stay in your browser. A ghost of the best one runs with you (G hides it), and each section shows how far ahead or behind you are.
+- Strips on the floor push you along, launch pads throw you, and the ring gives a second throw if you double jump through it. They
+  are part of the course (`src/race.js`), not the movement. Their speeds are our own.
+- Changed values from the panel are fine to play with, but those laps don't go on the board.
 
 ## Controls
 

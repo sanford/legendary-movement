@@ -47,6 +47,31 @@ export class Sound {
     src.start(t, Math.random()); src.stop(t + length);
   }
 
+  /** Soft synth notes, one after another. */
+  notes(freqs, gap = 0.07, level = 0.12, length = 0.35) {
+    if (!this.ctx) return;
+    const c = this.ctx;
+    freqs.forEach((freq, i) => {
+      const o = c.createOscillator(), filter = c.createBiquadFilter(), gain = c.createGain(), t = c.currentTime + i * gap;
+      o.type = 'sawtooth'; o.frequency.value = freq;
+      filter.type = 'lowpass'; filter.frequency.setValueAtTime(freq * 6, t); filter.frequency.exponentialRampToValueAtTime(freq * 1.2, t + length);
+      gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(level, t + 0.01); gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      o.connect(filter).connect(gain).connect(this.master);
+      o.start(t); o.stop(t + length + 0.02);
+    });
+  }
+
+  /** What happened in the race. good: ahead of your best, or a new best lap. */
+  race(type, good) {
+    if (type === 'start') this.notes([330, 660]);
+    else if (type === 'section') this.notes(good ? [523, 784] : [440, 392], 0.06, 0.08, 0.25);
+    else if (type === 'boost') this.notes([196, 294, 440], 0.03, 0.1, 0.2);
+    else if (type === 'launch') this.notes([147, 220, 330, 494], 0.035, 0.14, 0.3);
+    else if (type === 'ring') this.notes([587, 880, 1175, 1760], 0.045, 0.12, 0.5);
+    else if (type === 'fall') this.notes([220, 165, 110], 0.09, 0.1, 0.3);
+    else if (type === 'lap') this.notes(good ? [392, 523, 659, 784, 1047] : [392, 523, 659], 0.09, 0.14, 0.6);
+  }
+
   step(onWall) { this.hit(onWall ? 900 : 500, 0.35, 0.08); }
 
   event({ type, fall }) {

@@ -28,6 +28,10 @@
   #timer { font-size: 20px; font-weight: 600; }
   #tip { left: 50%; top: 22%; transform: translateX(-50%); font-size: 18px; font-weight: 600; text-align: center; max-width: 80vw; }
   #tip:empty { display: none; }
+  #split { left: 50%; top: 12%; transform: translateX(-50%); font-size: 26px; font-weight: 700; text-align: center; white-space: nowrap; }
+  #split:empty { display: none; } #split small { display: block; font-size: 14px; font-weight: 600; color: var(--dim); }
+  .neon #split { color: #ffd2a8; text-shadow: 0 0 14px #ff7a2a; } .neon #split.good { color: #b8ffd9; text-shadow: 0 0 14px #1fe08a; }
+  #board { list-style: none; margin: 0 0 12px; padding: 0; font-variant-numeric: tabular-nums; } #board li { display: grid; grid-template-columns: 2em 5em 5em 1fr; padding: 3px 0; border-top: 1px solid var(--line); } #board span:first-child, #board span:last-child { color: var(--dim); }
   #cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1c252b; box-shadow: 0 0 0 1.5px #fff; }
   #cross.inrange { background: var(--coral); box-shadow: 0 0 0 1.5px #fff, 0 0 0 7px #ff8f6b66; }
   #gauge { left: calc(50% - 60px); top: calc(50% - 60px); width: 10px; height: 120px; background: #1c252bcc; border-radius: 3px; }
@@ -73,6 +77,7 @@
 
 <div class="hud plate" id="where"><div id="station"></div><div id="timer"></div></div>
 <div class="hud plate" id="tip"></div>
+<div class="hud plate" id="split" aria-live="off"></div>
 <div class="hud" id="cross"></div>
 <div class="hud" id="gauge" hidden><div id="green"></div><div id="mark"></div></div>
 <ul class="hud" id="feed"></ul>
@@ -96,9 +101,12 @@
   <button id="play" type="button">Play</button>
   <p id="lock-note" role="status"></p>
   <h2>Speed course</h2>
-  <p>One lap round a loop over a void. Fall and you go back to the start of that section, with the clock still running.</p>
+  <p>A loop over a void, eleven sections. Fall and you go back to the start of that section, with the clock still running.</p>
   <button id="course" type="button">Run the course</button>
   <p style="margin-top:8px"><label><input type="checkbox" id="own-rules"> Use my values from the panel instead of the course rules</label></p>
+  <h2>Your best laps</h2>
+  <p id="goal"></p>
+  <ol id="board"></ol>
   <h2>Practice stations</h2>
   <div id="stations"></div>
   <h2>Keyboard and mouse</h2>
@@ -108,7 +116,7 @@
     <tr><td>Crouch, slide</td><td>C or left Ctrl (use C if Ctrl+W closes your tab)</td></tr>
     <tr><td>Grapple, let go</td><td>E, Q or right mouse</td></tr>
     <tr><td>Tap forward</td><td>Wheel up, for tap-strafing</td></tr>
-    <tr><td>Restart, trail</td><td>R, T</td></tr>
+    <tr><td>Restart, trail, ghost</td><td>R, T, G</td></tr>
     <tr><td>Change station, course</td><td>1 to 8, 0</td></tr>
     <tr><td>Pause and tune</td><td>Esc</td></tr>
   </table>
