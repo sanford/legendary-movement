@@ -314,3 +314,28 @@ test('walls at any angle can be run at full speed', () => {
     assert.ok(expected > 350 && moved > expected * 0.98, `${deg}°: moved ${moved.toFixed(0)} of ${expected.toFixed(0)}`);
   }
 });
+
+test('holding forward keeps you running, however far into the wall you look, until you look straight at it', () => {
+  const world = new World([floor(), box(-100, 0, -2000, 24, 2000, 5000, 'wall')]);
+  const go = (deg, preset) => {
+    const a = sim({ world, P: applyPreset(preset) }), s = a.s;
+    Object.assign(s, createPlayer([-20, 600, 0]), { vel: [-150, 0, -300] });
+    a.run(80, { forward: 1, yaw: deg * Math.PI / 180 });
+    return s;
+  };
+  for (const preset of ['All moves', 'Titanfall-inspired, multiplayer', 'Forgiving']) for (const deg of [0, 30, 44, 46, 60, 74]) {
+    const s = go(deg, preset);
+    assert.ok(s.wall && -s.vel[2] > 370, `${preset}, ${deg}°: ${s.wall ? 'on' : 'off'} the wall at ${len2(s.vel).toFixed(0)}`);
+  }
+  assert.ok(len2(go(85, 'Titanfall-inspired, multiplayer').vel) < 100, 'looking straight at it means up');
+});
+
+test('a curved wall says how far it turned you, in the direction it bends', () => {
+  const a = sim({ world: buildLevel(), P: applyPreset('Forgiving') }), s = a.s;
+  Object.assign(s, createPlayer([2200, 60, -900]), { vel: [260, 200, -350] });
+  let yaw = -0.4, wallAt = null;
+  for (let i = 0; i < 100; i++) { a.run(1, { forward: 1, yaw }); yaw += s.wallTurn; if (s.wall) wallAt ??= { yaw, n: s.wall.normal }; }
+  const facing = Math.atan2(wallAt.n[0], wallAt.n[2]), now = Math.atan2(s.wall.normal[0], s.wall.normal[2]);
+  assert.ok(yaw - wallAt.yaw > 0.5, `turned ${yaw - wallAt.yaw}`);
+  near(yaw - wallAt.yaw, now - facing, 1e-9);
+});

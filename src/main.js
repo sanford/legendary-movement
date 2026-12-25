@@ -28,7 +28,7 @@ let player, prev, station = 0, accumulator = 0, last = performance.now();
 let trail = [], showTrail = true, peak = 0;
 const history = []; // { speed, mark } per tick, for the graph
 const HISTORY = 480;
-const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0 };
+const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0, turn: 0 };
 const run = { startTick: null, best: null };
 
 /** Put the player somewhere, standing still. */
@@ -36,7 +36,7 @@ function place(st) {
   player = createPlayer(st.pos);
   prev = [...player.pos];
   input.reset(); input.yaw = st.yaw; input.pitch = 0;
-  Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0 });
+  Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0, turn: 0 });
   trail = [];
 }
 
@@ -167,6 +167,7 @@ function simulate() {
   prev = [...player.pos];
   step(player, input.sample(), P, world);
   if (player.stepOffset) cam.step -= player.stepOffset;
+  cam.turn += player.wallTurn * P.wallFollow;
   let mark = null;
   for (const e of player.events) mark = report(e) ?? mark;
   const speed = len2(player.vel);
@@ -189,6 +190,9 @@ function render(alpha, dt) {
   const ease = (rate) => 1 - Math.exp(-rate * dt);
   cam.eye += (eyeHeight(player) - cam.eye) * ease(16);
   cam.step *= 1 - ease(14);
+  // Curved walls are made of flat pieces: spread each piece's turn over a few frames.
+  const turn = cam.turn * ease(12);
+  input.yaw += turn; cam.turn -= turn;
   cam.dip *= 1 - ease(9);
   // Footsteps drive both the bob and the step sound: one stride per 95 hu.
   const pace = input.active && player.grounded && !player.sliding ? len2(player.vel) : 0;

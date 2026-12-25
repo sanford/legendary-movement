@@ -73,6 +73,7 @@ export const SPEC = {
   wallJumpInput:    p('Wall run', 'Jump: input direction', 80, 0, 600, 5, 'game'),
   wallFallAway:     p('Wall run', 'Fall-off push', 70, 0, 400, 5, 'game'),
   wallStickDist:    p('Wall run', 'Stick distance', 13, 2, 40, 1, 'recon'),
+  wallUpAngle:      p('Wall run', 'Forward means up within (°)', 15, 0, 45, 1, 'guess', 'Of looking straight at the wall. Otherwise forward keeps you running. 45 is the stricter reconstruction'),
 
   climb:            p('Climb', 'Enabled', 1, 0, 1, 1, 'recon', 'Used when facing a wall. Turn along the wall to wall run instead'),
   climbSpeed:       p('Climb', 'Climb speed', 225, 0, 800, 5, 'recon'),
@@ -123,6 +124,7 @@ export const SPEC = {
   viewBob:          p('Look', 'View bob', 1, 0, 3, 0.1, 'guess'),
   slideFov:         p('Look', 'Slide FOV scale', 1.1, 1, 1.4, 0.01, 'game'),
   wallTilt:         p('Look', 'Wall-run tilt', 15, 0, 30, 1, 'recon', 'Starts just before contact'),
+  wallFollow:       p('Look', 'View follows curved walls', 1, 0, 1, 0.1, 'guess', '0 = turn yourself'),
   padYaw:           p('Look', 'Stick yaw °/s', 240, 40, 800, 10, 'game', 'Sensitivity row 3 of 0–7 in Titanfall 2'),
   padPitch:         p('Look', 'Stick pitch °/s', 200, 40, 800, 10, 'game'),
   padTurnBoost:     p('Look', 'Full-stick extra yaw °/s', 220, 0, 600, 10, 'game'),

@@ -38,6 +38,7 @@ func _physics_process(_delta: float) -> void:
 	for action in ["forward", "back", "left", "right"]:
 		if Input.is_action_just_pressed(action): press_move_key()
 	tick()
+	yaw += wall_turn() # follow curved walls
 	feet = [feet[1], global_position]
 
 func _process(delta: float) -> void:

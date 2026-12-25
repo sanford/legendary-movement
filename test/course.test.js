@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCourse } from '../src/course.js';
 import { createRace, updateRace } from '../src/race.js';
-import { forwardVec } from '../src/movement.js';
+import { createPlayer, emptyInput, forwardVec, step } from '../src/movement.js';
+import { applyPreset } from '../src/params.js';
+import { len2 } from '../src/world.js';
 import { playCourse, safeBot } from '../scripts/course-bot.mjs';
 
 const world = buildCourse(), { sections, start } = world.course;
@@ -67,4 +69,20 @@ test('every spawn point stands on solid ground, just past its own line', () => {
     assert.ok(i === 0 || (past > 0 && past < 60), `${s.name} spawns ${past} past its line`);
   }
   assert.equal(world.trace(start.pos, start.pos, [-16, 0, -16], [16, 72, 16]).startSolid, false);
+});
+
+test('holding only W carries you round both bends at full speed, with the view following or not', () => {
+  const P = applyPreset('Forgiving');
+  // where you are just after jumping at the first wall of each bend, and which way you look
+  for (const [pos, vel, look] of [[[-60, -330, -3930], [-150, 250, -260], 0], [[1660, 10, 1130], [150, 250, 260], -Math.PI]])
+    for (const follow of [0, 1]) for (const off of [-0.2, 0, 0.17]) {
+      const s = createPlayer(pos); s.vel = vel;
+      let yaw = look + off, best = 0, ran = 0;
+      for (let i = 0; i < 140; i++) {
+        step(s, { ...emptyInput(), forward: 1, yaw }, P, world);
+        yaw += s.wallTurn * follow;
+        if (s.wall) { ran++; best = Math.max(best, len2(s.vel)); if (ran > 45) assert.ok(len2(s.vel) > 380, `slowed to ${len2(s.vel).toFixed(0)} after ${ran} ticks, view off by ${off}, follow ${follow}`); }
+      }
+      assert.ok(ran > 90 && best > 400, `ran ${ran} ticks, best ${best.toFixed(0)}, off ${off}, follow ${follow}`);
+    }
 });

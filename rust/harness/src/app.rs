@@ -108,9 +108,11 @@ impl App {
         if !self.playing { return; }
         let auto = self.self_test.is_some();
         let controls = &mut self.controls;
-        let fell = self.sim.advance(dt, |p| {
+        let mut turn = 0.0;
+        let fell = self.sim.advance(dt, &mut turn, |p| {
             if auto { Input { forward: 1.0, crouch: p.tick > 45, jump_pressed: p.tick > 60 && p.grounded, ..Default::default() } } else { controls.sample() }
         });
+        self.controls.yaw += turn;
         if fell { self.respawn(self.sim.station); }
     }
 

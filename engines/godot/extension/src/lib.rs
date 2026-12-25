@@ -233,6 +233,9 @@ impl SmoovementBody {
     /// Vertical snap from a stair this tick, in metres, for the camera to smooth.
     #[func]
     fn step_offset(&self) -> f64 { self.player.step_offset * METRES_PER_UNIT }
+    /// Radians the wall you're running on bent this tick. Add it to yaw so the view follows the wall.
+    #[func]
+    fn wall_turn(&self) -> f64 { self.player.wall_turn }
     #[func]
     fn is_grappling(&self) -> bool { self.player.grapple_point().is_some() }
     /// Where the hook is or is heading. Only meaningful while grappling.

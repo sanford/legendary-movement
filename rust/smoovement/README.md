@@ -75,7 +75,7 @@ Four things matter:
   `Time::<Fixed>::from_hz(60.0)`.
 - **Save presses between ticks**, so a quick tap is never lost.
 - **Set `lurch`** on the tick a movement key goes down, and never for a stick.
-- **Camera:** ease toward `eye_height()`, ease out `step_offset`, and lean with `predict_wall()` before contact.
+- **Camera:** ease toward `eye_height()`, ease out `step_offset`, add `wall_turn` to your yaw on curved walls, and lean with `predict_wall()` before contact.
 - **Knockback and launch pads:** change `vel` directly.
 - **Different computers:** `sin` and `cos` can differ in the last digit between platforms, so for lockstep networking send
   positions now and then. Rollback with a server that has the final say is fine.

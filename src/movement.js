@@ -45,6 +45,7 @@ export function createPlayer(pos = [0, 0, 0]) {
     climbBase: pos[1],          // climb zones are measured from here: normally your last footing
     fatigued: false, crouchWas: false, glideJumpTick: -1e6,
     stepOffset: 0,              // vertical snap this tick, so a camera can smooth it
+    wallTurn: 0,                // radians the wall you're running on bent this tick, so the view can follow it
     events: [],
   };
 }
@@ -63,6 +64,7 @@ function advance(s, input, P, world) {
   s.tick++;
   s.events = [];
   s.stepOffset = 0;
+  s.wallTurn = 0;
   const ticks = (sec) => Math.round(sec / TICK);
   const emit = (type, data = {}) => s.events.push({ type, tick: s.tick, speed: len2(s.vel), ...data });
   const forward = forwardVec(input.yaw), right = rightVec(input.yaw);
@@ -390,11 +392,17 @@ function canWallRun(ctx, n, pos) {
   return !trace(ctx, pos, add(pos, [0, -P.stepHeight, 0])).normal; // too close to the floor
 }
 
+/** Moving along a wall more than into it? Then forward keeps you running, unless you look almost straight at it. */
+function keepsRunning({ s, P, forward }, n) {
+  const into = dot(s.vel, n), along = len(flat(sub(s.vel, scale(n, into))));
+  return along > -into && -dot(forward, n) <= Math.cos(P.wallUpAngle * Math.PI / 180);
+}
+
 /** Called on airborne contact. */
 function tryWallRun(ctx, n) {
   const { s, P, emit, forward } = ctx;
   if (s.grapple || !canWallRun(ctx, n, s.pos)) return false;
-  if (P.climb && -dot(forward, n) >= FACING) return false; // that's a climb, and it may be used up
+  if (P.climb && -dot(forward, n) >= FACING && !keepsRunning(ctx, n)) return false; // that's a climb, and it may be used up
   const before = len2(s.vel);
   s.vel = clip(s.vel, n);
   if (s.wallLift) { s.vel[1] += clamp(P.wallUpBoost - s.vel[1], 0, P.wallUpBoost); s.wallLift = false; }
@@ -434,11 +442,13 @@ function wallMove(ctx) {
   // Facing the wall, forward means up. Facing along it, forward means along plus a little up.
   const facing = -dot(forward, n);
   let want;
-  if (Math.abs(facing) > 0.707) {
+  if (facing > Math.cos(P.wallUpAngle * Math.PI / 180) || facing < -0.707) {
     const side = norm(sub(right, scale(n, dot(right, n))));
     want = add(scale(side, input.side), up, Math.sign(facing) * input.forward);
   } else {
-    want = scale(norm(sub(forward, scale(n, dot(forward, n)))), input.forward);
+    // Looking well into the wall, the way you're already going counts for more than the view.
+    const going = flat(s.vel), ahead = facing > 0.707 && len(going) > 50 ? going : forward;
+    want = scale(norm(sub(ahead, scale(n, dot(ahead, n)))), input.forward);
     if (input.forward > 0) want[1] += input.forward * P.wallUpPush;
     if (input.side * dot(right, n) < 0) want[1] += Math.abs(input.side);
   }
@@ -481,6 +491,8 @@ function turnOnto(s, n) {
   const speed = len2(s.vel), y = s.vel[1];
   const along = norm(flat(sub(s.vel, scale(n, dot(s.vel, n)))));
   s.vel = [along[0] * speed, y, along[2] * speed];
+  const was = s.wall.normal;
+  s.wallTurn += Math.atan2(was[2] * n[0] - was[0] * n[2], was[0] * n[0] + was[2] * n[2]);
   s.wall.normal = n;
   s.lastWall.normal = n;
 }
@@ -520,9 +532,11 @@ export const climbZone = (s, P) => {
   return h < P.bounceLow ? 'mini' : h <= P.bounceHigh ? 'green' : 'neutral';
 };
 
-function canClimb({ s, P, forward }, n, pos) {
+function canClimb(ctx, n, pos) {
+  const { s, P, forward } = ctx;
   if (!P.climb || s.ducked || Math.abs(n[1]) > WALL_NORMAL || -dot(forward, n) < FACING) return false;
   if (pos[1] > s.climbBase + P.climbCutoff) return false;
+  if (keepsRunning(ctx, n) && canWallRun(ctx, n, pos)) return false;
   return !(s.lastClimb && dot(s.lastClimb.normal, n) > REGRAB && pos[1] >= s.lastClimb.y);
 }
 

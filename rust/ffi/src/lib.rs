@@ -19,7 +19,7 @@ pub struct SmInput { yaw: f64, pitch: f64, forward: f64, side: f64, jump_pressed
 #[repr(C)]
 pub struct SmState {
     pos: SmVec3, vel: SmVec3, wall_normal: SmVec3, grapple_point: SmVec3,
-    speed: f64, eye_height: f64, hull_height: f64, step_offset: f64, slide_cooldown: f64,
+    speed: f64, eye_height: f64, hull_height: f64, step_offset: f64, wall_turn: f64, slide_cooldown: f64,
     tick: i64, state: i32, grounded: i32, on_wall: i32, grappling: i32, event_count: i32,
 }
 
@@ -92,7 +92,7 @@ pub unsafe extern "C" fn sm_player_state(player: *const Player, out: *mut SmStat
     out.write(SmState {
         pos: p.pos.into(), vel: p.vel.into(),
         wall_normal: p.wall_normal().unwrap_or_default().into(), grapple_point: hook.map(|h| h.0).unwrap_or_default().into(),
-        speed: p.speed(), eye_height: p.eye_height(), hull_height: p.hull().max[1], step_offset: p.step_offset, slide_cooldown: p.slide_cooldown(),
+        speed: p.speed(), eye_height: p.eye_height(), hull_height: p.hull().max[1], step_offset: p.step_offset, wall_turn: p.wall_turn, slide_cooldown: p.slide_cooldown(),
         tick: p.tick, grounded: p.grounded as i32, on_wall: p.wall_normal().is_some() as i32, grappling: hook.is_some() as i32,
         event_count: p.events.len() as i32,
         state: match p.state() {

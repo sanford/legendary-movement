@@ -205,6 +205,9 @@ usually with forward on the mouse wheel, to turn far more sharply. Analog sticks
 - Attaching lifts you to 250 upward speed if you have jumped since the last surface (recon).
 - You can only grab the **same** wall again lower than last time. Otherwise any wall is an infinite ladder.
 - Turn velocity with a curved wall instead of clipping it, or bends eat your speed.
+- Turn the view with it too (`wallTurn`), or the wall bends into view and "forward" stops meaning forward. Ours can be switched off.
+- Hold forward and you keep running until you look within 15° of straight at the wall, where forward means up (guess). The
+  reconstruction we started from switches at 45°, which felt like being stopped for no reason.
 - Lean the camera up to 15°, starting about 0.25 s before contact.
 
 ### Wall jump and wall kick
@@ -235,7 +238,7 @@ Inspired by Apex. All recon.
 
 | | Value |
 |---|---|
-| Look within | 45.6° of straight at the wall |
+| Look within | 45.6° of straight at the wall. If you're moving along it more than into it, a wall run wins until 15° (guess) |
 | Speed up / sideways / sideways while rising | 225 / 258 / 115 |
 | Height limit | 100 above the grab, and 147 above your last footing |
 | Time limit when not rising | 1 s |

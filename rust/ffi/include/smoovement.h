@@ -55,6 +55,7 @@ typedef struct SmState {
     double eye_height;       /* above pos. Ease toward it */
     double hull_height;      /* 72 standing, 47 crouched. The box is 32 wide */
     double step_offset;      /* vertical snap from a stair this tick, for the camera to smooth */
+    double wall_turn;        /* radians the wall you run on bent this tick. Add it to yaw to follow the wall */
     double slide_cooldown;   /* seconds until slides boost again */
     int64_t tick;
     int32_t state;           /* SmStateKind */

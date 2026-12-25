@@ -118,6 +118,8 @@ pub struct Params {
     pub wall_fall_away: f64,
     /// Stick distance (recon)
     pub wall_stick_dist: f64,
+    /// Forward means up within (°). Of looking straight at the wall. Otherwise forward keeps you running. 45 is the stricter reconstruction (guess)
+    pub wall_up_angle: f64,
     /// Enabled. Used when facing a wall. Turn along the wall to wall run instead (recon)
     pub climb: f64,
     /// Climb speed (recon)
@@ -210,6 +212,8 @@ pub struct Params {
     pub slide_fov: f64,
     /// Wall-run tilt. Starts just before contact (recon)
     pub wall_tilt: f64,
+    /// View follows curved walls. 0 = turn yourself (guess)
+    pub wall_follow: f64,
     /// Stick yaw °/s. Sensitivity row 3 of 0–7 in Titanfall 2 (game)
     pub pad_yaw: f64,
     /// Stick pitch °/s (game)
@@ -234,7 +238,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 112] = [
+pub const SPECS: [Spec; 114] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -292,6 +296,7 @@ pub const SPECS: [Spec; 112] = [
     Spec { name: "wallJumpInput", group: "Wall run", label: "Jump: input direction", default: 80.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Game, note: "" },
     Spec { name: "wallFallAway", group: "Wall run", label: "Fall-off push", default: 70.0, min: 0.0, max: 400.0, step: 5.0, source: Source::Game, note: "" },
     Spec { name: "wallStickDist", group: "Wall run", label: "Stick distance", default: 13.0, min: 2.0, max: 40.0, step: 1.0, source: Source::Recon, note: "" },
+    Spec { name: "wallUpAngle", group: "Wall run", label: "Forward means up within (°)", default: 15.0, min: 0.0, max: 45.0, step: 1.0, source: Source::Guess, note: "Of looking straight at the wall. Otherwise forward keeps you running. 45 is the stricter reconstruction" },
     Spec { name: "climb", group: "Climb", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Used when facing a wall. Turn along the wall to wall run instead" },
     Spec { name: "climbSpeed", group: "Climb", label: "Climb speed", default: 225.0, min: 0.0, max: 800.0, step: 5.0, source: Source::Recon, note: "" },
     Spec { name: "climbSide", group: "Climb", label: "Sideways speed", default: 258.0, min: 0.0, max: 800.0, step: 1.0, source: Source::Recon, note: "" },
@@ -338,6 +343,7 @@ pub const SPECS: [Spec; 112] = [
     Spec { name: "viewBob", group: "Look", label: "View bob", default: 1.0, min: 0.0, max: 3.0, step: 0.1, source: Source::Guess, note: "" },
     Spec { name: "slideFov", group: "Look", label: "Slide FOV scale", default: 1.1, min: 1.0, max: 1.4, step: 0.01, source: Source::Game, note: "" },
     Spec { name: "wallTilt", group: "Look", label: "Wall-run tilt", default: 15.0, min: 0.0, max: 30.0, step: 1.0, source: Source::Recon, note: "Starts just before contact" },
+    Spec { name: "wallFollow", group: "Look", label: "View follows curved walls", default: 1.0, min: 0.0, max: 1.0, step: 0.1, source: Source::Guess, note: "0 = turn yourself" },
     Spec { name: "padYaw", group: "Look", label: "Stick yaw °/s", default: 240.0, min: 40.0, max: 800.0, step: 10.0, source: Source::Game, note: "Sensitivity row 3 of 0–7 in Titanfall 2" },
     Spec { name: "padPitch", group: "Look", label: "Stick pitch °/s", default: 200.0, min: 40.0, max: 800.0, step: 10.0, source: Source::Game, note: "" },
     Spec { name: "padTurnBoost", group: "Look", label: "Full-stick extra yaw °/s", default: 220.0, min: 0.0, max: 600.0, step: 10.0, source: Source::Game, note: "" },
@@ -409,6 +415,7 @@ impl Default for Params {
             wall_jump_input: 80.0,
             wall_fall_away: 70.0,
             wall_stick_dist: 13.0,
+            wall_up_angle: 15.0,
             climb: 1.0,
             climb_speed: 225.0,
             climb_side: 258.0,
@@ -455,6 +462,7 @@ impl Default for Params {
             view_bob: 1.0,
             slide_fov: 1.1,
             wall_tilt: 15.0,
+            wall_follow: 1.0,
             pad_yaw: 240.0,
             pad_pitch: 200.0,
             pad_turn_boost: 220.0,
@@ -542,6 +550,7 @@ impl Params {
             "wallJumpInput" => self.wall_jump_input,
             "wallFallAway" => self.wall_fall_away,
             "wallStickDist" => self.wall_stick_dist,
+            "wallUpAngle" => self.wall_up_angle,
             "climb" => self.climb,
             "climbSpeed" => self.climb_speed,
             "climbSide" => self.climb_side,
@@ -588,6 +597,7 @@ impl Params {
             "viewBob" => self.view_bob,
             "slideFov" => self.slide_fov,
             "wallTilt" => self.wall_tilt,
+            "wallFollow" => self.wall_follow,
             "padYaw" => self.pad_yaw,
             "padPitch" => self.pad_pitch,
             "padTurnBoost" => self.pad_turn_boost,
@@ -661,6 +671,7 @@ impl Params {
             "wallJumpInput" => &mut self.wall_jump_input,
             "wallFallAway" => &mut self.wall_fall_away,
             "wallStickDist" => &mut self.wall_stick_dist,
+            "wallUpAngle" => &mut self.wall_up_angle,
             "climb" => &mut self.climb,
             "climbSpeed" => &mut self.climb_speed,
             "climbSide" => &mut self.climb_side,
@@ -707,6 +718,7 @@ impl Params {
             "viewBob" => &mut self.view_bob,
             "slideFov" => &mut self.slide_fov,
             "wallTilt" => &mut self.wall_tilt,
+            "wallFollow" => &mut self.wall_follow,
             "padYaw" => &mut self.pad_yaw,
             "padPitch" => &mut self.pad_pitch,
             "padTurnBoost" => &mut self.pad_turn_boost,

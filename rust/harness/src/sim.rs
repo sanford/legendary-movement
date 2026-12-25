@@ -58,13 +58,14 @@ impl Sim {
         self.camera = Camera { stride: 0.0, bob: 0.0, eye: 60.0, tilt: 0.0, step: 0.0, fov: 1.0, dip: 0.0, ..self.camera };
     }
 
-    /// Run as many fixed ticks as `dt` seconds of real time calls for. Returns true if the player fell out of the world.
-    pub fn advance(&mut self, dt: f64, mut input: impl FnMut(&Player) -> Input) -> bool {
+    /// Run as many fixed ticks as `dt` seconds of real time calls for. `turn` collects how far the view should turn. Returns true if the player fell out of the world.
+    pub fn advance(&mut self, dt: f64, turn: &mut f64, mut input: impl FnMut(&Player) -> Input) -> bool {
         self.leftover += dt * self.params.time_scale;
         while self.leftover >= TICK {
             self.leftover -= TICK;
             let i = input(&self.player);
             self.tick(&i);
+            *turn += self.player.wall_turn * self.params.wall_follow; // the view follows curved walls
             if self.player.pos[1] < practice::KILL_Y { return true; }
         }
         false
@@ -212,7 +213,7 @@ mod tests {
     fn runs_at_sixty_ticks_a_second_whatever_the_frame_rate() {
         for fps in [30.0, 60.0, 144.0, 500.0] {
             let mut sim = Sim::new();
-            for _ in 0..(2.0 * fps) as i32 { sim.advance(1.0 / fps, |_| Input { forward: 1.0, ..Default::default() }); }
+            for _ in 0..(2.0 * fps) as i32 { sim.advance(1.0 / fps, &mut 0.0, |_| Input { forward: 1.0, ..Default::default() }); }
             assert!((sim.player.tick - 120).abs() <= 1, "{fps} fps gave {} ticks", sim.player.tick);
             assert!((sim.player.speed() - 260.0).abs() < 1.0);
         }
@@ -224,7 +225,7 @@ mod tests {
         for station in 0..STATIONS.len() {
             sim.respawn(station);
             for i in 0..300 {
-                sim.advance(TICK, |_| Input { forward: 1.0, crouch: i > 60, jump_pressed: i % 40 == 0, ..Default::default() });
+                sim.advance(TICK, &mut 0.0, |_| Input { forward: 1.0, crouch: i > 60, jump_pressed: i % 40 == 0, ..Default::default() });
                 let v = sim.view(TICK, 0.0, 0.0, true);
                 assert!(v.eye.iter().chain(&v.up).all(|x| x.is_finite()) && v.fov > 60.0 && v.fov < 140.0);
                 assert_eq!(sim.lines(v, 0.0).len() % 12, 0);

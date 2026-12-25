@@ -193,6 +193,8 @@ pub struct Player {
     pub air_jumps: i32,
     /// Vertical snap from a stair this tick. Ease it out in the camera.
     pub step_offset: f64,
+    /// Radians the wall you're running on bent this tick. Add it to your yaw so the view follows the wall.
+    pub wall_turn: f64,
     /// What happened during the last [`Player::step`]. Cleared at the start of each one.
     pub events: Vec<Event>,
     jump_buffer: i32,
@@ -238,7 +240,7 @@ impl Player {
         Self {
             pos, vel: ZERO, tick: 0,
             grounded: false, ducked: false, sliding: false,
-            air_jumps: 0, step_offset: 0.0, events: Vec::new(),
+            air_jumps: 0, step_offset: 0.0, wall_turn: 0.0, events: Vec::new(),
             jump_buffer: 0, coyote_until: -1, jump_tick: LONG_AGO, land_tick: LONG_AGO,
             slide_ready_tick: 0,
             wall: None, last_wall: None, wall_kick_info: None, wall_coyote_until: -1, wall_lift: true,
@@ -320,6 +322,7 @@ impl Player {
         self.tick += 1;
         self.events.clear();
         self.step_offset = 0.0;
+        self.wall_turn = 0.0;
         let (forward, right) = (forward_vec(input.yaw, 0.0), right_vec(input.yaw));
         let raw = add_scaled(scale(forward, input.forward), right, input.side);
         let c = &Ctx {
@@ -677,11 +680,18 @@ impl Player {
         self.trace(world, pos, add(pos, [0.0, -p.step_height, 0.0])).normal.is_none() // not too close to the floor
     }
 
+    /// Moving along a wall more than into it? Then forward keeps you running, unless you look almost straight at it.
+    fn keeps_running<W: ?Sized>(&self, c: &Ctx<W>, n: Vec3) -> bool {
+        let into = dot(self.vel, n);
+        let along = len(flat(sub(self.vel, scale(n, into))));
+        along > -into && -dot(c.forward, n) <= c.p.wall_up_angle.to_radians().cos()
+    }
+
     /// Called on airborne contact.
     fn try_wall_run<W: World + ?Sized>(&mut self, c: &Ctx<W>, n: Vec3) -> bool {
         let p = c.p;
         if self.grapple.is_some() || !self.can_wall_run(p, c.world, n, self.pos) { return false; }
-        if p.climb != 0.0 && -dot(c.forward, n) >= FACING { return false; } // that's a climb, and it may be used up
+        if p.climb != 0.0 && -dot(c.forward, n) >= FACING && !self.keeps_running(c, n) { return false; } // that's a climb, and it may be used up
         let entry_speed = len2(self.vel);
         self.vel = clip(self.vel, n);
         if self.wall_lift {
@@ -723,11 +733,14 @@ impl Player {
         // Facing the wall, forward means up. Facing along it, forward means along plus a little up.
         let facing = -dot(c.forward, n);
         let mut want;
-        if facing.abs() > 0.707 {
+        if facing > p.wall_up_angle.to_radians().cos() || facing < -0.707 {
             let side = norm(sub(c.right, scale(n, dot(c.right, n))));
             want = add_scaled(scale(side, input.side), UP, sign(facing) * input.forward);
         } else {
-            want = scale(norm(sub(c.forward, scale(n, dot(c.forward, n)))), input.forward);
+            // Looking well into the wall, the way you're already going counts for more than the view.
+            let going = flat(self.vel);
+            let ahead = if facing > 0.707 && len(going) > 50.0 { going } else { c.forward };
+            want = scale(norm(sub(ahead, scale(n, dot(ahead, n)))), input.forward);
             if input.forward > 0.0 { want[1] += input.forward * p.wall_up_push; }
             if input.side * dot(c.right, n) < 0.0 { want[1] += input.side.abs(); }
         }
@@ -775,7 +788,12 @@ impl Player {
         let (speed, y) = (len2(self.vel), self.vel[1]);
         let along = norm(flat(sub(self.vel, scale(n, dot(self.vel, n)))));
         self.vel = [along[0] * speed, y, along[2] * speed];
-        if let Some(w) = &mut self.wall { w.normal = n; w.from = from; }
+        if let Some(w) = &mut self.wall {
+            let was = w.normal;
+            self.wall_turn += (was[2] * n[0] - was[0] * n[2]).atan2(was[0] * n[0] + was[2] * n[2]);
+            w.normal = n;
+            w.from = from;
+        }
         if let Some(w) = &mut self.last_wall { w.normal = n; }
     }
 
@@ -801,13 +819,14 @@ impl Player {
     //   0-19 mini-bounce, 19-47 "green zone" for real wall bounces, up to 147 plain climbing.
     // Jumping low in the green zone launches highest. Each detach lowers the band, so one wall is not an endless ladder.
 
-    fn can_climb<W: ?Sized>(&self, c: &Ctx<W>, n: Vec3, pos: Vec3) -> bool {
+    fn can_climb<W: World + ?Sized>(&self, c: &Ctx<W>, n: Vec3, pos: Vec3) -> bool {
         if c.p.climb == 0.0 || self.ducked || n[1].abs() > WALL_NORMAL || -dot(c.forward, n) < FACING { return false; }
         if pos[1] > self.climb_base + c.p.climb_cutoff { return false; }
+        if self.keeps_running(c, n) && self.can_wall_run(c.p, c.world, n, pos) { return false; }
         !self.last_climb.is_some_and(|l| dot(l.normal, n) > REGRAB && pos[1] >= l.y)
     }
 
-    fn try_climb<W: ?Sized>(&mut self, c: &Ctx<W>, n: Vec3) -> bool {
+    fn try_climb<W: World + ?Sized>(&mut self, c: &Ctx<W>, n: Vec3) -> bool {
         if self.grapple.is_some() || !self.can_climb(c, n, self.pos) { return false; }
         self.vel = clip(self.vel, n);
         self.climb = Some(Climb { normal: n, start_tick: self.tick, y: self.pos[1] });
