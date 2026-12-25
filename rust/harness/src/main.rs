@@ -15,12 +15,15 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     let self_test = args.iter().position(|a| a == "--self-test").map(|i| args.get(i + 1).cloned().unwrap_or_else(|| "self-test.ppm".into()));
-    let options = eframe::NativeOptions {
+    let run = |multisampling| eframe::run_native("smoovement", eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size([1440.0, 860.0]).with_min_inner_size([900.0, 560.0]),
         renderer: eframe::Renderer::Glow,
         depth_buffer: 24,
-        multisampling: 4,
+        multisampling,
         ..Default::default()
-    };
-    eframe::run_native("smoovement", options, Box::new(|cc| Ok(Box::new(app::App::new(cc, self_test)?))))
+    }, Box::new(|cc| Ok(Box::new(app::App::new(cc, self_test.clone())?))));
+    match run(4) {
+        Err(eframe::Error::NoGlutinConfigs(..)) => run(0), // some displays have no anti-aliasing
+        result => result,
+    }
 }

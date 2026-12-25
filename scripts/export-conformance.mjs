@@ -11,6 +11,7 @@ import { CLIPS, TF, floor, gauntletBot } from './scenes.mjs';
 const FLAGS = { jumpPressed: 'j', crouch: 'c', sprint: 's', grapplePressed: 'g', lurch: 'l' };
 const EVERY = 10; // ticks between recorded states
 const short = (v) => Math.round(v * 1e4) / 1e4 || 0;
+const fine = (v) => Math.round(v * 1e7) / 1e7 || 0;
 const shape = (b) => [...b.shape, b.kind];
 
 function record({ name, preset, brushes, world, pos, vel = [0, 0, 0], yaw = 0, ticks, input, killY = -Infinity }) {
@@ -24,8 +25,8 @@ function record({ name, preset, brushes, world, pos, vel = [0, 0, 0], yaw = 0, t
     const last = inputs.at(-1);
     if (last && row.every((v, k) => v === last[k + 1])) last[0]++; else inputs.push([1, ...row]);
     step(s, h, P, w);
-    for (const e of s.events) events.push([s.tick, e.type, e.speed]);
-    if (s.tick % EVERY === 0) states.push([s.tick, ...s.pos, ...s.vel, stateName(s)]);
+    for (const e of s.events) events.push([s.tick, e.type, fine(e.speed)]);
+    if (s.tick % EVERY === 0) states.push([s.tick, ...[...s.pos, ...s.vel].map(fine), stateName(s)]);
   }
   return { name, preset, world: world ? 'practice' : brushes.map(shape), pos, vel, inputs, states, events };
 }

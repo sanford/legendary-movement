@@ -259,7 +259,13 @@ test('params.json is up to date (npm run params)', async () => {
 test('conformance/runs.json is up to date (npm run conformance)', async () => {
   const { readFile } = await import('node:fs/promises');
   const { build } = await import('../scripts/export-conformance.mjs');
-  assert.ok(await readFile(new URL('../conformance/runs.json', import.meta.url), 'utf8') === build(), 'run npm run conformance');
+  // The last digits differ between processors and Node versions, so compare numbers with a little room.
+  const same = (a, b) => typeof a === 'number' ? Math.abs(a - b) < 1e-5
+    : a && typeof a === 'object' ? Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => same(a[k], b[k])) : a === b;
+  const saved = JSON.parse(await readFile(new URL('../conformance/runs.json', import.meta.url), 'utf8')), fresh = JSON.parse(build());
+  assert.equal(saved.runs.length, fresh.runs.length);
+  saved.runs.forEach((run, i) => assert.ok(same(run, fresh.runs[i]), `"${run.name}" changed: run npm run conformance`));
+  assert.ok(same(saved.practice, fresh.practice), 'the practice world changed: run npm run conformance');
 });
 
 test('the README example runs', () => {

@@ -33,7 +33,7 @@ Blocks are one of:
 ## Getting an exact match
 
 - Use 64-bit floats and the collision in `src/world.js`, which stops 1/32 hu short of a surface. The Rust version then agrees to
-  about 0.000000000005 hu. Allow 0.001.
+  the last digit in the file. Allow 0.001.
 - With 32-bit floats or your engine's own collision, small differences grow. Check the scripted runs at the top of the file
   rather than the random ones, and compare events and speeds more than positions.
 
