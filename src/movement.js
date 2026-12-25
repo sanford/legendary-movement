@@ -402,12 +402,19 @@ const wallAt = ({ world, P }, pos, n, h) => {
   return world.trace(from, add(from, n, -(24 + P.wallStickDist))).fraction < 1;
 };
 
+/** Is this face wide enough to run or climb, rather than the thin end of a wall? Looks both ways at knee height. */
+function wideEnough({ world, P }, n, pos) {
+  let wide = 0;
+  for (let i = -4; i <= 4; i++) if (wallAt({ world, P }, add(pos, [-n[2], 0, n[0]], i * 12), n, 24)) wide++;
+  return wide > 3;
+}
+
 function canWallRun(ctx, n, pos) {
   const { s, P } = ctx;
   if (!P.wallRun || Math.abs(n[1]) > WALL_NORMAL || !wallAt(ctx, pos, n, 24)) return false;
   // Same wall again only from lower than last time, or one wall would be an endless ladder.
   if (s.lastWall && dot(s.lastWall.normal, n) > 0.9 && pos[1] >= s.lastWall.y) return false;
-  return !trace(ctx, pos, add(pos, [0, -P.stepHeight, 0])).normal; // too close to the floor
+  return !trace(ctx, pos, add(pos, [0, -P.stepHeight, 0])).normal && wideEnough(ctx, n, pos); // not too close to the floor
 }
 
 /** Moving along a wall more than into it? Then forward keeps you running, unless you look almost straight at it. */
@@ -561,7 +568,7 @@ function canClimb(ctx, n, pos) {
   if (!P.climb || s.ducked || Math.abs(n[1]) > WALL_NORMAL || -dot(forward, n) < FACING) return false;
   if (pos[1] > s.climbBase + P.climbCutoff) return false;
   if (keepsRunning(ctx, n) && canWallRun(ctx, n, pos)) return false;
-  return !(s.lastClimb && dot(s.lastClimb.normal, n) > REGRAB && pos[1] >= s.lastClimb.y);
+  return !(s.lastClimb && dot(s.lastClimb.normal, n) > REGRAB && pos[1] >= s.lastClimb.y) && wideEnough(ctx, n, pos);
 }
 
 function tryClimb(ctx, n) {

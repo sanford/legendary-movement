@@ -145,3 +145,20 @@ test('at every low gate, jumping in with crouch held keeps your speed and earns 
     assert.ok(s.pos[2] < gate - 55 && boost > 100 && slowest > 240, `gate ${gate}, from ${from}, crouch after ${late}: z ${s.pos[2].toFixed(0)}, boost ${boost}, slowest ${slowest.toFixed(0)}`);
   }
 });
+
+test('curved walls: jump left round the start, double jump right, and you run the back all the way to the island', () => {
+  for (const speed of [260, 400]) for (const x of [-184, -230]) for (const jumpZ of [-3640, -3720, -3800, -3870]) for (const again of [15, 22, 30, 38]) {
+    const s = createPlayer([x, -399, jumpZ + 40]); s.vel = [0, 0, -speed];
+    let air = 0, ran = 0, yaw = 0, climbed = false;
+    for (let i = 0; i < 400 && s.pos[1] > -700; i++) {
+      if (air) air++; else if (s.pos[2] < jumpZ) air = 1;
+      const input = { ...emptyInput(), forward: 1, yaw, side: !air || ran ? 0 : air < again ? -1 : 1, jumpPressed: air === 1 || air === again };
+      step(s, input, COURSE_RULES, world);
+      climbed ||= !!s.climb;
+      if (s.wall) { ran++; yaw += s.wallTurn; } else if (ran) break;
+    }
+    const at = JSON.stringify({ speed, x, jumpZ, again });
+    assert.ok(!climbed, `climbed the wall instead: ${at}`);
+    assert.ok(ran > 100, `ran for ${ran} ticks: ${at}`);
+  }
+});

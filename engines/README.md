@@ -9,7 +9,8 @@
 "Match" means the same events in the same order, and never more than 1 inch from the [recording](../conformance), using the
 engine's own collision. The ones that differ do so at the limit of what the engine reports:
 
-- **random 27** (all three): one tick moves 9 micrometres into a wall, less than a 32-bit position can hold.
+- **random 33** (all three): the player slides off the edge of a thin post, and clears it one tick apart. The events still match,
+  and the position is off by 1.4 inches.
 - **slope slide** (Jolt only): the player clips the knife edge of a ramp by 1.6 mm, which isn't reported as a contact. The
   events still match, and the position is off by at most 5.4 inches.
 - **gauntlet** (Jolt only): the same thing at the foot of a long ramp. A slide starts braking one tick early, which leaves it 4

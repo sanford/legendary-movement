@@ -6,7 +6,7 @@ use smoovement_bevy::{from_bevy, smoovement::{Input, Params, METRES_PER_UNIT}, t
 
 /// Runs that part ways with the recording at the limit of the engine's precision, and why.
 const KNOWN: &[(&str, &str)] = &[
-    ("random 27, station 3", "moves 9 micrometres into a wall, less than 32-bit positions can hold"),
+    ("random 33, station 1", "slides off the edge of a thin post and clears it one tick apart"),
 ];
 
 fn num(v: &Value) -> f64 { v.as_f64().unwrap() }

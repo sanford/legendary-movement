@@ -698,7 +698,7 @@ impl Player {
         if p.wall_run == 0.0 || n[1].abs() > WALL_NORMAL || !wall_at(world, p, pos, n, 24.0) { return false; }
         // Same wall again only from lower than last time, or one wall would be an endless ladder.
         if self.last_wall.is_some_and(|w| dot(w.normal, n) > 0.9 && pos[1] >= w.y) { return false; }
-        self.trace(world, pos, add(pos, [0.0, -p.step_height, 0.0])).normal.is_none() // not too close to the floor
+        self.trace(world, pos, add(pos, [0.0, -p.step_height, 0.0])).normal.is_none() && wide_enough(world, p, n, pos) // not too close to the floor
     }
 
     /// Moving along a wall more than into it? Then forward keeps you running, unless you look almost straight at it.
@@ -852,7 +852,7 @@ impl Player {
         if c.p.climb == 0.0 || self.ducked || n[1].abs() > WALL_NORMAL || -dot(c.forward, n) < FACING { return false; }
         if pos[1] > self.climb_base + c.p.climb_cutoff { return false; }
         if self.keeps_running(c, n) && self.can_wall_run(c.p, c.world, n, pos) { return false; }
-        !self.last_climb.is_some_and(|l| dot(l.normal, n) > REGRAB && pos[1] >= l.y)
+        !self.last_climb.is_some_and(|l| dot(l.normal, n) > REGRAB && pos[1] >= l.y) && wide_enough(c.world, c.p, n, pos)
     }
 
     fn try_climb<W: World + ?Sized>(&mut self, c: &Ctx<W>, n: Vec3) -> bool {
@@ -1162,6 +1162,11 @@ fn accel_along(vel: Vec3, wish: Vec3, wish_speed: f64, accel: f64) -> Vec3 {
 }
 
 fn clip(v: Vec3, n: Vec3) -> Vec3 { add_scaled(v, n, -dot(v, n).min(0.0)) }
+
+/// Is this face wide enough to run or climb, rather than the thin end of a wall? Looks both ways at knee height.
+fn wide_enough<W: World + ?Sized>(world: &W, p: &Params, n: Vec3, pos: Vec3) -> bool {
+    (-4..=4).filter(|&i| wall_at(world, p, add_scaled(pos, [-n[2], 0.0, n[0]], i as f64 * 12.0), n, 24.0)).count() > 3
+}
 
 /// Is there still wall at this height above the feet?
 fn wall_at<W: World + ?Sized>(world: &W, p: &Params, pos: Vec3, n: Vec3, height: f64) -> bool {

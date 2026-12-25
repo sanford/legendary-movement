@@ -10,7 +10,7 @@ const KNOWN := {
 	"gauntlet": "slides off the last 0.74 inches of a ramp's thin tip, which Jolt does not report, so it brakes one tick early",
 	"random 2, station 2": "ends on the tick it touches a wall, which Jolt puts 1.3 inches away",
 	"random 8, station 8": "lands on a ledge with 0.01 inches of overlap, which Jolt does not report, so it mantles instead",
-	"random 27, station 3": "moves 9 micrometres into a wall, less than 32-bit positions can hold",
+	"random 33, station 1": "slides off the edge of a thin post and clears it one tick apart",
 }
 var failures := 0
 var matched := 0

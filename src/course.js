@@ -10,6 +10,8 @@ const WALL_R = R + 150; // the walls you run are on the outside
 const A = 0, B = 2 * R; // x of each leg
 const BEND_1 = -3900, BEND_2 = 1100; // z where each bend starts
 const LOW = -400, HIGH = -230;
+const LEAD = 200;       // how far a curved wall reaches back beside the platform
+const LANE = 140;       // extra floor outside the curved walls, for running their backs
 const BEAM = [B, 90, -270]; // the grapple across the big gap
 const HOOD = 300;       // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
@@ -49,11 +51,19 @@ export function route([x, , z]) {
   return x < R ? { yaw: 0, left: A - x, bend: 0, along: BEND_1 - z } : { yaw: -Math.PI, left: x - B, bend: 0, along: z - BEND_2 };
 }
 
+/** The straight start of a curved wall. It stands beside the platform, so you pick a side before you jump. */
+const lead = (first, y) => {
+  const out = WALL_R / Math.cos(2.5 * RAD) - R; // in line with the corner of the bend's first 5-degree piece, so there's no lip to catch on
+  const piece = first ? box(A - out, y, BEND_1 + LEAD / 2, 24, 600, LEAD + 2, 'wall') : box(B + out, y, BEND_2 - LEAD / 2, 24, 600, LEAD + 2, 'wall');
+  piece.seams = [first ? 5 : 4]; // the end that meets the bend
+  return piece;
+};
+
 export function buildCourse() {
   const slab = (x, top, z0, z1, w = 400, kind = 'floor') => box(x, top - 64, (z0 + z1) / 2, w, 64, Math.abs(z1 - z0), kind);
   const b = [
     // 1 Launch ramp: down to speed, then a jump
-    slab(A, 0, BEND_2, 0), box(A, 0, 150, 400, 0.5, 24, 'finish'),
+    slab(A, 0, 800, 0), slab(A - LANE / 2, 0, BEND_2, 800, 400 + LANE), box(A, 0, 150, 400, 0.5, 24, 'finish'),
     box(A, LOW - 64, -320, 400, 64, 640, 'floor'), ramp(A, LOW, 0, -640, 400, -LOW), slab(A, LOW, -640, -1000),
 
     // 2 Low gates: 56 of headroom, so stand and you stop. Then two hops.
@@ -63,13 +73,13 @@ export function buildCourse() {
       box(A, LOW + 56, z, 640, 364, 40, 'prop'),
       hood(A, LOW + 56, z + 20 + HOOD, z + 20, 640, 144), box(A, LOW + 200, z + 20 + HOOD / 2, 640, 220, HOOD, 'prop'),
     ]),
-    slab(A, LOW, -3100, -3350), slab(A, LOW, -3600, BEND_1),
+    slab(A, LOW, -3100, -3350), slab(A - LANE / 2, LOW, -3600, BEND_1, 400 + LANE),
 
     // 3 Curved wall over the void, with one island halfway
-    ...arc(true, 4, 74, WALL_R, LOW - 150, 24, 600, 'wall'), ...arc(true, 79, 109, R - 20, LOW - 64, 360, 64, 'floor'), ...arc(true, 113, 176, WALL_R, LOW - 150, 24, 600, 'wall'),
+    lead(true, LOW - 150), ...arc(true, 0, 74, WALL_R, LOW - 150, 24, 600, 'wall'), ...arc(true, 79, 109, R - 20 + LANE / 2, LOW - 64, 360 + LANE, 64, 'floor'), ...arc(true, 101, 176, WALL_R, LOW - 150, 24, 600, 'wall'),
 
     // 4 Kick corridor: left, right, left. No wall reaches across alone
-    slab(B, LOW, BEND_1, -3500),
+    slab(B + LANE / 2, LOW, BEND_1, -3500, 400 + LANE),
     ...[[150, -3150], [-150, -2720], [150, -2290]].map(([side, z]) => box(B + side, LOW - 150, z, 24, 700, 520, 'wall')),
     slab(B, LOW, -2100, -1650),
 
@@ -79,11 +89,11 @@ export function buildCourse() {
     slab(B, HIGH, -1150, -750, 860),
 
     // 6 Big gap: too wide to jump. Hook the beam and hold on, or hop the blocks on the left, which is slower
-    box(B, BEAM[1] - 20, BEAM[2], 500, 40, 60, 'hook'), slab(B, -60, -50, BEND_2),
+    box(B, BEAM[1] - 20, BEAM[2], 500, 40, 60, 'hook'), slab(B, -60, -50, 700), slab(B + LANE / 2, -60, 700, BEND_2, 400 + LANE),
     slab(B + 400, -190, -640, -500, 180), slab(B + 330, -130, -360, -190, 180),
 
     // 7 Final curve, back up to the start
-    ...arc(false, 4, 74, WALL_R, -210, 24, 600, 'wall'), ...arc(false, 79, 109, R - 20, -104, 360, 64, 'floor'), ...arc(false, 113, 176, WALL_R, -190, 24, 600, 'wall'),
+    lead(false, -210), ...arc(false, 0, 74, WALL_R, -210, 24, 600, 'wall'), ...arc(false, 79, 109, R - 20 + LANE / 2, -104, 360 + LANE, 64, 'floor'), ...arc(false, 101, 176, WALL_R, -190, 24, 600, 'wall'),
   ];
   const world = new World(b);
   world.look = 'neon';

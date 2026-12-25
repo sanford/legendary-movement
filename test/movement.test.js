@@ -185,6 +185,18 @@ test('landing fast off a grapple: running eases down to a sprint, sliding carrie
   assert.ok(slide[0] > 850 && slide[2] > 500, `${slide}`);
 });
 
+test('the thin end of a wall is not something to climb or run on, but its sides are', () => {
+  const touch = (width, vel, yaw) => {
+    const a = sim({ brushes: [floor(), box(0, 0, -200, width, 600, 200, 'wall')], pos: [0, 60, -40] });
+    a.s.vel = vel; a.s.grounded = false; let held = false;
+    a.run(20, (s) => { held ||= !!(s.wall || s.climb); return { forward: 1, yaw }; });
+    return held;
+  };
+  assert.ok(!touch(24, [0, 100, -260], 0), 'a 24-wide end'); assert.ok(touch(200, [0, 100, -260], 0), 'a 200-wide face');
+  const b = sim({ brushes: [floor(), box(0, 0, -400, 24, 600, 800, 'wall')], pos: [-60, 60, -200] });
+  for (const side of [-1, 1]) { b.s.pos = [side * 60, 100, -200]; b.s.vel = [-side * 150, 100, -260]; b.s.wall = null; b.s.lastWall = null; b.s.grounded = false; b.run(20, { forward: 1 }); assert.ok(b.s.wall, `side ${side}`); }
+});
+
 test('mantles a chest-high ledge', () => {
   const a = sim({ brushes: [floor(), box(0, 0, -400, 400, 110, 400)] });
   a.run(120, (s, i) => ({ forward: 1, jumpPressed: i === 30 }));
