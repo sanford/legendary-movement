@@ -362,6 +362,9 @@ broken wall, twin hooks, and a banked slide home. It uses one set of rules (the 
 | Sprint | Left Shift | Left stick click |
 | Grapple (tactical) | Mouse wheel click | LB |
 
+Our demo differs on the keyboard: C or Shift turns crouch on and off, left Ctrl holds it, and jumping turns it off so you can take
+hold of the next wall. Shift goes back to sprinting if you switch auto-sprint off.
+
 Bumper Jumper swaps A and LB, so you can jump and aim at once. Sticks use input squared ("Classic") or cubed ("Steady").
 Default-level turning is 240°/s, plus 220°/s more after 0.3 s at full stick. [All eight levels](docs/research.md#controls).
 

@@ -13,7 +13,7 @@ export function controls(device, layout = 'Default', id = '') {
     { does: 'Move', keys: [['W', 'forward'], ['A', 'left'], ['S', 'back'], ['D', 'right']] },
     { does: 'Look', keys: [['Mouse', 'look']] },
     { does: 'Jump', keys: [['Space', 'jump']] },
-    { does: 'Crouch, slide', keys: [['C', 'crouch']] },
+    { does: 'Crouch, slide', keys: [['C', 'crouch'], ['Shift', 'crouch']] },
     { does: 'Grapple', keys: [['E', 'grapple'], ['Right mouse', 'grapple']] },
     { does: 'Restart', keys: [['R', 'restart']] },
     { does: 'Pause', keys: [['Esc', 'pause']] },

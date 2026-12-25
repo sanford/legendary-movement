@@ -172,7 +172,7 @@ export function buildCourse() {
     start: { pos: [A, 1, 1010], yaw: 0 },
     sections: [
       leg('Launch ramp', A, 0, 450, 0, LOW - 250, 'Crouch to slide down the ramp, then jump the gap'),
-      leg('Low gates', A, LOW, -1270, 30, LOW - 250, 'Slide under the gates. Jump first and hold crouch before you land: the slide boosts you'),
+      leg('Low gates', A, LOW, -1270, 30, LOW - 250, 'Slide under the gates. Jump first and crouch before you land: the slide boosts you'),
       leg('Curved wall', A, LOW, -3620, 30, LOW - 350, 'Jump at the wall and hold forward. It carries you to the island'),
       leg('Kick corridor', B, LOW, -3880, 30, LOW - 350, 'Run along a wall, then jump across to the next'),
       leg('Fork', B, LOW, -2080, 30, LOW - 250, 'Look at the block and climb it, or take the ramp on the left'),
@@ -181,7 +181,7 @@ export function buildCourse() {
       leg('Launch pads', D, OVER, 2330, 30, OVER - 300, 'Step on the arrows. Double jump through the ring to skip the middle platform'),
       leg('Broken wall', D, SKY, 4520, 30, SKY - 450, 'Jump off the wall before each gap. The bend carries you back to the next piece'),
       leg('Twin hooks', E, SKY, 4870, 30, SKY - 500, 'Grapple the first target ({grapple}), let go as you swing up, and grapple the second'),
-      leg('The slide', E, SKY, 2900, 30, -300, 'Hold crouch and ride it. The bright strips push you: slide over them'),
+      leg('The slide', E, SKY, 2900, 30, -300, 'Crouch and ride it. The bright strips push you: slide over them'),
     ],
   };
   return world;
