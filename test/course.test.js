@@ -19,7 +19,7 @@ test('the careful line finishes three laps in a row, 35 to 55 seconds each', () 
   }
 });
 
-for (const [move, section] of [['crouch', 1], ['wall run', 2], ['wall kick', 3], ['grapple', 5]])
+for (const [move, section] of [['crouch', 1], ['wall run', 2], ['wall kick', 3]])
   test(`section ${section + 1} needs the ${move}`, () => {
     const { race, events } = playCourse(world, safeBot(world, { without: [move] }), { seconds: 90 });
     assert.equal(race.section, section, `reached ${race.section}: ${JSON.stringify(events.slice(-2))}`);
@@ -95,4 +95,39 @@ test('holding only W off the end of each bend\'s first wall drops you on the isl
     for (let i = 0; i < 300 && !s.grounded; i++) { step(s, { ...emptyInput(), forward: 1, yaw }, P, world); yaw += s.wallTurn; }
     assert.ok(s.grounded && route(s.pos).deg > 79 && route(s.pos).deg < 109, `ended at ${s.pos.map(Math.round)}`);
   }
+});
+
+test('the big gap: hooking the beam and holding on gets you across, jumping alone never does', () => {
+  const P = applyPreset('Forgiving'), spawn = world.course.sections[5].spawn;
+  const go = (speed, { fire, doubleJump, then = 1 }) => {
+    const s = createPlayer(spawn); s.vel = [0, 0, speed];
+    let air = 0, hooked = false;
+    for (let i = 0; i < 600 && s.pos[1] > -580; i++) {
+      const input = { ...emptyInput(), forward: 1, yaw: -Math.PI };
+      if (air) air++; else if (s.pos[2] > -775) { input.jumpPressed = true; air = 1; }
+      if (air === fire) { input.pitch = Math.atan2(60 - s.pos[1] - 60, -300 - s.pos[2]); input.grapplePressed = true; }
+      if (air === doubleJump) input.jumpPressed = true;
+      hooked ||= !!s.grapple;
+      if (hooked && !s.grapple) input.forward = then;
+      step(s, input, P, world);
+      if (s.grounded && s.pos[2] > -70) return true;
+    }
+    return false;
+  };
+  for (const speed of [260, 400]) {
+    for (const fire of [3, 10, 20, 30, 40]) for (const then of [1, 0]) assert.ok(go(speed, { fire, then }), `hook ${fire} ticks after jumping at ${speed}, then ${then ? 'hold' : 'let go of'} forward`);
+    for (let doubleJump = 5; doubleJump < 70; doubleJump += 5) assert.ok(!go(speed, { doubleJump }), `double jump at ${doubleJump} from ${speed}`);
+  }
+});
+
+test('the big gap has a slow way round without the grapple, and the grapple beats it', () => {
+  const time = (without) => {
+    const { events } = playCourse(world, safeBot(world, { without }), { stopOnFall: true });
+    const at = (n) => events.find((e) => e.type === 'section' && e.section === n)?.tick;
+    assert.ok(events.some((e) => e.type === 'lap'), `no lap without ${without}: ${JSON.stringify(events.at(-1))}`);
+    return (at(6) - at(5)) / 60;
+  };
+  const fast = time([]), slow = time(['grapple']);
+  assert.ok(slow - fast >= 0.3, `grapple ${fast.toFixed(2)} s, blocks ${slow.toFixed(2)} s`);
+  console.log(`# big gap: grapple ${fast.toFixed(2)} s, blocks ${slow.toFixed(2)} s`);
 });

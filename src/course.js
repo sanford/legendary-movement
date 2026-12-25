@@ -9,6 +9,7 @@ const WALL_R = R + 150; // the walls you run are on the outside
 const A = 0, B = 2 * R; // x of each leg
 const BEND_1 = -3900, BEND_2 = 1100; // z where each bend starts
 const LOW = -400, HIGH = -230;
+const BEAM = [B, 60, -300]; // the grapple across the big gap
 const RAD = Math.PI / 180;
 
 export const COURSE_VERSION = 1; // raise it whenever a change to the layout makes old times unfair
@@ -68,8 +69,9 @@ export function buildCourse() {
     box(B, LOW, -1400, 360, HIGH - LOW, 500, 'climb'), slab(B + 330, LOW, -1650, -1150, 200), ramp(B + 330, LOW, -1150, -1650, 200, HIGH - LOW),
     slab(B, HIGH, -1150, -750, 860),
 
-    // 6 Big gap: too wide to jump. Hook the beam
-    box(B, 330, -100, 600, 40, 60, 'hook'), slab(B, -60, 300, BEND_2),
+    // 6 Big gap: too wide to jump. Hook the beam and hold on, or hop the blocks on the left, which is slower
+    box(B, BEAM[1] - 20, BEAM[2], 500, 40, 60, 'hook'), slab(B, -60, -50, BEND_2),
+    slab(B + 400, -190, -640, -500, 180), slab(B + 330, -130, -360, -190, 180),
 
     // 7 Final curve, back up to the start
     ...arc(false, 4, 74, WALL_R, -210, 24, 600, 'wall'), ...arc(false, 79, 109, R - 20, -104, 360, 64, 'floor'), ...arc(false, 113, 176, WALL_R, -190, 24, 600, 'wall'),
@@ -79,18 +81,19 @@ export function buildCourse() {
   world.along = (p) => route(p).along;
 
   // Each section starts at a gate: a line across the track. spawn is where a fall puts you, fallY is what counts as one.
-  const leg = (name, x, y, z, spawnZ, fallY) => ({ name, at: [x, y, z], yaw: x === A ? 0 : -Math.PI, half: 450, spawn: [x, y + 1, spawnZ], fallY });
+  const leg = (name, x, y, z, spawnZ, fallY, tip) => ({ name, tip, at: [x, y, z], yaw: x === A ? 0 : -Math.PI, half: 450, spawn: [x, y + 1, spawnZ], fallY });
   world.course = {
+    targets: [[BEAM[0], BEAM[1], BEAM[2] - 34]], // grapple points, drawn as something to aim at
     version: COURSE_VERSION,
     start: { pos: [A, 1, 700], yaw: 0 },
     sections: [
-      leg('Launch ramp', A, 0, 150, 200, LOW - 250),
-      leg('Low gates', A, LOW, -1270, -1300, LOW - 250),
-      leg('Curved wall', A, LOW, -3620, -3650, LOW - 350),
-      leg('Kick corridor', B, LOW, -3880, -3850, LOW - 350),
-      leg('Fork', B, LOW, -2080, -2050, LOW - 250),
-      leg('Big gap', B, HIGH, -1130, -1100, HIGH - 350),
-      leg('Final curve', B, -60, 320, 350, -400),
+      leg('Launch ramp', A, 0, 150, 200, LOW - 250, 'Crouch to slide down the ramp, then jump the gap'),
+      leg('Low gates', A, LOW, -1270, -1300, LOW - 250, 'Hold crouch to slide under the gates'),
+      leg('Curved wall', A, LOW, -3620, -3650, LOW - 350, 'Jump at the wall and hold forward. It carries you to the island'),
+      leg('Kick corridor', B, LOW, -3880, -3850, LOW - 350, 'Run along a wall, then jump across to the next'),
+      leg('Fork', B, LOW, -2080, -2050, LOW - 250, 'Look at the block and climb it, or take the ramp on the left'),
+      leg('Big gap', B, HIGH, -1130, -1100, HIGH - 350, 'Too far to jump. Aim at the glowing target and grapple ({grapple}), or hop the blocks on the left'),
+      leg('Final curve', B, -60, 320, 350, -400, 'Wall, island, wall, then the finish line'),
     ],
   };
   return world;

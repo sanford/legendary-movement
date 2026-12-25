@@ -18,7 +18,6 @@ export function safeBot(world, { without = [] } = {}) {
 
     if (s.grapple) {
       i.yaw = r.yaw; i.pitch = 0.2;
-      i.jumpPressed = s.grapple.attachTick !== null && z > -420;
       return i;
     }
     if (r.bend) {
@@ -39,11 +38,12 @@ export function safeBot(world, { without = [] } = {}) {
       }
       if (z > -2180) want = 0;
     } else {
-      i.jumpPressed = s.grounded && [-3500, -750, 1100].some(near);
+      i.jumpPressed = s.grounded && [-3500, -750, 1100, ...(can('grapple') ? [] : [-500, -190])].some(near);
       if (z > -2100 && z < -1150) want = 330;
       if (z < -3400 && z > -3560) want = 60;
+      if (!can('grapple') && z > -1150 && z < -150) want = z < -500 ? 400 : 310; // the slow way: hop the blocks
       if (!s.grounded && z > -750 && z < -300 && can('grapple')) {
-        i.yaw = Math.atan2(-(1600 - x), -(-100 - z)); i.pitch = Math.atan2(350 - y - 60, Math.hypot(1600 - x, -100 - z));
+        i.yaw = Math.atan2(-(1600 - x), -(-300 - z)); i.pitch = Math.atan2(60 - y - 60, Math.hypot(1600 - x, -300 - z));
         i.grapplePressed = air > 8;
         return i;
       }
@@ -53,7 +53,7 @@ export function safeBot(world, { without = [] } = {}) {
     // Save the double jump until it's clear that nothing is underneath. Off a bend's first wall, the island is just ahead.
     const dropping = r.bend && r.deg > 50 && r.deg < 100;
     if (!s.grounded && !dropping && air > 5 && s.vel[1] < -150 && s.airJumps && (can('wall kick') || s.tick > s.wallCoyoteUntil)) {
-      const ahead = [x + s.vel[0] * 0.25, y, z + s.vel[2] * 0.25];
+      const ahead = [x + s.vel[0] * 0.25, y + 40, z + s.vel[2] * 0.25];
       i.jumpPressed = world.trace(ahead, [ahead[0], y - 420, ahead[2]]).fraction === 1;
     }
     return i;

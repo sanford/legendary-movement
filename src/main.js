@@ -1,5 +1,5 @@
 import { HU_TO_KMH, SPEC, TICK, applyPreset } from './params.js';
-import { add, len2, norm } from './world.js';
+import { add, cross, len2, norm, sub } from './world.js';
 import { buildLevel } from './level.js';
 import { buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
@@ -53,6 +53,7 @@ function respawn(i = station) {
   setWorld(practice); pickRules();
   place(practice.stations[i]);
   history.length = 0; peak = 0; run.startTick = null;
+  $('tip').textContent = '';
   $('station').textContent = `${i + 1}  ${practice.stations[i].name}`;
   $('timer').textContent = '';
 }
@@ -64,16 +65,20 @@ function startCourse() {
   pickRules();
   place(course.course.start);
   history.length = 0; peak = 0;
+  $('tip').textContent = '';
   $('station').textContent = 'Speed course';
   $('timer').textContent = lapTimes.best ? `best ${lapTimes.best.toFixed(2)}` : '';
 }
 const restart = () => (race ? startCourse() : respawn());
 
 const lapTimes = { best: null, last: '' }; // this visit only
+const cleared = new Set(); // sections you've got past this visit: no more tips there
 function courseEvents(from) {
   for (const e of updateRace(race, from, player)) {
     if (e.type === 'start') lapTimes.last = '';
+    if (e.type === 'section') cleared.add(e.section - 1);
     if (e.type === 'lap') {
+      cleared.add(race.course.sections.length - 1);
       const gap = lapTimes.best === null ? '' : `  ${e.time < lapTimes.best ? '' : '+'}${(e.time - lapTimes.best).toFixed(2)}`;
       lapTimes.last = `Last lap ${e.time.toFixed(2)}${gap}`;
       if (lapTimes.best === null || e.time < lapTimes.best) lapTimes.best = e.time;
@@ -82,6 +87,7 @@ function courseEvents(from) {
     if (e.type === 'fall') { place(e.spawn); return; }
   }
   const at = race.course.sections[race.section];
+  $('tip').textContent = at && !cleared.has(race.section) ? at.tip.replace('{grapple}', input.padName ? 'E or the grapple button' : 'E or right mouse') : '';
   $('station').textContent = at ? `${race.section + 1}/${race.course.sections.length}  ${at.name}` : 'Speed course: the clock starts at the green line';
   $('timer').textContent = [at && race.time.toFixed(2), lapTimes.last, lapTimes.best && `Best ${lapTimes.best.toFixed(2)}`].filter(Boolean).join('   ');
 }
@@ -163,9 +169,19 @@ function courseTimer() {
 }
 
 // ------------------------------------------------------------ simulate and draw
+/** Course grapple targets forgive a near miss: the look angles that hit one, if you're aiming within 12° of it. */
+function targetAim(at, yaw, pitch) {
+  const d = sub(at, add(player.pos, [0, eyeHeight(player), 0])), l = Math.hypot(...d), f = forwardVec(yaw, pitch);
+  if (l > P.grappleRange - 40 || (d[0] * f[0] + d[1] * f[1] + d[2] * f[2]) / l < Math.cos(12 * Math.PI / 180)) return null;
+  const aim = { yaw: Math.atan2(-d[0], -d[2]), pitch: Math.asin(d[1] / l) }, hit = aimGrapple(player, aim.yaw, aim.pitch, P, world);
+  return hit && Math.hypot(...sub(hit, at)) < 60 ? aim : null; // nothing in the way
+}
+
 function simulate() {
   prev = [...player.pos];
-  step(player, input.sample(), P, world);
+  const now = input.sample();
+  if (now.grapplePressed && !player.grapple) for (const at of race?.course.targets ?? []) Object.assign(now, targetAim(at, now.yaw, now.pitch));
+  step(player, now, P, world);
   if (player.stepOffset) cam.step -= player.stepOffset;
   cam.turn += player.wallTurn * P.wallFollow;
   let mark = null;
@@ -229,6 +245,18 @@ function render(alpha, dt) {
     for (let i = 4 - player.tick % 4 + 4; i < trail.length - 10; i += 4) quad(trail[i - 4].p, trail[i].p, 0.25 + 0.75 * i / trail.length);
   } else if (showTrail) for (let i = 1; i < trail.length - 6; i++)
     lines.push(...trail[i - 1].p, ...heat(trail[i - 1].speed), ...trail[i].p, ...heat(trail[i].speed));
+  // Grapple targets: a ring and dot facing you. They close up and brighten when a grapple would catch there.
+  for (const point of race?.course.targets ?? []) {
+    const on = !!targetAim(point, input.yaw, input.pitch), at = add(point, norm(sub(eye, point)), 40); // clear of the beam
+    const gap = sub(at, eye), dist = Math.hypot(...gap);
+    const size = Math.max(22, dist * 0.045) * (on ? 0.8 : 1 + 0.12 * Math.sin(glowTime * 5));
+    const side = norm([-gap[2], 0, gap[0]]), rise = norm(cross(side, gap)), c = on ? [1, 1, 1] : [1, 0.62, 0.12];
+    const spot = (a, k) => add(add(at, side, Math.cos(a) * size * k), rise, Math.sin(a) * size * k);
+    for (let i = 0; i < 28; i++) {
+      const a = i / 28 * 2 * Math.PI, b = (i + 1) / 28 * 2 * Math.PI;
+      for (const p of [spot(a, 1), spot(b, 1), spot(b, 0.8), spot(a, 1), spot(b, 0.8), spot(a, 0.8), at, spot(a, 0.25), spot(b, 0.25)]) ribbon.push(...p, ...c);
+    }
+  }
   const g = player.grapple;
   if (g) {
     const from = add(add(eye, r, -14), up, -16);

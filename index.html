@@ -26,6 +26,8 @@
   #where { left: 20px; top: 20px; }
   #timer:empty { display: none; }
   #timer { font-size: 20px; font-weight: 600; }
+  #tip { left: 50%; top: 22%; transform: translateX(-50%); font-size: 18px; font-weight: 600; text-align: center; max-width: 80vw; }
+  #tip:empty { display: none; }
   #cross { left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #1c252b; box-shadow: 0 0 0 1.5px #fff; }
   #cross.inrange { background: var(--coral); box-shadow: 0 0 0 1.5px #fff, 0 0 0 7px #ff8f6b66; }
   #gauge { left: calc(50% - 60px); top: calc(50% - 60px); width: 10px; height: 120px; background: #1c252bcc; border-radius: 3px; }
@@ -69,6 +71,7 @@
 <canvas id="view" tabindex="-1" aria-label="Practice world"></canvas>
 
 <div class="hud plate" id="where"><div id="station"></div><div id="timer"></div></div>
+<div class="hud plate" id="tip"></div>
 <div class="hud" id="cross"></div>
 <div class="hud" id="gauge" hidden><div id="green"></div><div id="mark"></div></div>
 <ul class="hud" id="feed"></ul>
