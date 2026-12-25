@@ -106,6 +106,14 @@ These games quote FOV for a 4:3 screen ([forum thread]). 108 is about 123° acro
 Grapple pull speed and hook speed, exact air acceleration, default stick deadzone, climb acceleration and slip rate, and
 any published Apex air-control values. These are guesses or assumptions.
 
+## Further reading
+
+- [TF2SR speedrun glossary]: definitions of lurch, tap-strafe, wall kicks, slant boost and many more Titanfall 2 tricks
+- [Apex slide tech]: slide jump timing (below 350 hu/s, or 0.24 s into the slide) and air-slide rules
+- [Apex mantle tech]: grabs, pulls, hangs and cancels
+- [Apex Mantle Boost]: the official alternative to a superglide, and how the two differ
+- [UCSD CSE 125 project]: a student team's own Titanfall-inspired values. Compared, but not used here
+
 Independent research, not affiliated with or endorsed by Electronic Arts or Respawn Entertainment. See
 [Trademarks](../README.md#trademarks).
 
@@ -119,3 +127,8 @@ Independent research, not affiliated with or endorsed by Electronic Arts or Resp
 [superglide]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3ESuperglide%3ESuperglide%20article
 [jump and fatigue]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3EGround%3EFundamental%20Ground%20Movement%20article
 [forum thread]: https://mouse-sensitivity.com/forums/topic/5037-apex-legends/page/3
+[TF2SR speedrun glossary]: https://tf2sr.github.io/TF2SR-Wiki/docs/knowledge-base/glossary/TITANFALL%202%20Speedrun%20Glossary
+[Apex slide tech]: https://apexmovement.tech/wiki/tech/General%20Tech%3EFundamentals%3ESlide%3EFundamental%20Slide%20Tech%20Article
+[Apex mantle tech]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3EMantle%3EMantle%20article
+[Apex Mantle Boost]: https://apexmovement.tech/wiki/tech/General%20Tech%3EMantle%20Tech%3EMantle%20boost%3EMantle%20boost%20entry
+[UCSD CSE 125 project]: https://cse125.ucsd.edu/2026/cse125g2/docs/TitanfallConstants_8hpp_source.html
