@@ -48,7 +48,12 @@ pub fn tick(rapier: ReadRapierContext, mut players: Query<(Entity, &mut Smooveme
     let Ok(rapier) = rapier.single() else { return };
     for (entity, mut body, mut transform) in &mut players {
         let body = &mut *body;
-        if body.placed != Some(transform.translation) { body.player.pos = from_bevy(transform.translation); }
+        let here = from_bevy(transform.translation);
+        if body.placed.is_none() { // new: climb heights count from here
+            let vel = std::mem::replace(&mut body.player, Player::new(here)).vel;
+            body.player.vel = vel;
+        }
+        if body.placed != Some(transform.translation) { body.player.pos = here; }
         let filter = QueryFilter::default().exclude_sensors().exclude_collider(entity).exclude_rigid_body(entity);
         rapier.with_query_pipeline(filter, |query| body.player.step(&body.input, &body.params, &Space { query }));
         body.input = Input { jump_pressed: false, grapple_pressed: false, lurch: false, ..body.input };
@@ -88,9 +93,12 @@ impl Space<'_> {
     fn surface(c: &RapierCollider, point: Vec3, normal: Vec3, from: V, to: V, hull: &Hull) -> (V, V) {
         let face = c.shape().cast_ray_and_get_normal(c.position(), &Ray::new(point + normal * 0.02, -normal), 0.04, true);
         let point = from_bevy(point);
+        let moving = to_bevy(std::array::from_fn(|i| to[i] - from[i])).normalize_or_zero();
         let normal = match face {
             Some(f) if f.normal.dot(normal) > 0.999 => f.normal,
             _ if normal.abs().max_element() > 0.999 => normal, // right on the rim of a flat face, where the ray can miss
+            // An edge beside the player, such as a wall corner while checking for floor, isn't in the way.
+            _ if normal.dot(moving) > -0.001 => normal,
             _ => return (point, hull.edge_normal(from, to, point)),
         };
         // Tidy up floors and straight walls: a tilt of 0.0001 is enough to catch on.

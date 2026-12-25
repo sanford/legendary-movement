@@ -22,9 +22,8 @@ export function safeBot(world, { without = [] } = {}) {
       return i;
     }
     if (r.bend) {
-      const last = r.deg > 90 ? 180 : 71; // hop to the island, but just run off the end of the bend
-      if (s.wall) { i.yaw = r.yaw; i.jumpPressed = r.deg > last; return i; }
-      want = s.grounded ? 0 : r.deg < last - 3 && can('wall run') ? 200 : 0;
+      if (s.wall) { i.yaw = r.yaw; i.jumpPressed = r.deg > 55 && r.deg < 90; return i; } // hop down to the island; run off the end of the bend
+      want = !s.grounded && can('wall run') && (r.deg < 50 || r.deg > 108) ? 200 : 0;
       i.jumpPressed = s.grounded && r.deg > 106.5 && r.deg < 112;
     } else if (!onB) {
       i.crouch = can('crouch') && [-1650, -2100, -2550].some((g) => z < g + 130 && z > g - 50);
@@ -51,8 +50,9 @@ export function safeBot(world, { without = [] } = {}) {
       if (z > 1070) want = 200;
     }
     i.yaw = r.yaw + Math.atan((want - r.left) / 160);
-    // Save the double jump until it's clear that nothing is underneath.
-    if (!s.grounded && air > 5 && s.vel[1] < -150 && s.airJumps && (can('wall kick') || s.tick > s.wallCoyoteUntil)) {
+    // Save the double jump until it's clear that nothing is underneath. Off a bend's first wall, the island is just ahead.
+    const dropping = r.bend && r.deg > 50 && r.deg < 100;
+    if (!s.grounded && !dropping && air > 5 && s.vel[1] < -150 && s.airJumps && (can('wall kick') || s.tick > s.wallCoyoteUntil)) {
       const ahead = [x + s.vel[0] * 0.25, y, z + s.vel[2] * 0.25];
       i.jumpPressed = world.trace(ahead, [ahead[0], y - 420, ahead[2]]).fraction === 1;
     }

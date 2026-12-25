@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCourse } from '../src/course.js';
+import { buildCourse, route } from '../src/course.js';
 import { createRace, updateRace } from '../src/race.js';
 import { createPlayer, emptyInput, forwardVec, step } from '../src/movement.js';
 import { applyPreset } from '../src/params.js';
@@ -85,4 +85,14 @@ test('holding only W carries you round both bends at full speed, with the view f
       }
       assert.ok(ran > 90 && best > 400, `ran ${ran} ticks, best ${best.toFixed(0)}, off ${off}, follow ${follow}`);
     }
+});
+
+test('holding only W off the end of each bend\'s first wall drops you on the island', () => {
+  const P = applyPreset('Forgiving');
+  for (const [pos, vel, look] of [[[-60, -330, -3930], [-150, 250, -260], 0], [[1660, 10, 1130], [150, 250, 260], -Math.PI]]) {
+    const s = createPlayer(pos); s.vel = vel;
+    let yaw = look;
+    for (let i = 0; i < 300 && !s.grounded; i++) { step(s, { ...emptyInput(), forward: 1, yaw }, P, world); yaw += s.wallTurn; }
+    assert.ok(s.grounded && route(s.pos).deg > 79 && route(s.pos).deg < 109, `ended at ${s.pos.map(Math.round)}`);
+  }
 });

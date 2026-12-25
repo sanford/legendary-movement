@@ -11,6 +11,8 @@ const GROUND_NORMAL = 0.7;   // steeper than ~45° is not ground
 const WALL_NORMAL = 0.3;     // |normal.y| below this can be wall-run
 const FACING = 0.7;          // cos 45.57°: how squarely you must look at a wall to climb it
 const REGRAB = 0.9;          // cos 25.84°: walls turned less than this count as the same wall
+const HOLD_GRIP = 1800;      // hu/s²: how fast a run stops you falling
+const HOLD_SINK = 200;       // hu/s: how fast you sink once a run has lost its hold
 const PULL_HEIGHT = 40;      // grapple pulls from the chest
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -455,6 +457,12 @@ function wallMove(ctx) {
   const h = flat(want), hAmt = Math.min(1, len(h));
   if (hAmt) s.vel = accelAlong(s.vel, norm(h), hAmt * (input.forward < 0 ? 50 : P.wallSpeed), P.wallAccel);
   if (want[1]) s.vel = accelAlong(s.vel, [0, Math.sign(want[1]), 0], Math.min(1, Math.abs(want[1])) * P.wallSpeedUp, P.wallAccelUp * slip);
+
+  // Momentum holds you up: you rise, level off, and only sink once you slow down, let go of forward or start to slip.
+  const speed = len(flat(sub(s.vel, scale(n, dot(s.vel, n)))));
+  const hold = input.forward > 0 ? P.wallHold * remap(speed, 100, 250, 0, 1) * remap(age, P.wallSlipStart, P.wallSlipStart + P.wallSlipTime, 1, 0) : 0;
+  const sink = -HOLD_SINK * (1 - hold);
+  if (hold > 0 && s.vel[1] < sink) s.vel[1] = Math.min(sink, s.vel[1] + HOLD_GRIP * TICK);
 
   // Brake at the lip so a climbing arc doesn't carry you over the top by accident.
   if (s.vel[1] > 0 && !wallAt(ctx, s.pos, n, 40)) {

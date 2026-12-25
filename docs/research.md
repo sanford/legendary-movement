@@ -53,6 +53,10 @@ Grapple range is 1100.
 window, wall friction. It is campaign-tuned. We used its numbers and studied how it behaves. The code here is
 written from scratch.
 
+How height changes during a wall run isn't published. The [interview] describes gravity pulling the player down gradually,
+along an arc. The settings start slipping only after 1.5 s (2 s in the campaign), which would mean little if you were already
+sinking. So ours rises, holds level while you keep your speed, then sinks. Tagged `guess`.
+
 ## Apex, measured
 
 From the [Apex Movement Wiki], which says the numbers are current to season 27: walk 173.5, sprint 260 (299 holstered),

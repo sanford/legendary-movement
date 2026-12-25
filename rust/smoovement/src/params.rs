@@ -118,6 +118,8 @@ pub struct Params {
     pub wall_fall_away: f64,
     /// Stick distance (recon)
     pub wall_stick_dist: f64,
+    /// Hold height. Running forward at speed keeps you level until the slip starts. 0 = gravity wins sooner (guess)
+    pub wall_hold: f64,
     /// Forward means up within (°). Of looking straight at the wall. Otherwise forward keeps you running. 45 is the stricter reconstruction (guess)
     pub wall_up_angle: f64,
     /// Enabled. Used when facing a wall. Turn along the wall to wall run instead (recon)
@@ -238,7 +240,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 114] = [
+pub const SPECS: [Spec; 115] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -296,6 +298,7 @@ pub const SPECS: [Spec; 114] = [
     Spec { name: "wallJumpInput", group: "Wall run", label: "Jump: input direction", default: 80.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Game, note: "" },
     Spec { name: "wallFallAway", group: "Wall run", label: "Fall-off push", default: 70.0, min: 0.0, max: 400.0, step: 5.0, source: Source::Game, note: "" },
     Spec { name: "wallStickDist", group: "Wall run", label: "Stick distance", default: 13.0, min: 2.0, max: 40.0, step: 1.0, source: Source::Recon, note: "" },
+    Spec { name: "wallHold", group: "Wall run", label: "Hold height", default: 1.0, min: 0.0, max: 1.0, step: 0.05, source: Source::Guess, note: "Running forward at speed keeps you level until the slip starts. 0 = gravity wins sooner" },
     Spec { name: "wallUpAngle", group: "Wall run", label: "Forward means up within (°)", default: 15.0, min: 0.0, max: 45.0, step: 1.0, source: Source::Guess, note: "Of looking straight at the wall. Otherwise forward keeps you running. 45 is the stricter reconstruction" },
     Spec { name: "climb", group: "Climb", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Used when facing a wall. Turn along the wall to wall run instead" },
     Spec { name: "climbSpeed", group: "Climb", label: "Climb speed", default: 225.0, min: 0.0, max: 800.0, step: 5.0, source: Source::Recon, note: "" },
@@ -415,6 +418,7 @@ impl Default for Params {
             wall_jump_input: 80.0,
             wall_fall_away: 70.0,
             wall_stick_dist: 13.0,
+            wall_hold: 1.0,
             wall_up_angle: 15.0,
             climb: 1.0,
             climb_speed: 225.0,
@@ -485,7 +489,7 @@ impl Params {
             "Titanfall-inspired, multiplayer" => Self { climb: 0.0, ..base },
             "Titanfall-inspired, campaign" => Self { climb: 0.0, walk_speed: 162.5, sprint_speed: 243.0, gravity_scale: 0.75, wall_speed: 340.0, wall_accel: 1400.0, wall_jump_input: 75.0, wall_gravity_ramp: 1.0, wall_slip_start: 2.0, grapple_loss_floor: 430.0, ..base },
             "Apex-inspired" => Self { air_jumps: 0.0, wall_run: 0.0, jump_fatigue: 1.0, gravity_scale: 1.0, jump_height: 56.0, slide_jump_height: 46.7, ..base },
-            "Forgiving" => Self { jump_buffer_ticks: 6.0, glide_gap: 4.0, glide_window: 0.25, mantle_time: 0.4, skip_speed_loss: 0.0, slide_cooldown: 1.0, air_speed_cap: 90.0, wall_friction: 3.0, wall_time: 2.5, ..base },
+            "Forgiving" => Self { jump_buffer_ticks: 6.0, glide_gap: 4.0, glide_window: 0.25, mantle_time: 0.4, skip_speed_loss: 0.0, slide_cooldown: 1.0, air_speed_cap: 90.0, wall_friction: 3.0, wall_time: 2.5, wall_slip_start: 2.1, ..base },
             _ => return None,
         })
     }
@@ -550,6 +554,7 @@ impl Params {
             "wallJumpInput" => self.wall_jump_input,
             "wallFallAway" => self.wall_fall_away,
             "wallStickDist" => self.wall_stick_dist,
+            "wallHold" => self.wall_hold,
             "wallUpAngle" => self.wall_up_angle,
             "climb" => self.climb,
             "climbSpeed" => self.climb_speed,
@@ -671,6 +676,7 @@ impl Params {
             "wallJumpInput" => &mut self.wall_jump_input,
             "wallFallAway" => &mut self.wall_fall_away,
             "wallStickDist" => &mut self.wall_stick_dist,
+            "wallHold" => &mut self.wall_hold,
             "wallUpAngle" => &mut self.wall_up_angle,
             "climb" => &mut self.climb,
             "climbSpeed" => &mut self.climb_speed,

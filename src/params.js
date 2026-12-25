@@ -73,6 +73,7 @@ export const SPEC = {
   wallJumpInput:    p('Wall run', 'Jump: input direction', 80, 0, 600, 5, 'game'),
   wallFallAway:     p('Wall run', 'Fall-off push', 70, 0, 400, 5, 'game'),
   wallStickDist:    p('Wall run', 'Stick distance', 13, 2, 40, 1, 'recon'),
+  wallHold:         p('Wall run', 'Hold height', 1, 0, 1, 0.05, 'guess', 'Running forward at speed keeps you level until the slip starts. 0 = gravity wins sooner'),
   wallUpAngle:      p('Wall run', 'Forward means up within (°)', 15, 0, 45, 1, 'guess', 'Of looking straight at the wall. Otherwise forward keeps you running. 45 is the stricter reconstruction'),
 
   climb:            p('Climb', 'Enabled', 1, 0, 1, 1, 'recon', 'Used when facing a wall. Turn along the wall to wall run instead'),
@@ -149,7 +150,7 @@ export const PRESETS = {
   },
   // Gravity follows from Apex's measured jump (56 hu high, 0.74 s long). Air control is assumed to match Titanfall.
   'Apex-inspired': { airJumps: 0, wallRun: 0, jumpFatigue: 1, gravityScale: 1, jumpHeight: 56, slideJumpHeight: 46.7 },
-  'Forgiving': { jumpBufferTicks: 6, glideGap: 4, glideWindow: 0.25, mantleTime: 0.4, skipSpeedLoss: 0, slideCooldown: 1, airSpeedCap: 90, wallFriction: 3, wallTime: 2.5 },
+  'Forgiving': { jumpBufferTicks: 6, glideGap: 4, glideWindow: 0.25, mantleTime: 0.4, skipSpeedLoss: 0, slideCooldown: 1, airSpeedCap: 90, wallFriction: 3, wallTime: 2.5, wallSlipStart: 2.1 },
 };
 
 export function applyPreset(name) {

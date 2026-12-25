@@ -7,6 +7,8 @@ const GROUND_NORMAL: f64 = 0.7; // steeper than ~45 degrees is not ground
 const WALL_NORMAL: f64 = 0.3; // |normal.y| below this can be wall-run
 const FACING: f64 = 0.7; // cos 45.57: how squarely you must look at a wall to climb it
 const REGRAB: f64 = 0.9; // cos 25.84: walls turned less than this count as the same wall
+const HOLD_GRIP: f64 = 1800.0; // hu/s^2: how fast a run stops you falling
+const HOLD_SINK: f64 = 200.0; // hu/s: how fast you sink once a run has lost its hold
 const PULL_HEIGHT: f64 = 40.0; // grapple pulls from the chest
 const LONG_AGO: i64 = -1_000_000;
 const UP: Vec3 = [0.0, 1.0, 0.0];
@@ -751,6 +753,14 @@ impl Player {
         }
         if want[1] != 0.0 {
             self.vel = accel_along(self.vel, [0.0, sign(want[1]), 0.0], want[1].abs().min(1.0) * p.wall_speed_up, p.wall_accel_up * slip);
+        }
+
+        // Momentum holds you up: you rise, level off, and only sink once you slow down, let go of forward or start to slip.
+        if input.forward > 0.0 {
+            let speed = len(flat(sub(self.vel, scale(n, dot(self.vel, n)))));
+            let hold = p.wall_hold * remap(speed, 100.0, 250.0, 0.0, 1.0) * remap(age, p.wall_slip_start, p.wall_slip_start + p.wall_slip_time, 1.0, 0.0);
+            let sink = -HOLD_SINK * (1.0 - hold);
+            if hold > 0.0 && self.vel[1] < sink { self.vel[1] = (self.vel[1] + HOLD_GRIP * TICK).min(sink); }
         }
 
         // Brake at the lip so a climbing arc doesn't carry you over the top by accident.

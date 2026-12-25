@@ -2,16 +2,18 @@
 
 | Folder | Engine | Recorded runs that match | Tried on |
 |---|---|---|---|
-| [`godot`](godot) | Godot 4.8, Jolt physics | 58 of 60 | Linux |
+| [`godot`](godot) | Godot 4.8, Jolt physics | 57 of 60 | Linux |
 | [`godot`](godot) | Godot 4.8, GodotPhysics3D | 59 of 60 | Linux |
 | [`bevy`](bevy) | Bevy 0.20 with Rapier (`bevy_rapier3d` 0.37) | 59 of 60 | Linux |
 
 "Match" means the same events in the same order, and never more than 1 inch from the [recording](../conformance), using the
-engine's own collision. The scripted run of every move matches in all three. The rest differ at the limit of 32-bit precision:
+engine's own collision. The ones that differ do so at the limit of what the engine reports:
 
 - **random 27** (all three): one tick moves 9 micrometres into a wall, less than a 32-bit position can hold.
 - **slope slide** (Jolt only): the player clips the knife edge of a ramp by 1.6 mm, which isn't reported as a contact. The
   events still match, and the position is off by at most 5.4 inches.
+- **gauntlet** (Jolt only): the same thing at the foot of a long ramp. A slide starts braking one tick early, which grows to 58
+  inches along the track by the end of 25 seconds. The events still match.
 
 Everything here collides with boxes and convex shapes in the tests. Triangle meshes and moving platforms haven't been tried.
 Unity and Unreal haven't either: use the [C interface](../rust/README.md#from-c-c-c-or-gdextension).
@@ -60,7 +62,10 @@ These are the things that went wrong here, so you can skip them:
 - **Use the engine for *what* was hit and `Trace::from_contacts` for *where*.** Godot only narrows a sweep to 1/256 of its length.
 - **Ask for every surface at the stop, not just one.** In corners, one answer hides the wall you are about to hit.
 - **Don't trust normals at edges.** Engines report a diagonal there, which trips players on stairs. Check for a real face with a
-  short ray, and use `Hull::edge_normal` if there is none.
+  short ray, and use `Hull::edge_normal` if there is none. But if the reported direction doesn't oppose the move, the edge is only
+  beside the player: leave it out, or a wall corner looks like a floor when you check for ground.
+- **Create the player where it starts.** Climb limits are measured from its last footing, so one made at 0 and then moved
+  can't climb properly until it lands.
 - **Clean up normals.** A tilt of 0.0001 on a straight wall is enough to stop a wall run.
 - **Test for overlap before returning early on a zero-length move.** Mantling and standing up ask "is there room here?" that way.
 - **Replay [`runs.json`](../conformance).** Every one of these looked fine by eye.

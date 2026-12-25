@@ -43,11 +43,13 @@ impl Space {
     /// Everything within a hair of the hull at `at`, as points and normals.
     fn contacts(&self, from: Vec3, to: Vec3, at: Vec3, hull: &Hull) -> Vec<(Vec3, Vec3)> {
         let (mut q, mut exclude, mut found) = (self.query(at, &hull.shrunk(-1.5 * GAP)), self.exclude.duplicate_shallow(), Vec::new());
+        let moving = to_godot(std::array::from_fn(|i| to[i] - from[i])).normalized();
         for _ in 0..6 { // get_rest_info reports one object at a time
             let info = self.state.clone().get_rest_info(&q);
             let (Some(p), Some(n), Some(rid)) = (info.get("point"), info.get("normal"), info.get("rid")) else { break };
             let (p, n): (Vector3, Vector3) = (p.to(), n.to());
-            let normal = if self.is_face(p, n) { direction(n) } else { hull.edge_normal(from, to, from_godot(p)) };
+            // An edge beside the player, such as a wall corner while checking for floor, isn't in the way: keep its normal.
+            let normal = if n.dot(moving) > -0.001 || self.is_face(p, n) { direction(n) } else { hull.edge_normal(from, to, from_godot(p)) };
             found.push((from_godot(p), normal));
             exclude.push(rid.to::<Rid>());
             q.set_exclude(&exclude);
@@ -167,6 +169,11 @@ impl SmoovementBody {
         let Some(world) = self.base().get_world_3d() else { return godot_error!("SmoovementBody must be inside a 3D scene") };
         let Some(state) = world.clone().get_direct_space_state() else { return };
         let here = self.base().get_global_position();
+        if self.placed.x.is_nan() { // new: climb heights count from here
+            let vel = self.player.vel;
+            self.player = Player::new(from_godot(here));
+            self.player.vel = vel;
+        }
         if here != self.placed { // new, or moved by something else
             self.player.pos = from_godot(here);
         }

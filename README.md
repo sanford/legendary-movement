@@ -203,6 +203,8 @@ usually with forward on the mouse wheel, to turn far more sharply. Analog sticks
 
 - In multiplayer, friction balances acceleration at about 375, so the 420 limit is never reached by running alone.
 - Attaching lifts you to 250 upward speed if you have jumped since the last surface (recon).
+- Rise, level off, then hold height while you run forward at speed. You sink when you slow down, let go of forward, or the slip
+  starts (guess: it fits the late slip start in the table, and how the game is remembered. `wallHold` 0 turns it off).
 - You can only grab the **same** wall again lower than last time. Otherwise any wall is an infinite ladder.
 - Turn velocity with a curved wall instead of clipping it, or bends eat your speed.
 - Turn the view with it too (`wallTurn`), or the wall bends into view and "forward" stops meaning forward. Ours can be switched off.

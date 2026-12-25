@@ -339,3 +339,24 @@ test('a curved wall says how far it turned you, in the direction it bends', () =
   assert.ok(yaw - wallAt.yaw > 0.5, `turned ${yaw - wallAt.yaw}`);
   near(yaw - wallAt.yaw, now - facing, 1e-9);
 });
+
+test('a wall run holds its height while you keep your speed, and sinks when you let go or time runs out', () => {
+  const world = new World([box(-100, -3000, -3000, 24, 8000, 8000, 'wall')]);
+  for (const preset of ['Titanfall-inspired, multiplayer', 'Titanfall-inspired, campaign', 'Forgiving']) for (const vy of [150, -200]) {
+    const P = applyPreset(preset), a = sim({ world, P }), s = a.s;
+    Object.assign(s, createPlayer([-20, 0, 0]), { vel: [-150, vy, -300] });
+    a.run(30, { forward: 1 }); // attach and settle
+    const y = s.pos[1], start = s.wall.startTick;
+    let top = y;
+    const holds = Math.min(P.wallSlipStart, P.wallTime); // the campaign's run ends before it would slip
+    while (s.tick - start < holds * 60 - 2) { a.run(1, { forward: 1 }); top = Math.max(top, s.pos[1]); assert.ok(s.wall && s.pos[1] > top - 2, `${preset}: sank ${top - s.pos[1]}`); }
+    while (s.wall) a.run(1, { forward: 1 });
+    if (P.wallSlipStart < P.wallTime) assert.ok(s.pos[1] < top - 5, `${preset}: slips before the end`);
+
+    Object.assign(s, createPlayer([-20, 0, 0]), { vel: [-150, vy, -300] });
+    a.run(30, { forward: 1 });
+    const before = s.pos[1];
+    a.run(45, {});
+    assert.ok(s.pos[1] < before - 10 && s.vel[1] < -100, `${preset}: letting go of forward sinks, only ${before - s.pos[1]} at ${s.vel[1]}`);
+  }
+});
