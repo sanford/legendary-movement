@@ -153,6 +153,26 @@ test('the grapple rope pulls when stretched, hangs slack when outrun, and never 
   assert.ok(-a.s.vel[2] > 1490, `slack rope braked: ${a.s.vel[2]}`);
 });
 
+test('grappling into the wall beside you lets go once you slide past the hook, instead of hauling you back', () => {
+  const pull = (wallX) => { // hook a point 300 ahead on a long wall to the right, look straight ahead, and never let go
+    const a = sim({ brushes: [box(wallX + 12, 0, -2000, 24, 2000, 6000)], pos: [0, 600, 0] });
+    a.s.vel = [0, 0, -500]; a.run(1, { forward: 1, yaw: -Math.atan2(wallX, 300), grapplePressed: true });
+    let slowest = 0, reason = null;
+    for (let i = 0; i < 90 && !reason; i++) { a.run(1, { forward: 1 }); slowest = Math.max(slowest, a.s.vel[2]); reason = a.s.events.find((e) => e.type === 'grapple end')?.reason; }
+    return { a, slowest, reason };
+  };
+  const { a, slowest, reason } = pull(60);
+  assert.equal(reason, 'passed'); assert.equal(slowest, 0, 'never went backward'); assert.ok(-a.s.vel[2] > 500, `kept ${-a.s.vel[2]}`);
+});
+
+test('passing a hook in the open keeps the rope, so you can still swing', () => {
+  const a = sim({ brushes: [box(0, 900, -300, 60, 60, 60)], pos: [0, 600, 0] });
+  a.s.vel = [0, 0, -500]; a.run(1, { forward: 1, pitch: Math.atan2(270, 280), grapplePressed: true });
+  let past = 0;
+  for (let i = 0; i < 90; i++) { a.run(1, { forward: 1 }); if (a.s.grapple && a.s.pos[2] < -360) past++; assert.ok(!a.s.events.some((e) => e.reason === 'passed')); }
+  assert.ok(past > 5, `held on past the hook for ${past} ticks`);
+});
+
 test('letting go keeps your forward speed, and trims only the climb the grapple added, smoothly', () => {
   const leave = (keep, vel, how, entryRise = 0) => {
     const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), grappleLaunch: keep } });

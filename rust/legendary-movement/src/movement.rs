@@ -170,7 +170,7 @@ struct Touched { normal: Vec3, y: f64 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Mantle { from: Vec3, to: Vec3, t: f64, exit: Vec3, jump_tick: Option<i64>, told: bool }
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, entry_rise: f64, rope: f64, slow_ticks: i32, blocked_ticks: i32 }
+struct Grapple { point: Vec3, start_tick: i64, travel: i64, attach_tick: Option<i64>, base_speed: f64, entry_rise: f64, rope: f64, closing: bool, slow_ticks: i32, blocked_ticks: i32 }
 
 /// What to do after `slide_move` hits something.
 #[derive(Clone, Copy, PartialEq)]
@@ -1072,7 +1072,7 @@ impl Player {
             if self.tick < self.grapple_ready_tick { return; }
             let Some(point) = self.aim_grapple(c.input.yaw, c.input.pitch, p, c.world) else { return self.emit(EventKind::GrappleMiss) };
             let travel = ticks(len(sub(point, self.pos)) / p.grapple_hook_speed);
-            self.grapple = Some(Grapple { point, start_tick: self.tick, travel, attach_tick: None, base_speed: 0.0, entry_rise: 0.0, rope: 0.0, slow_ticks: 0, blocked_ticks: 0 });
+            self.grapple = Some(Grapple { point, start_tick: self.tick, travel, attach_tick: None, base_speed: 0.0, entry_rise: 0.0, rope: 0.0, closing: false, slow_ticks: 0, blocked_ticks: 0 });
         }
         let Some(mut g) = self.grapple else { return };
         if g.attach_tick.is_none() && self.tick - g.start_tick >= g.travel {
@@ -1124,9 +1124,17 @@ impl Player {
             if l > 0.0 { self.vel = add_scaled(keep, sideways, (l - p.grapple_decel * TICK).max(0.0) / l); }
         }
 
-        self.slide_along(c);
+        let mut against = false; // pressed on the wall the hook is in
+        self.slide_move(c, |s, n| {
+            against |= n[1].abs() < 0.3 && dot(sub(g.point, s.chest()), n).abs() < 40.0;
+            Hit::Slide
+        });
 
         let now = sub(g.point, self.chest());
+        // The wall can keep you from ever reaching the hook. Once you slide past it, let go, or the rope hauls you back the way you came.
+        let closing = dot(self.vel, norm([now[0], 0.0, now[2]]));
+        if closing > 100.0 { g.closing = true; }
+        let passed = g.closing && against && closing < -100.0 && dot(self.vel, now) < 0.0;
         let eye = add(self.pos, [0.0, self.eye_height(), 0.0]);
         let sight = c.world.trace(eye, add_scaled(eye, sub(g.point, eye), 0.95), &Hull::POINT);
         g.blocked_ticks = if sight.fraction < 1.0 { g.blocked_ticks + 1 } else { 0 };
@@ -1139,9 +1147,9 @@ impl Player {
             if speed > 0.0 { self.vel = scale(self.vel, kept / speed); }
             self.vel[1] = self.vel[1].max((self.vel[1] + p.grapple_detach_up).min(p.grapple_detach_up));
         }
-        if arrived || dot(self.vel, norm(now)) < -500.0 || seconds(g.slow_ticks as i64) > 1.5 || g.blocked_ticks > 12 || len(now) > p.grapple_range * 1.3 {
+        if arrived || passed || dot(self.vel, norm(now)) < -500.0 || seconds(g.slow_ticks as i64) > 1.5 || g.blocked_ticks > 12 || len(now) > p.grapple_range * 1.3 {
             self.end_grapple(p);
-            self.emit(EventKind::GrappleEnd { reason: if arrived { "arrived" } else { "broke" } });
+            self.emit(EventKind::GrappleEnd { reason: if arrived { "arrived" } else if passed { "passed" } else { "broke" } });
         }
     }
 }

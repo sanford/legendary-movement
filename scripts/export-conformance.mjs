@@ -59,6 +59,9 @@ export function build() {
     record(at(4, { name: 'curved wall', preset: 'Forgiving', pos: [2200, 60, -900], vel: [260, 200, -350], ticks: 260, input: (s) => ({ forward: 1, yaw: s.wall ? Math.atan2(-s.vel[0], -s.vel[2]) : -0.4 }) })),
     record({ name: 'jump under a gate', preset: 'Forgiving', brushes: [floor, box(0, 56, -700, 400, 300, 40, 'prop'), hood(0, 56, -380, -680, 400, 144, 'prop')], pos: [0, 0, 0], ticks: 240,
       input: (s, i) => ({ forward: 1, yaw: 0.1, jumpPressed: i === 90, crouch: i > 100 }) }),
+    record({ name: 'grapple past a hook on the wall beside you', preset: TF, brushes: [floor, box(72, 0, -2000, 24, 2000, 6000)], pos: [0, 600, 0], vel: [0, 0, -500], ticks: 120, input: (s, i) => ({ forward: 1, yaw: i ? 0 : -0.2, grapplePressed: i === 0 }) }),
+    record(at(4, { name: 'grapple along a curved wall', preset: 'Forgiving', pos: [2200, 60, -900], vel: [260, 200, -350], ticks: 200, input: (s, i) => ({ forward: 1, yaw: i < 40 ? -0.4 : i === 40 ? Math.atan2(-s.vel[0], -s.vel[2]) - 0.12 : Math.atan2(-s.vel[0], -s.vel[2]), pitch: 0.1, grapplePressed: i === 40 }) })),
+    record({ name: 'grapple past a hook in the open', preset: TF, brushes: [floor, box(0, 900, -300, 60, 60, 60)], pos: [0, 600, 0], vel: [0, 0, -500], ticks: 120, input: (s, i) => ({ forward: 1, pitch: i ? 0 : 0.767, grapplePressed: i === 0 }) }),
     ...[[13, 13], [14, 17], [2, 3], [99, 14]].map(([j, c], n) => record({ ...CLIPS.superglide, name: `superglide miss ${n + 1}`, preset: TF, brushes: [floor, ...CLIPS.superglide.brushes], pos: [0, 0, 0], ticks: 130,
       input: (s, i, m) => { if (s.mantle || m.t) m.t = (m.t ?? 0) + 1; return { forward: 1, jumpPressed: i === 40 || m.t === j, crouch: m.t >= c }; } })),
   );
