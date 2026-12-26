@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { COURSE_RULES, buildCourse } from '../src/course.js';
 import { defaults } from '../src/params.js';
 import { emptyInput } from '../src/movement.js';
+import { edgeDistances } from '../src/render.js';
 import { playCourse, safeBot } from './course-bot.mjs';
 
 const DEFAULTS = defaults();
@@ -11,19 +12,24 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const fine = (v) => Math.round(v * 1e5) / 1e5 || 0;
 
 export function exportCourse() {
-  const world = buildCourse(), groups = {}, { sections, pads, start, version } = world.course;
+  const world = buildCourse(), groups = {}, { sections, pads, start, version, targets } = world.course;
   for (const b of world.brushes) {
-    const g = (groups[b.light ? 'light' : b.kind] ??= { points: [], normals: [], triangles: [] });
+    const g = (groups[b.light ? 'light' : b.kind] ??= { points: [], normals: [], triangles: [], edges: [], along: [] });
     b.faces.forEach((f) => {
       const [p, q, r] = f.pts, u = q.map((v, i) => v - p[i]), w = r.map((v, i) => v - p[i]);
       const turn = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-      const pts = dot(turn, f.n) > 0 ? f.pts : [...f.pts].reverse(), first = g.points.length / 3; // counter-clockwise from outside
-      for (const at of pts) { g.points.push(...at.map(fine)); g.normals.push(...f.n.map(fine)); }
-      for (let i = 2; i < pts.length; i++) g.triangles.push(first, first + i - 1, first + i);
+      const order = f.pts.map((_, i) => i), first = g.points.length / 3; // counter-clockwise from outside
+      if (dot(turn, f.n) <= 0) order.reverse();
+      const edges = edgeDistances(b, f), rough = (v) => Math.round(v * 100) / 100;
+      for (const i of order) {
+        g.points.push(...f.pts[i].map(fine)); g.normals.push(...f.n.map(fine));
+        g.edges.push(...edges[i].map(rough)); g.along.push(rough(world.along(f.pts[i], b)));
+      }
+      for (let i = 2; i < order.length; i++) g.triangles.push(first, first + i - 1, first + i);
     });
   }
   const rules = Object.fromEntries(Object.entries(COURSE_RULES).filter(([k, v]) => v !== DEFAULTS[k]));
-  return { version, rules, start, sections: sections.map(({ name, tip, at, yaw, half, spawn, fallY }) => ({ name, tip: tip.replace('{grapple}', 'Q'), at, yaw, half, spawn, fallY })),
+  return { version, rules, start, targets, sections: sections.map(({ name, tip, at, yaw, half, spawn, fallY }) => ({ name, tip: tip.replace('{grapple}', 'Q'), at, yaw, half, spawn, fallY })),
     pads: pads.map(({ half = [0, 0], radius = 0, up = 0, rise = 0, tilt = 0, ...p }) => ({ ...p, half, radius, up, rise, tilt })), groups };
 }
 

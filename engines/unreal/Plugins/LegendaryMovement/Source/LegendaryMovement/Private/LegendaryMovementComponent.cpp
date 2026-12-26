@@ -100,7 +100,7 @@ void ULegendaryMovementComponent::Place(FVector Feet, FVector Velocity)
 	sm_player_free(Player);
 	Player = sm_player_new(FromUnreal(Feet));
 	if (!Velocity.IsZero()) sm_player_set(Player, FromUnreal(Feet), FromUnreal(Velocity));
-	Previous = Feet; Leftover = 0; Bend = {}; bJump = bGrapple = bLurch = false;
+	Previous = Feet; Leftover = 0; Stairs = 0; Bend = {}; bJump = bGrapple = bLurch = false;
 	if (GetOwner()) GetOwner()->SetActorLocation(Feet);
 }
 
@@ -121,6 +121,7 @@ void ULegendaryMovementComponent::Step()
 	sm_step(Player, &In, Params, Trace, &Sweep);
 
 	const SmState S = Read(Player);
+	Stairs += S.step_offset * Cm;
 	if (S.wall_turn != 0)
 	{
 		Bend.Left -= FMath::RadiansToDegrees(S.wall_turn);
@@ -145,7 +146,8 @@ void ULegendaryMovementComponent::TickComponent(float DeltaTime, ELevelTick Tick
 int32 ULegendaryMovementComponent::Advance(float DeltaTime)
 {
 	int32 Steps = 0;
-	for (Leftover += FMath::Min(DeltaTime, 0.25f); Leftover >= StepTime; Leftover -= StepTime, Steps++) Step();
+	Leftover += FMath::Min(DeltaTime, 0.1f);
+	while (Leftover >= StepTime) { Leftover -= StepTime; Steps++; Step(); } // taken off first, because a step may put the player elsewhere and start afresh
 	return Steps;
 }
 
@@ -170,11 +172,22 @@ float ULegendaryMovementComponent::FollowWall(float DeltaTime)
 	return Turn;
 }
 
+bool ULegendaryMovementComponent::PredictWall(FVector& Normal, float& Closeness, float Seconds) const
+{
+	FSweep Sweep = { GetWorld(), Channel, RopeChannel, FCollisionQueryParams(SCENE_QUERY_STAT(LegendaryMovement), false, GetOwner()) };
+	SmVec3 N = {};
+	double Close = 0;
+	if (!sm_player_predict_wall(Player, Params, Seconds, Trace, &Sweep, &N, &Close)) return false;
+	Normal = Direction(N); Closeness = Close;
+	return true;
+}
+
 bool ULegendaryMovementComponent::SetParameter(FString Name, double Value) { Ensure(); return sm_params_set(Params, TCHAR_TO_UTF8(*Name), Value) == 1; }
 double ULegendaryMovementComponent::GetParameter(FString Name) const { return Params ? sm_params_get(Params, TCHAR_TO_UTF8(*Name)) : NAN; }
 ELegendaryState ULegendaryMovementComponent::State() const { return ELegendaryState(Read(Player).state); }
 FVector ULegendaryMovementComponent::Feet() const { return Player ? ToUnreal(Read(Player).pos) : Previous; }
-FVector ULegendaryMovementComponent::SmoothFeet() const { return FMath::Lerp(Previous, Feet(), FMath::Clamp(Leftover / StepTime, 0.0, 1.0)); }
+float ULegendaryMovementComponent::BetweenSteps() const { return FMath::Clamp(Leftover / StepTime, 0.0, 1.0); }
+FVector ULegendaryMovementComponent::SmoothFeet() const { return FMath::Lerp(Previous, Feet(), BetweenSteps()); }
 FVector ULegendaryMovementComponent::Velocity() const { return ToUnreal(Read(Player).vel); }
 float ULegendaryMovementComponent::EyeHeight() const { return Read(Player).eye_height * Cm; }
 bool ULegendaryMovementComponent::IsGrappling() const { return Read(Player).grappling != 0; }

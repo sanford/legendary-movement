@@ -127,6 +127,17 @@ pub unsafe extern "C" fn sm_step(player: *mut Player, input: *const SmInput, par
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn sm_player_predict_wall(
+    player: *const Player, params: *const Params, seconds: f64, trace: Option<TraceFn>, user: *mut c_void, normal: *mut SmVec3, closeness: *mut f64,
+) -> i32 {
+    let (Some(player), Some(params), Some(call)) = (player.as_ref(), params.as_ref(), trace) else { return 0 };
+    let Some(wall) = player.predict_wall(params, &Callback { call, user }, seconds, false) else { return 0 };
+    if !normal.is_null() { normal.write(wall.normal.into()); }
+    if !closeness.is_null() { closeness.write(wall.closeness); }
+    1
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn sm_player_state(player: *const Player, out: *mut SmState) {
     let (Some(p), false) = (player.as_ref(), out.is_null()) else { return };
     let hook = p.grapple_point();

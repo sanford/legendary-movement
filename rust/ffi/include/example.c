@@ -28,6 +28,13 @@ static void touch_trace(void *user, const SmVec3 *from, const SmVec3 *to, const 
     sm_trace_contact(from, to, min, max, point, up, 1, out);
 }
 
+/* A wall 40 to the right, facing you. */
+static void wall_trace(void *user, const SmVec3 *from, const SmVec3 *to, const SmVec3 *min, const SmVec3 *max, SmTrace *out) {
+    SmVec3 point = {40, 0, 0}, left = {-1, 0, 0};
+    (void)user;
+    sm_trace_contact(from, to, min, max, point, left, 1, out);
+}
+
 int main(void) {
     double ground = 0, top = 0;
     int slid = 0, jumped = 0;
@@ -64,6 +71,13 @@ int main(void) {
     sm_player_state(other, &t);
     sm_player_free(other);
     if (!t.grounded || t.speed < 200) return 1;
+    SmVec3 high = {0, 100, 0}, across = {200, 0, -200}, normal = {0, 0, 0};
+    double close = 0;
+    SmPlayer *flying = sm_player_new(high);
+    sm_player_set(flying, high, across);
+    if (!sm_player_predict_wall(flying, params, 0.25, wall_trace, NULL, &normal, &close) || normal.x != -1 || close < 0.4 || close > 0.6) return 1;
+    if (sm_player_predict_wall(flying, params, 0.05, wall_trace, NULL, &normal, &close)) return 1; /* too soon to see it */
+    sm_player_free(flying);
     sm_player_free(player);
     sm_params_free(params);
     return !(slid && jumped && top > 395 && top < 401 && s.grounded && sm_params_count() > 90);

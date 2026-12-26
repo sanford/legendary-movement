@@ -30,8 +30,9 @@ bool FLegendaryCourse::Load()
 		const TSharedPtr<FJsonObject> O = V->AsObject();
 		const FRow& Half = O->GetArrayField(TEXT("half"));
 		Pads.Add({ O->GetStringField(TEXT("type")), Vec(O->GetArrayField(TEXT("at"))), O->GetNumberField(TEXT("yaw")), Half[0]->AsNumber(), Half[1]->AsNumber(),
-			O->GetNumberField(TEXT("radius")), O->GetNumberField(TEXT("speed")), O->GetNumberField(TEXT("up")) });
+			O->GetNumberField(TEXT("radius")), O->GetNumberField(TEXT("speed")), O->GetNumberField(TEXT("up")), O->GetNumberField(TEXT("rise")), O->GetNumberField(TEXT("tilt")) });
 	}
+	for (const TSharedPtr<FJsonValue>& V : Data->GetArrayField(TEXT("targets"))) Targets.Add(Vec(V->AsArray()));
 	const TSharedPtr<FJsonObject> S = Data->GetObjectField(TEXT("start"));
 	Start = Vec(S->GetArrayField(TEXT("pos"))); StartYaw = S->GetNumberField(TEXT("yaw"));
 	return Sections.Num() > 0;
@@ -39,13 +40,30 @@ bool FLegendaryCourse::Load()
 
 void FLegendaryCourse::Build(AActor* Stage, bool bDraw) const
 {
-	static const TMap<FString, FLinearColor> Colours = {
-		{ TEXT("floor"), FLinearColor(0.05f, 0.35f, 0.9f) }, { TEXT("ramp"), FLinearColor(0.1f, 0.7f, 0.9f) }, { TEXT("chute"), FLinearColor(0.1f, 0.8f, 0.65f) },
-		{ TEXT("wall"), FLinearColor(0.75f, 0.08f, 0.9f) }, { TEXT("climb"), FLinearColor(1, 0.4f, 0.05f) }, { TEXT("prop"), FLinearColor(1, 0.08f, 0.25f) },
-		{ TEXT("light"), FLinearColor(0.2f, 1, 0.45f) }, { TEXT("finish"), FLinearColor::White }, { TEXT("pad"), FLinearColor(1, 0.8f, 0.15f) } };
+	// Each kind has a pattern as well as a colour, so colour is never the only clue. The same as in src/render.js.
+	struct FLook { FLinearColor Colour; int32 Pattern; };
+	static const TMap<FString, FLook> Looks = {
+		{ TEXT("floor"), { FLinearColor(0.16f, 0.55f, 1), 0 } }, { TEXT("wall"), { FLinearColor(1, 0.14f, 0.72f), 1 } }, { TEXT("prop"), { FLinearColor(1, 0.22f, 0.12f), 2 } },
+		{ TEXT("light"), { FLinearColor(0.5f, 1, 0.2f), 3 } }, { TEXT("ramp"), { FLinearColor(1, 0.62f, 0.08f), 4 } }, { TEXT("finish"), { FLinearColor(0.85f, 1, 1), 5 } },
+		{ TEXT("climb"), { FLinearColor(0.52f, 0.3f, 1), 6 } }, { TEXT("chute"), { FLinearColor(1, 0.62f, 0.08f), 7 } } };
 	UMaterialInterface* Neon = bDraw ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Course/Neon.Neon")) : nullptr;
-	auto Add = [&](const FString& Kind, const TArray<FVector>& Points, const TArray<FVector>& Normals, const TArray<int32>& Triangles)
+	for (const auto& Group : Data->GetObjectField(TEXT("groups"))->Values)
 	{
+		const FString Kind(Group.Key);
+		const TSharedPtr<FJsonObject> O = Group.Value->AsObject();
+		const FRow &P = O->GetArrayField(TEXT("points")), &N = O->GetArrayField(TEXT("normals")), &E = O->GetArrayField(TEXT("edges")), &S = O->GetArrayField(TEXT("along"));
+		TArray<FVector> Points, Normals;
+		TArray<FVector2D> EdgeA, EdgeB, Track; // how far each corner is from the sides of its face, and how far along the course, for the lights
+		TArray<int32> Triangles;
+		for (int32 I = 0; I < S.Num(); I++)
+		{
+			Points.Add(ToUnreal(Vec(P, I * 3))); Normals.Add(ToUnreal(Vec(N, I * 3)).GetSafeNormal());
+			EdgeA.Add(FVector2D(E[I * 4]->AsNumber(), E[I * 4 + 1]->AsNumber())); EdgeB.Add(FVector2D(E[I * 4 + 2]->AsNumber(), E[I * 4 + 3]->AsNumber()));
+			const double Whole = FMath::FloorToDouble(S[I]->AsNumber() / 256); // in two parts, because these are stored in 16 bits
+			Track.Add(FVector2D(Whole, S[I]->AsNumber() - Whole * 256));
+		}
+		for (const TSharedPtr<FJsonValue>& T : O->GetArrayField(TEXT("triangles"))) Triangles.Add(int32(T->AsNumber()));
+
 		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Stage);
 		Mesh->bUseComplexAsSimpleCollision = true;
 		Mesh->SetCollisionProfileName(TEXT("BlockAll"));
@@ -53,71 +71,22 @@ void FLegendaryCourse::Build(AActor* Stage, bool bDraw) const
 		if (Kind == TEXT("light")) Mesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
 		Mesh->RegisterComponent();
 		if (!Stage->GetRootComponent()) Stage->SetRootComponent(Mesh);
-		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, {}, TArray<FLinearColor>(), {}, Kind != TEXT("pad"));
-		if (const FLinearColor* Colour = Colours.Find(Kind); Colour && Neon)
+		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, EdgeA, EdgeB, Track, {}, {}, {}, true);
+		if (const FLook* Look = Looks.Find(Kind); Look && Neon)
 		{
 			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Neon, Mesh);
-			Paint->SetVectorParameterValue(TEXT("Color"), *Colour);
-			Paint->SetScalarParameterValue(TEXT("Glow"), Kind == TEXT("light") || Kind == TEXT("pad") || Kind == TEXT("finish") ? 1 : 0);
+			Paint->SetVectorParameterValue(TEXT("Color"), Look->Colour);
+			Paint->SetScalarParameterValue(TEXT("Kind"), Look->Pattern);
 			Mesh->SetMaterial(0, Paint);
 		}
-	};
-	for (const auto& Group : Data->GetObjectField(TEXT("groups"))->Values)
-	{
-		const TSharedPtr<FJsonObject> O = Group.Value->AsObject();
-		const FRow &P = O->GetArrayField(TEXT("points")), &N = O->GetArrayField(TEXT("normals"));
-		TArray<FVector> Points, Normals;
-		TArray<int32> Triangles;
-		for (int32 I = 0; I < P.Num(); I += 3) { Points.Add(ToUnreal(Vec(P, I))); Normals.Add(ToUnreal(Vec(N, I)).GetSafeNormal()); }
-		for (const TSharedPtr<FJsonValue>& T : O->GetArrayField(TEXT("triangles"))) Triangles.Add(int32(T->AsNumber()));
-		Add(FString(Group.Key), Points, Normals, Triangles);
 	}
-	if (!bDraw) return;
-	TArray<FVector> Points, Normals;
-	TArray<int32> Triangles;
-	for (const TSharedPtr<FJsonValue>& V : Data->GetArrayField(TEXT("pads")))
-	{
-		const TSharedPtr<FJsonObject> O = V->AsObject();
-		const FVector At = Vec(O->GetArrayField(TEXT("at")));
-		const FVector F = Ahead(O->GetNumberField(TEXT("yaw"))), R(-F.Z, 0, F.X);
-		if (O->GetStringField(TEXT("type")) == TEXT("ring"))
-		{
-			const double Radius = O->GetNumberField(TEXT("radius"));
-			for (int32 I = 0; I < 32; I++)
-			{
-				const int32 First = Points.Num();
-				for (const int32 J : { I, I + 1 }) for (const double Size : { Radius, Radius + 10 })
-				{
-					const double Turn = J * PI / 16;
-					Points.Add(ToUnreal(At + (R * FMath::Cos(Turn) + FVector(0, 1, 0) * FMath::Sin(Turn)) * Size)); Normals.Add(ToUnreal(-F).GetSafeNormal());
-				}
-				Triangles.Append({ First, First + 1, First + 2, First + 1, First + 3, First + 2, First, First + 2, First + 1, First + 1, First + 2, First + 3 });
-			}
-			continue;
-		}
-		const FRow& Half = O->GetArrayField(TEXT("half"));
-		const double W = Half[0]->AsNumber(), L = Half[1]->AsNumber(), Rise = O->GetNumberField(TEXT("rise")), Tilt = O->GetNumberField(TEXT("tilt"));
-		// Three arrows pointing the way it sends you, lying just above the floor.
-		for (int32 I = 0; I < 3; I++)
-		{
-			const int32 First = Points.Num();
-			for (const FVector2D& C : { FVector2D(-1, -1), FVector2D(0, -0.4), FVector2D(1, -1), FVector2D(1, -0.6), FVector2D(0, 0), FVector2D(-1, -0.6) })
-			{
-				const double Across = C.X * W * 0.8, Along = (C.Y + 0.5) * L * 0.9 + (I - 1) * L * 0.6;
-				Points.Add(ToUnreal(At + R * Across + F * Along + FVector(0, 2.5 + Rise * Along + Tilt * Across, 0))); Normals.Add(FVector::UpVector);
-			}
-			for (const auto& T : { FIntVector(0, 1, 4), FIntVector(0, 4, 5), FIntVector(1, 2, 3), FIntVector(1, 3, 4) })
-				Triangles.Append({ First + T.X, First + T.Y, First + T.Z, First + T.X, First + T.Z, First + T.Y });
-		}
-	}
-	Add(TEXT("pad"), Points, Normals, Triangles);
 }
 
 void FLegendaryCourse::Begin(ULegendaryMovementComponent* Move)
 {
 	Move->RopeChannel = ECC_Visibility;
 	for (const auto& Rule : Data->GetObjectField(TEXT("rules"))->Values) Move->SetParameter(FString(Rule.Key), Rule.Value->AsNumber());
-	Section = -1; Time = 0; Falls = 0; Was = Start;
+	Section = -1; Time = 0; Falls = 0; Was = Start; Splits.Reset();
 	Move->Place(ToUnreal(Start));
 }
 
@@ -166,8 +135,16 @@ FLegendaryCourse::EHappened FLegendaryCourse::AfterStep(ULegendaryMovementCompon
 		if (Hit.Y >= Gate.At.Y - 60 && FMath::Abs(Flat(Hit - Gate.At, Side)) <= Gate.Half)
 		{
 			Happened = Next ? EHappened::Section : Section < 0 ? EHappened::Start : EHappened::Lap;
-			if (Happened == EHappened::Lap) { Last = Time - Left; Laps++; Best = Best > 0 ? FMath::Min(Best, Last) : Last; }
-			if (!Next) { Time = Left; Falls = 0; }
+			if (Section >= 0)
+			{
+				double Before = 0;
+				for (const double S : Splits) Before += S;
+				Splits.Add(Time - Left - Before);
+				Cleared.Add(Section);
+			}
+			LastSplits = Splits;
+			if (Happened == EHappened::Lap) { Last = Time - Left; LastFalls = Falls; Laps++; WasBest = Best; if (Best <= 0 || Last < Best) { Best = Last; BestSplits = Splits; } }
+			if (!Next) { Time = Left; Falls = 0; Splits.Reset(); }
 			Section = Next;
 		}
 	}

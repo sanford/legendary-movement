@@ -124,6 +124,17 @@ export function viewProjection(eye, forward, up, fov43, aspect) {
   return new Float32Array([...col(0), ...col(1), ...col(2), fx * t[0], fy * t[1], a * t[2] + b, -t[2]]);
 }
 
+/** For drawing glowing edges: how far this corner of a face is from each of its sides. Corners of one face are given in order. */
+export function edgeDistances(b, f) {
+  const ends = (b.seams ?? []).map((i) => b.faces[i].pts), has = (pts, q) => pts.some((r) => r.every((v, i) => v === q[i]));
+  // Between corners the GPU works it out, which is what draws the edges.
+  const sides = f.pts.map((q, i) => {
+    const next = f.pts[(i + 1) % f.pts.length];
+    return ends.some((pts) => has(pts, q) && has(pts, next)) ? null : { q, in: norm(cross(f.n, sub(next, q))) };
+  });
+  return f.pts.map((q) => [0, 1, 2, 3].map((i) => (sides[i] ? Math.abs(dot(sub(q, sides[i].q), sides[i].in)) : 1e4)));
+}
+
 export class Renderer {
   constructor(canvas, world) {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: true });
@@ -165,14 +176,8 @@ export class Renderer {
   setBrushes(brushes, along = () => 0) {
     const { gl } = this, data = [], colors = this.neon ? NEON : COLORS;
     for (const b of brushes) for (const f of b.faces) {
-      const ends = (b.seams ?? []).map((i) => b.faces[i].pts), has = (pts, q) => pts.some((r) => r.every((v, i) => v === q[i]));
-      // How far each corner is from each side of its face. Between corners the GPU works it out, which is what draws the glowing edges.
-      const sides = f.pts.map((q, i) => {
-        const next = f.pts[(i + 1) % f.pts.length];
-        return ends.some((pts) => has(pts, q) && has(pts, next)) ? null : { q, in: norm(cross(f.n, sub(next, q))) };
-      });
-      const corner = (q) => [...q, ...f.n, ...colors[b.kind], ...[0, 1, 2, 3].map((i) => (sides[i] ? Math.abs(dot(sub(q, sides[i].q), sides[i].in)) : 1e4)), PATTERN[b.kind] ?? 0, along(q, b)];
-      for (let i = 2; i < f.pts.length; i++) for (const q of [f.pts[0], f.pts[i - 1], f.pts[i]]) data.push(...corner(q));
+      const edges = edgeDistances(b, f), corner = (i) => [...f.pts[i], ...f.n, ...colors[b.kind], ...edges[i], PATTERN[b.kind] ?? 0, along(f.pts[i], b)];
+      for (let i = 2; i < f.pts.length; i++) data.push(...corner(0), ...corner(i - 1), ...corner(i));
     }
     gl.bindVertexArray(this.mesh.v);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.mesh.buf);

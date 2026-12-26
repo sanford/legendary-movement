@@ -118,6 +118,9 @@ void sm_player_keep_sliding(SmPlayer *player); /* if crouched on the ground, sli
 /* Advance one tick. Calls `trace` a few times before returning, always on this thread. */
 void sm_step(SmPlayer *player, const SmInput *input, const SmParams *params, SmTraceFn trace, void *user);
 void sm_player_state(const SmPlayer *player, SmState *out);
+/* The wall you'll touch within `seconds` (0.25 is good), to lean the camera before contact. Returns 1 and fills in its normal
+ * and how close it is, 0 to 1. Returns 0 if there is none, or it can't be run on, or you're on the ground, a wall or a rope. */
+int32_t sm_player_predict_wall(const SmPlayer *player, const SmParams *params, double seconds, SmTraceFn trace, void *user, SmVec3 *normal, double *closeness);
 /* Returns 1, or 0 if there is no such event. */
 int32_t sm_player_event(const SmPlayer *player, int32_t index, SmEvent *out);
 

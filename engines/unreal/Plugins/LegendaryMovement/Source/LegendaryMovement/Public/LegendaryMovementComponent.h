@@ -23,7 +23,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FLegendaryMoved, ELegendaryEvent,
 
 /**
  * Moves its actor with Legendary Movement. The actor's location is the player's feet. Set the inputs each frame, call Press...
- * when a key goes down, and read EyeHeight() and TakeWallTurn() for the camera. Everything here is in Unreal's units and axes.
+ * when a key goes down, and read EyeHeight(), FollowWall(), PredictWall() and TakeStairs() for the camera. Everything here is in Unreal's units and axes.
  */
 UCLASS(ClassGroup = Movement, meta = (BlueprintSpawnableComponent))
 class LEGENDARYMOVEMENT_API ULegendaryMovementComponent : public UActorComponent
@@ -77,6 +77,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector Feet() const;
 	/** Between the last two steps, for drawing at any frame rate. */
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector SmoothFeet() const;
+	/** How far this frame is from the last step to the next, 0 to 1. */
+	UFUNCTION(BlueprintPure, Category = "Legendary Movement") float BetweenSteps() const;
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector Velocity() const;
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") float EyeHeight() const;
 	/** Points out of the wall you're running on. Zero when you aren't. */
@@ -86,6 +88,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector GrapplePoint() const;
 	/** Degrees to turn the view this frame to follow a curved wall, smoothed. Call once per frame and add it to your yaw. */
 	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") float FollowWall(float DeltaTime);
+
+	/** The wall you're about to touch, and how close it is from 0 to 1, to lean the camera before contact. False if there is none. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") bool PredictWall(FVector& Normal, float& Closeness, float Seconds = 0.25f) const;
+	/** How far stairs have lifted you since you last asked. Take it off the camera's height and ease it back, for smooth stairs. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") float TakeStairs() { const float Out = Stairs; Stairs = 0; return Out; }
 
 	/** Called around every step, for things that have to run at the same rate, such as replays and launch pads. */
 	TFunction<void()> BeforeStep, AfterStep;
@@ -98,6 +105,7 @@ private:
 	SmParams* Params = nullptr;
 	FVector Previous = FVector::ZeroVector;
 	double Leftover = 0;
+	float Stairs = 0;
 	struct { double Left = 0, Time = 0, Since = 0.2, Held = 0; } Bend; // how far the view still has to turn with a wall
 	bool bJump = false, bGrapple = false, bLurch = false;
 };

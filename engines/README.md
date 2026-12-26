@@ -88,6 +88,15 @@ RunUAT.sh BuildCookRun -project="$PWD/LegendaryDemo.uproject" -platform=Wasm -cl
 Serve it with the `serve.py` that comes out beside it: a plain web server doesn't send the headers it needs. Add `?args=-watch`
 to the address to watch a scripted lap. That lap has been tried in Chrome on a Mac; the recorded runs below have not.
 
+If it feels wrong but the replay passes, look at what's around the movement. These all caught us:
+
+- **Slow:** the view was 100° wide where ours is about 123° on a 16:9 screen (108° at 4:3). A narrow view looks slow at the same speed.
+- **Stick look:** Unreal cuts a 25% dead zone from each axis, then `Gamepad_RightY` arrives upside down: down is positive. Take the sticks in
+  `APlayerController::InputKey`, as `ALegendaryControls` does.
+- **Mouse look:** Unreal multiplies it by 0.07 and by the view width. Turn off `bEnableFOVScaling`.
+- **Dropped frames on the web:** Unreal's own limit of 60 drifts against the browser's. Set `t.MaxFPS=0`.
+- **Lean and stairs:** `PredictWall` and `TakeStairs` are for the camera.
+
 To check it against the recorded runs, build the project's editor target, then:
 
 ```sh
