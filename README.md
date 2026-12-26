@@ -16,10 +16,13 @@ some guesswork, and it will differ from the real thing.
 - **[Speed course](https://sanford.github.io/legendary-movement/):** a neon loop in thirteen sections, with medals, a ghost of your best lap, and a link to dare your friends
 - **[Practice world](https://sanford.github.io/legendary-movement/#practice):** eight stations for single moves, live tuning, and feedback on your timing
 - **Reference:** every move below, with its rules and values
-- **Code:** [`movement.rs`](rust/legendary-movement/src/movement.rs), every rule in one file, with no engine and no dependencies
-- **For the web:** [`src/movement.js`](src/movement.js), the same code as a 40 KB download, or [plain JavaScript](engines/javascript)
-- **Godot, Bevy and Unreal:** [`engines/`](engines), ready to use and tested against each engine's own collision
-- **Rust:** [`rust/`](rust), a library with no dependencies, a C interface for other engines, and a native app for Windows, macOS and Linux
+- **Code:** [`movement.rs`](rust/legendary-movement/src/movement.rs), every rule in one Rust file, with no engine and no dependencies.
+  Everything below runs it
+- **For the web:** [`src/movement.js`](src/movement.js), a 40 KB download (WebAssembly) with no build step. There's also a
+  [plain JavaScript](engines/javascript) port
+- **Godot, Bevy and Unreal:** [`engines/`](engines), ready to use and tested against each engine's own collision. The Unreal project
+  is also the whole speed course, playable
+- **Anything else:** [`rust/`](rust), a Rust library, a C interface for other engines, and a native app for Windows, macOS and Linux
 - **Data:** [`params.json`](params.json), every value with its source, for any language
 - **Proof for ports:** [`conformance/`](conformance), recorded runs to check your version against
 
@@ -231,6 +234,7 @@ usually with forward on the mouse wheel, to turn far more sharply. Analog sticks
   over a bit more than the time the last panel took (`src/follow.js`).
 - When the wall turns away from you, check that it really has a face at the new angle (`realFace`). A box-shaped player also touches
   corners at angles no face has, and following those spins you round the end of the wall.
+  One look can graze a corner, so ask twice, a little apart.
 - Either side of a wall works, outside bends included. Ignore faces under about 40 wide: catching on the thin end of a wall when you
   meant to go round it feels like a bug (guess). Start walls beside a platform, not past its edge, so players can pick a side.
 - Hold forward and you keep running until you look within 15° of straight at the wall, where forward means up (guess). The
@@ -386,10 +390,11 @@ running. For a game built around big slingshots, set `grappleLaunch` to 1.
 ## The speed course
 
 A loop over a void in thirteen sections: launch ramp, low gates, curved wall, kick corridor, fork, big gap, S-curve, launch pads,
-rooftops, broken wall, glides, twin hooks, and a banked slide home. It uses one set of rules (the `Forgiving` preset), so times can be compared.
+rooftops, broken wall, glides, twin hooks, and a banked slide home. Everyone runs it with the same rules, so times can be compared: the `Forgiving` preset, sprinting in any
+direction, and wall runs of up to 3.5 s so the long curves don't drop you.
 
 - A panel over the start line shows your time, your best, and the next medal: bronze 100 s, silver 80 s, gold 70 s. A scripted
-  player taking the careful line does it in about 83 s. The gold time is a guess, and nobody has earned it yet.
+  player taking the careful line does it in about 80 s. The gold time is a guess, and nobody has earned it yet.
 - Your ten best laps stay in your browser. A ghost of the best one runs with you, doing every move you did (G hides it), and each section shows how far
   ahead or behind you are.
 - Grapple targets forgive a near miss, and a press that comes a little too early (`src/aim.js`).
@@ -398,6 +403,7 @@ rooftops, broken wall, glides, twin hooks, and a banked slide home. It uses one 
 - Strips on the floor push you along, launch pads throw you, and the ring gives a second throw if you double jump through it. They
   are part of the course (`src/race.js`), not the movement. Their speeds are our own.
 - Changed values from the panel are fine to play with, but those laps don't go on the board.
+- The same course runs in Unreal Engine 5.9, with the neon look, sound, a ghost and saved laps. [How to build it](engines/README.md#unreal)
 
 ## Controls
 
@@ -446,6 +452,10 @@ step(player, { ...emptyInput(), forward: 1, yaw: 0 }, params, world);
 
 Presets: `All moves`, `Titanfall-inspired, multiplayer`, `Titanfall-inspired, campaign`, `Apex-inspired`, `Forgiving`.
 
+For the web, copy `src/movement.js`, `movement.wasm`, `params.js` and `world.js`, and keep them in one folder. `World` is
+only there to get you started: `step` takes any object with the same `trace()`, so you can use your own collision. If you do use
+`World`, make a new one when the level changes.
+
 The same inputs always give the same result, which suits replays, ghosts, bots and netcode.
 
 | File | Job |
@@ -473,7 +483,7 @@ let mut player = Player::new([-1900.0, 1.0, 1000.0]);
 player.step(&Input { forward: 1.0, ..Default::default() }, &params, &world);
 ```
 
-The web demo runs this same library. For most engines you don't need a port at all:
+The web demo and all three engine versions run this same library. For most engines you don't need a port at all:
 
 | You use | Do this |
 |---|---|
@@ -482,7 +492,7 @@ The web demo runs this same library. For most engines you don't need a port at a
 | Rust: Fyrox, macroquad, your own | `cargo add legendary-movement --git https://github.com/sanford/legendary-movement`, then implement one method. [Guide](rust/legendary-movement/README.md) |
 | Unreal | Copy a ready-made plugin, tested on 5.9. [Guide](engines/README.md#unreal) |
 | Unity, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
-| The web | Copy `src/movement.js`, `movement.wasm`, `params.js` and `world.js`. No build step |
+| The web | Copy four files, with no build step. [See above](#use-the-code) |
 | Anything else | Port it, using the steps below and [`conformance/`](conformance) |
 
 To try the native app: `cd rust && cargo run --release -p legendary-movement-harness`
@@ -513,7 +523,8 @@ Help wanted. These are guesses or missing:
 If this helped your game, please send something back: a measured value, a corrected number, a port, a move, or a note on what
 felt wrong. Small counts. For numbers, say how you measured them and tag them honestly. Run `npm test`, and
 `npm run params` and `npm run wasm` if you changed a value. If you changed how something moves, run
-`npm run wasm` and `npm run conformance`, then `cargo test` in `rust/`.
+`npm run wasm` and `npm run conformance`, then `cargo test` in `rust/`, and make the
+[JavaScript port](engines/javascript/movement.js) match: `npm test` says when it does.
 
 ## Thanks
 
