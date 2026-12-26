@@ -32,7 +32,8 @@ struct FLegendaryCourse
 	TArray<FVector> Targets; // what the grapple is for, to aim at
 	FVector Start = FVector::ZeroVector;
 	double StartYaw = 0;
-	int32 Section = -1, Laps = 0, Falls = 0;
+	FString Rode; // the kind of pad, strip or ring that caught you on the last step
+	int32 Version = 0, Section = -1, Laps = 0, Falls = 0;
 	double Time = 0, Last = 0, Best = 0;
 	double WasBest = 0; // before the last lap
 	int32 LastFalls = 0;
@@ -42,4 +43,5 @@ struct FLegendaryCourse
 private:
 	TSharedPtr<class FJsonObject> Data;
 	FVector Was = FVector::ZeroVector;
+	const FPad* On = nullptr;
 };

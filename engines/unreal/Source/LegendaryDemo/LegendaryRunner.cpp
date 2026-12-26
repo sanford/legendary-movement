@@ -8,6 +8,7 @@
 #include "Dom/JsonObject.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "LegendarySound.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -56,6 +57,8 @@ ALegendaryRunner::ALegendaryRunner()
 	Glow->SetUsingAbsoluteLocation(true); Glow->SetUsingAbsoluteRotation(true); Glow->SetUsingAbsoluteScale(true);
 	Glow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Glow->SetCastShadow(false);
+	Sound = CreateDefaultSubobject<ULegendarySound>(TEXT("Sound"));
+	Sound->SetupAttachment(RootComponent);
 	Sky = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Sky"));
 	Sky->SetupAttachment(RootComponent);
 	Sky->SetUsingAbsoluteLocation(true); Sky->SetUsingAbsoluteRotation(true); Sky->SetUsingAbsoluteScale(true);
@@ -76,6 +79,9 @@ void ALegendaryRunner::BeginPlay()
 	if (!Course.Load()) { Say(TEXT("Content/Course/course.json is missing")); MessageLeft = 1e9; SetActorTickEnabled(false); return; }
 	Course.Build(GetWorld()->SpawnActor<AActor>(), true);
 	Move->OnMoved.AddDynamic(this, &ALegendaryRunner::Moved);
+	Records = ULegendaryRecords::Open(Course.Version);
+	if (Records->Times.Num()) { Course.Best = Records->Times[0]; Course.BestSplits = Records->Splits; Rival = Records->Ghost; }
+	Sound->Start();
 	SkyPaint = Sky->CreateDynamicMaterialInstance(0);
 #if PLATFORM_WASM
 	MouseScale = MAIN_THREAD_EM_ASM_DOUBLE({ return Module["canvasScale"] > 0 ? Module["canvasScale"] : 1; });
@@ -109,8 +115,14 @@ void ALegendaryRunner::BeginPlay()
 			if (RopeFired < 0 || RopeLeft >= 0) { RopeFired = Ticks; RopeLeft = -1; if (RopeBit != Ticks) RopeBit = -1; RopePoint = FLegendaryCourse::FromUnreal(Move->GrapplePoint()); RopeFly = FVector::Dist(RopePoint, Feet) / Move->GetParameter(TEXT("grappleHookSpeed")); }
 		}
 		else if (RopeFired >= 0 && RopeLeft < 0) RopeLeft = Ticks;
-		switch (Course.AfterStep(Move))
+		const FLegendaryCourse::EHappened Happened = Course.AfterStep(Move);
+		Tape(Happened);
+		if (Course.Rode == TEXT("boost")) Sound->Notes({ 196, 294, 440 }, 0.03f, 0.1f, 0.2f);
+		else if (Course.Rode == TEXT("launch")) Sound->Notes({ 147, 220, 330, 494 }, 0.035f, 0.14f, 0.3f);
+		else if (Course.Rode == TEXT("ring")) { Sound->Notes({ 587, 880, 1175, 1760 }, 0.045f, 0.12f, 0.5f); Say(TEXT("Through the ring!")); }
+		switch (Happened)
 		{
+			case FLegendaryCourse::EHappened::Start: Sound->Notes({ 330, 660 }); break;
 			case FLegendaryCourse::EHappened::Lap: {
 				UE_LOG(LogTemp, Display, TEXT("Lap %.3f, %d falls"), Course.Last, Course.LastFalls);
 				const FString Won = FLegendaryCourse::Medal(Course.Last);
@@ -118,16 +130,20 @@ void ALegendaryRunner::BeginPlay()
 				if (!Won.IsEmpty()) Text += TEXT("  ") + Won + TEXT(" medal");
 				if (Course.WasBest > 0) Text += FString::Printf(TEXT("  %+.2f to your best"), Course.Last - Course.WasBest);
 				Say(Text); MessageLeft = 2.6;
+				if (Course.WasBest <= 0 || Course.Last < Course.WasBest) Sound->Notes({ 392, 523, 659, 784, 1047 }, 0.09f, 0.14f, 0.6f);
+				else Sound->Notes({ 392, 523, 659 }, 0.09f, 0.14f, 0.6f);
 				break;
 			}
-			case FLegendaryCourse::EHappened::Section: if (Course.BestSplits.Num()) // ahead of your best lap, or behind it
+			case FLegendaryCourse::EHappened::Section:
 			{
-				double Gap = 0;
+				if (!Course.BestSplits.IsValidIndex(Course.LastSplits.Num() - 1)) { Sound->Notes({ 440, 392 }, 0.06f, 0.08f, 0.25f); break; }
+				double Gap = 0; // ahead of your best lap, or behind it
 				for (int32 I = 0; I < Course.LastSplits.Num(); I++) Gap += Course.LastSplits[I] - Course.BestSplits[I];
 				Say(FString::Printf(TEXT("%+.2f  %s %.2f"), Gap, *Course.Sections[Course.Section - 1].Name, Course.LastSplits.Last())); MessageLeft = 2.6;
+				if (Gap < 0) Sound->Notes({ 523, 784 }, 0.06f, 0.08f, 0.25f); else Sound->Notes({ 440, 392 }, 0.06f, 0.08f, 0.25f);
+				break;
 			}
-			break;
-			case FLegendaryCourse::EHappened::Fall: Settle(Course.Section < 0 ? Course.StartYaw : Course.Sections[Course.Section].Yaw); break;
+			case FLegendaryCourse::EHappened::Fall: Sound->Notes({ 220, 165, 110 }, 0.09f, 0.1f, 0.3f); Settle(Course.Section < 0 ? Course.StartYaw : Course.Sections[Course.Section].Yaw); break;
 			default: break;
 		}
 	};
@@ -139,6 +155,27 @@ void ALegendaryRunner::StartOver()
 {
 	Course.Begin(Move);
 	Settle(Course.StartYaw);
+}
+
+void ALegendaryRunner::Tape(FLegendaryCourse::EHappened Happened)
+{
+	const bool bLap = Happened == FLegendaryCourse::EHappened::Lap;
+	if (bLap)
+	{
+		if (Course.WasBest <= 0 || Course.Last < Course.WasBest) Rival = Lap;
+		// A lap you watched isn't yours. -keep saves it anyway, to test saving.
+		if (!Watch.Num() || FParse::Param(FCommandLine::Get(), TEXT("keep"))) Records->Add(Course.Last, Course.LastSplits, Lap);
+	}
+	if (Course.Section < 0) return;
+	if (bLap || Happened == FLegendaryCourse::EHappened::Start) Lap.Begin(Course.Time);
+	const double Yaw = -FMath::DegreesToRadians(View.Yaw);
+	const ELegendaryState State = Move->State();
+	const FVector Wall = FLegendaryCourse::FromUnreal(Move->WallNormal());
+	const FLegendaryGhost::EDoing What = State == ELegendaryState::Mantle || State == ELegendaryState::Climb ? FLegendaryGhost::Climb
+		: Move->IsGrappling() && RopeBit >= 0 ? FLegendaryGhost::Rope
+		: !Wall.IsZero() ? FMath::Cos(Yaw) * Wall.X - FMath::Sin(Yaw) * Wall.Z > 0 ? FLegendaryGhost::WallLeft : FLegendaryGhost::WallRight
+		: !Move->IsGrounded() ? FLegendaryGhost::Air : State == ELegendaryState::Slide ? FLegendaryGhost::Slide : FLegendaryGhost::Run;
+	Lap.Record(FLegendaryCourse::FromUnreal(Move->Feet()), Yaw, What, RopePoint);
 }
 
 void ALegendaryRunner::Settle(double Yaw)
@@ -253,8 +290,9 @@ void ALegendaryRunner::Tick(float DeltaTime)
 		if (Keys->WasInputKeyJustPressed(EKeys::Escape)) bPaused = true;
 		else if (Keys->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right)) bPaused = !bPaused;
 		else if (bPaused && Keys->WasInputKeyJustPressed(EKeys::LeftMouseButton)) bPaused = false;
-		if (Keys->WasInputKeyJustPressed(EKeys::R) || Keys->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)) { bPaused = false; StartOver(); }
-		if (bPaused) { bStickCrouch = bGrapple = false; TurnTime = 0; DrawLights(FLegendaryCourse::FromUnreal(Camera->GetComponentLocation())); return; }
+		if (Keys->WasInputKeyJustPressed(EKeys::R) || Keys->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)) { bPaused = false; Watch.Reset(); StartOver(); } // after watching a lap, you race it
+		if (Keys->WasInputKeyJustPressed(EKeys::G)) bGhost = !bGhost;
+		if (bPaused) { bStickCrouch = bGrapple = false; TurnTime = 0; Sound->Update(0, 0, false); DrawLights(FLegendaryCourse::FromUnreal(Camera->GetComponentLocation())); return; }
 		ReadInputs(Keys, DeltaTime);
 	}
 	const double Turn = Move->FollowWall(DeltaTime);
@@ -276,7 +314,10 @@ void ALegendaryRunner::MoveCamera(double DeltaTime)
 	Ease(Dip, 0, 9);
 	// One footstep every 95 inches, on floors and walls.
 	const double Pace = Move->IsGrounded() && State != ELegendaryState::Slide ? Velocity.Size2D() / Cm : 0, WallPace = bOnWall ? Velocity.Size2D() / Cm : 0;
+	const int32 Steps = FMath::FloorToInt32(Stride);
 	Stride += (Pace + WallPace) * DeltaTime / 95;
+	if (FMath::FloorToInt32(Stride) != Steps) Sound->Hit(bOnWall ? 900 : 500, 0.35f, 0.08f);
+	Sound->Update(0.5f, Velocity.Size() / Cm, State == ELegendaryState::Slide);
 	Ease(Bob, FMath::Min(1.0, Pace / 260), 8);
 	Ease(Wide, State == ELegendaryState::Slide ? 1.1 : 1, 10);
 
@@ -315,6 +356,7 @@ void ALegendaryRunner::DrawLights(const FVector& From)
 	const FVector Look = Move->Feet() + FVector(0, 0, Move->EyeHeight());
 	bInReach = !Move->IsGrappling() && GetWorld()->LineTraceSingleByChannel(Hit, Look, Look + View.Vector() * Move->GetParameter(TEXT("grappleRange")) * Cm, ECC_Visibility, FCollisionQueryParams(NAME_None, false, this));
 	if (!Move->IsGrappling()) for (const FVector& Target : Course.Targets) Lights.Target(Target, From, Reaches(Target, 0, Aim), Time);
+	if (bGhost && Course.Section >= 0) Rival.Draw(Lights, Course.Time - (1 - Move->BetweenSteps()) * StepTime, From);
 	Lights.Flare(FlarePath, FlareVelocity, Since(FlareAt));
 	if (RopeFired >= 0 && RopeLeft >= 0 && Since(RopeLeft) > 0.28) RopeFired = -1;
 	if (RopeFired >= 0)
@@ -333,6 +375,16 @@ void ALegendaryRunner::DrawLights(const FVector& From)
 
 void ALegendaryRunner::Moved(ELegendaryEvent Event, float Speed, float Value)
 {
+	switch (Event)
+	{
+		case ELegendaryEvent::Jump: case ELegendaryEvent::Hop: case ELegendaryEvent::SlideJump: case ELegendaryEvent::DoubleJump: case ELegendaryEvent::WallKick:
+		case ELegendaryEvent::WallJump: case ELegendaryEvent::WallBounce: case ELegendaryEvent::MiniBounce: case ELegendaryEvent::WallPush: Sound->Hit(1300, 0.35f, 0.12f); break;
+		case ELegendaryEvent::Land: Sound->Hit(260, FMath::Min(1.f, 0.2f + Value / 900), 0.18f); break;
+		case ELegendaryEvent::Superglide: Sound->Hit(3000, 0.6f, 0.35f); break;
+		case ELegendaryEvent::GrappleStart: Sound->Hit(4000, 0.4f, 0.06f); break;
+		case ELegendaryEvent::MantleBoost: Sound->Sweep(); Sound->Hit(1800, 0.45f, 0.25f); break;
+		default: break;
+	}
 	switch (Event)
 	{
 		case ELegendaryEvent::Superglide: Say(TEXT("Superglide!")); break;
@@ -373,12 +425,14 @@ void ALegendaryHUD::DrawHUD()
 	}
 	if (Course.Best > 0) DrawText(FString::Printf(TEXT("Best %.2f  %s"), Course.Best, *FLegendaryCourse::Medal(Course.Best)), White, 20 * Size, 20 * Size, Font, 1.2f * Size);
 	Centre(FString::Printf(TEXT("%.0f km/h"), Runner->Move->Velocity().Size2D() * 0.036), H - 60 * Size, 1.5f, White);
-	DrawText(bPad ? TEXT("A jump  LT slide  B crouch on, off  LB grapple  Menu pause  View restart") : TEXT("WASD  Space jump  Ctrl or C slide  Q grapple  Esc pause  R restart"), Soft, 20 * Size, H - 30 * Size, Font, 0.8f * Size);
+	DrawText(bPad ? TEXT("A jump  LT slide  B crouch on, off  LB grapple  Menu pause  View restart") : TEXT("WASD  Space jump  Ctrl or C slide  Q grapple  G ghost  Esc pause  R restart"), Soft, 20 * Size, H - 30 * Size, Font, 0.8f * Size);
 	if (Runner->bPaused)
 	{
 		DrawRect(FLinearColor(0.004f, 0.006f, 0.02f, 0.75f), 0, 0, W, H);
 		Centre(TEXT("Paused"), H * 0.38f, 2.4f, White);
 		Centre(bPad ? TEXT("Menu to keep going, View to start over") : TEXT("Click to keep going, R to start over"), H * 0.5f, 1.2f, Soft);
+		for (int32 I = 0; I < FMath::Min(5, Runner->Records->Times.Num()); I++)
+			Centre(FString::Printf(TEXT("%d.  %.3f  %s"), I + 1, Runner->Records->Times[I], *FLegendaryCourse::Medal(Runner->Records->Times[I])), H * 0.6f + I * 28 * Size, 1.1f, White);
 	}
 	else if (Runner->MessageLeft > 0) Centre(Runner->Message, H * 0.62f, 1.4f, FLinearColor(1, 0.85f, 0.3f));
 	const float Dot = Runner->bInReach ? 2.5f : 1.5f; // bigger and orange when a grapple would catch

@@ -34,6 +34,7 @@ bool FLegendaryCourse::Load()
 	}
 	for (const TSharedPtr<FJsonValue>& V : Data->GetArrayField(TEXT("targets"))) Targets.Add(Vec(V->AsArray()));
 	const TSharedPtr<FJsonObject> S = Data->GetObjectField(TEXT("start"));
+	Version = Data->GetIntegerField(TEXT("version"));
 	Start = Vec(S->GetArrayField(TEXT("pos"))); StartYaw = S->GetNumberField(TEXT("yaw"));
 	return Sections.Num() > 0;
 }
@@ -94,6 +95,8 @@ FLegendaryCourse::EHappened FLegendaryCourse::AfterStep(ULegendaryMovementCompon
 {
 	const FVector Now = FromUnreal(Move->Feet()), From = Was;
 	Was = Now;
+	Rode.Reset();
+	const FPad* Under = nullptr;
 	for (const FPad& Pad : Pads)
 	{
 		const FVector F = Ahead(Pad.Yaw), D = Now - Pad.At;
@@ -108,11 +111,13 @@ FLegendaryCourse::EHappened FLegendaryCourse::AfterStep(ULegendaryMovementCompon
 		else
 		{
 			if (!Move->IsGrounded() || FMath::Abs(Across) > Pad.Across || FMath::Abs(Along) > Pad.Along || FMath::Abs(D.Y) > 40) continue;
+			Under = &Pad;
 			if (Pad.Type == TEXT("boost"))
 			{
 				Send(FMath::Min(Pad.Speed, Going + 4500.0 / 60));
 				Move->Launch(ToUnreal(Velocity));
 				Move->KeepSliding();
+				if (On != &Pad) Rode = Pad.Type;
 				continue;
 			}
 		}
@@ -120,7 +125,9 @@ FLegendaryCourse::EHappened FLegendaryCourse::AfterStep(ULegendaryMovementCompon
 		Velocity.Y = FMath::Max(Velocity.Y, Pad.Up);
 		Move->Launch(ToUnreal(Velocity));
 		Move->RestoreAir();
+		Rode = Pad.Type;
 	}
+	On = Under;
 
 	EHappened Happened = EHappened::Nothing;
 	if (Section >= 0) Time += 1.0 / 60;

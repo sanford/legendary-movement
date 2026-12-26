@@ -5,6 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "LegendaryCourse.h"
+#include "LegendaryGhost.h"
 #include "LegendaryLights.h"
 #include "LegendaryMovementComponent.h"
 #include "LegendaryRunner.generated.h"
@@ -44,6 +45,7 @@ public:
 	FString Message;
 	double MessageLeft = 0;
 	bool bPaused = false, bInReach = false;
+	UPROPERTY() TObjectPtr<ULegendaryRecords> Records;
 	/** How far through pulling up a ledge, 0 to 1, or -1. The boost comes from jumping late in it. */
 	double Mantling() const;
 
@@ -64,8 +66,13 @@ private:
 	bool Reaches(const FVector& Target, double Extra, FRotator& Aim) const;
 	void MoveCamera(double DeltaTime);
 	void DrawLights(const FVector& Eye);
+	/** Keeps the lap you're on, to race against if it's your best. */
+	void Tape(FLegendaryCourse::EHappened Happened);
+	FLegendaryGhost Lap, Rival;
+	bool bGhost = true;
 
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY() TObjectPtr<class ULegendarySound> Sound;
 	UPROPERTY() TObjectPtr<UProceduralMeshComponent> Glow;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Sky;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> SkyPaint;
