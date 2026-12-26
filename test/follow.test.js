@@ -32,3 +32,9 @@ test('the view ends up turned exactly as far as the wall bent, soon after it sto
   for (let i = 0; i < 90; i++) { if (i < 40 && i % 10 === 0) follow.bend(0.09); turned += follow.step(1 / 60); }
   assert.ok(Math.abs(turned - 0.36) < 1e-4, `turned ${turned}`);
 });
+
+test('a frame that takes no time, or less than none, leaves the view alone', () => {
+  const f = new WallFollow();
+  for (const dt of [-0.004, 0, NaN]) assert.equal(f.step(dt), 0);
+  f.bend(0.1); assert.equal(f.step(-0.004), 0); assert.ok(f.step(1 / 60) > 0);
+});

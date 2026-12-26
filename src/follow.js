@@ -17,6 +17,7 @@ export class WallFollow {
   }
   /** Once per drawn frame. Returns how far to turn the view. */
   step(dt) {
+    if (!(dt > 0)) return 0;
     this.since += dt;
     const out = this.time > dt ? this.left * dt / this.time : this.left;
     this.left -= out; this.time -= dt; this.held += out;
