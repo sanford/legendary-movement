@@ -1,7 +1,7 @@
 // Best laps, kept in this browser only. No DOM: hand it something with getItem and setItem.
 import { TICK } from './params.js';
 
-export const MEDALS = Object.freeze([['Gold', 67], ['Silver', 77], ['Bronze', 97]]); // seconds, for course version 3
+export const MEDALS = Object.freeze([['Gold', 70], ['Silver', 80], ['Bronze', 100]]); // seconds, for course version 4
 export const KEEP = 10;    // laps on the board
 const EVERY = 3;           // ticks between the ghost's saved positions
 
@@ -70,8 +70,8 @@ export function createTape() {
     record(time, pos, restart = false, { yaw = 0, doing: what = DOING.run, hook = null } = {}) {
       if (restart) { tape = { first: time, at: [], look: [], hooks: [] }; ticks = 0; }
       if (!tape || ticks++ % EVERY) return;
-      tape.at.push(...pos.map((v) => Math.round(v * 10) / 10));
-      tape.look.push(Math.round(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 100) / 100, what);
+      tape.at.push(...pos.map((v) => Math.round(v * 10) / 10 || 0)); // || 0: never -0, which storage would change
+      tape.look.push(Math.round(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 100) / 100 || 0, what);
       const on = tape.hooks.at(-1), here = what === DOING.rope && hook ? hook.map(Math.round) : null, i = tape.look.length / 2 - 1;
       if (here && on && on[1] === i - 1 && here.every((v, k) => v === on[k + 2])) on[1] = i; // still the same one: [from, to, x, y, z]
       else if (here) tape.hooks.push([i, i, ...here]);

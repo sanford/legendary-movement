@@ -74,6 +74,7 @@ export function wedge(top, y, kind = 'ramp') {
 }
 
 export class World {
+  /** A brush marked `light` stops a line, such as a grapple's, but not a body: you fly through it. */
   constructor(brushes) { this.brushes = brushes; }
 
   /** Sweep a box (offsets mins/maxs from the point) from s to e. */
@@ -81,7 +82,9 @@ export class World {
     const out = { fraction: 1, normal: null, startSolid: false, brush: null, end: e };
     const lo = [0, 1, 2].map((i) => Math.min(s[i], e[i]) + mins[i] - 1);
     const hi = [0, 1, 2].map((i) => Math.max(s[i], e[i]) + maxs[i] + 1);
+    const body = maxs[1] > mins[1];
     for (const b of this.brushes) {
+      if (b.light && body) continue;
       if (lo[0] > b.max[0] || hi[0] < b.min[0] || lo[1] > b.max[1] || hi[1] < b.min[1] || lo[2] > b.max[2] || hi[2] < b.min[2]) continue;
       let enter = -1, leave = 1, normal = null, startOut = false, endOut = false, miss = false;
       for (const { n, d } of b.planes) {

@@ -387,8 +387,8 @@ running. For a game built around big slingshots, set `grappleLaunch` to 1.
 A loop over a void in thirteen sections: launch ramp, low gates, curved wall, kick corridor, fork, big gap, S-curve, launch pads,
 rooftops, broken wall, glides, twin hooks, and a banked slide home. It uses one set of rules (the `Forgiving` preset), so times can be compared.
 
-- A panel over the start line shows your time, your best, and the next medal: bronze 97 s, silver 77 s, gold 67 s. A scripted
-  player taking the careful line does it in about 80 s. The gold time is a guess, and nobody has earned it yet.
+- A panel over the start line shows your time, your best, and the next medal: bronze 100 s, silver 80 s, gold 70 s. A scripted
+  player taking the careful line does it in about 83 s. The gold time is a guess, and nobody has earned it yet.
 - Your ten best laps stay in your browser. A ghost of the best one runs with you, doing every move you did (G hides it), and each section shows how far
   ahead or behind you are.
 - Grapple targets forgive a near miss, and a press that comes a little too early (`src/aim.js`).

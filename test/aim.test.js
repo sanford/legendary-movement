@@ -9,7 +9,7 @@ const world = buildCourse(), [, one, two] = world.course.targets;
 const look = (s, at) => ({ yaw: Math.atan2(s.pos[0] - at[0], s.pos[2] - at[2]), pitch: Math.atan2(at[1] - s.pos[1] - eyeHeight(s), s.pos[2] - at[2]) });
 
 test('with both twin hooks in view, you get the one you aim at', () => {
-  const s = createPlayer([1200, 690, 4440]);
+  const s = createPlayer([1200, 690, 4310]);
   for (const at of [one, two]) for (const off of [-0.04, 0, 0.04]) {
     const a = look(s, at), hit = pickTarget(s, [one, two], a.yaw + off, a.pitch, COURSE_RULES, world);
     assert.ok(hit && Math.abs(hit.pitch - a.pitch) < 0.02 && Math.abs(hit.yaw - a.yaw) < 0.02, `${at} off by ${off}`);
@@ -17,19 +17,21 @@ test('with both twin hooks in view, you get the one you aim at', () => {
   assert.equal(pickTarget(s, [one, two], Math.PI, 0, COURSE_RULES, world), null);
 });
 
-test('jumping straight for the second twin hook, with a single press, gets you across', () => {
-  for (const v of [260, 420]) for (const wait of [4, 10, 16, 22]) {
-    const s = createPlayer([1200, 641, 4870]); s.vel = [0, 0, -v];
-    let air = -1, across = false;
+test('from the first swing you can catch the second hook with a single press, and skip the island', () => {
+  for (const v of [260, 420]) for (const wait of [4, 10, 20, 30]) {
+    const s = createPlayer([1200, 641, 5100]); s.vel = [0, 0, -v];
+    let air = -1, free = -1, across = false, touched = false;
     const assist = new GrappleAssist();
     for (let i = 0; i < 600 && !across && s.pos[1] > 200; i++) {
-      const input = { ...emptyInput(), forward: 1, ...(s.pos[2] > two[2] ? look(s, two) : {}) };
-      if (air < 0 && s.pos[2] < 4530) { input.jumpPressed = true; air = 0; } else if (air >= 0 && ++air === wait) input.grapplePressed = true;
+      const input = { ...emptyInput(), forward: 1, ...(s.pos[2] > two[2] ? look(s, free < 0 ? one : two) : {}) };
+      if (air < 0 && s.pos[2] < 4780) { input.jumpPressed = true; air = 0; } else if (air >= 0 && ++air === 10) input.grapplePressed = true;
+      if (free < 0 && air > 30 && !s.grapple) free = 0; else if (free >= 0 && ++free === wait) input.grapplePressed = true;
       assist.apply(s, input, [one, two], COURSE_RULES, world);
       step(s, input, COURSE_RULES, world);
+      if (air > 0 && s.grounded && s.pos[2] > 2960) touched = true;
       across = s.pos[2] < 2960 && s.pos[1] > 560;
     }
-    assert.ok(across, `speed ${v}, pressed ${wait} ticks after the jump: ${s.pos.map(Math.round)}`);
+    assert.ok(across && !touched, `speed ${v}, pressed ${wait} ticks after letting go: ${s.pos.map(Math.round)}`);
   }
 });
 
@@ -50,16 +52,16 @@ test('grappling up the back of a curved wall never leaves you tethered at the to
 
 test('a press at a target just out of reach waits for it, and gives up after a third of a second', () => {
   const s = createPlayer([1200, 690, 0]), press = (z) => { s.pos[2] = z; return { ...emptyInput(), ...look(s, two), grapplePressed: true }; };
-  const a = new GrappleAssist(), now = press(4540);
+  const a = new GrappleAssist(), now = press(4390);
   a.apply(s, now, [one, two], COURSE_RULES, world); assert.equal(now.grapplePressed, false, 'too far, so it waits');
-  const later = { ...press(4400), grapplePressed: false };
+  const later = { ...press(4250), grapplePressed: false };
   a.apply(s, later, [one, two], COURSE_RULES, world); assert.equal(later.grapplePressed, true, 'then fires by itself');
-  const after = { ...press(4400), grapplePressed: false };
+  const after = { ...press(4250), grapplePressed: false };
   a.apply(s, after, [one, two], COURSE_RULES, world); assert.equal(after.grapplePressed, false, 'once');
-  a.apply(s, press(4540), [one, two], COURSE_RULES, world);
-  for (let i = 0; i < 20; i++) a.apply(s, { ...press(4540), grapplePressed: false }, [one, two], COURSE_RULES, world);
-  const late = { ...press(4400), grapplePressed: false };
+  a.apply(s, press(4390), [one, two], COURSE_RULES, world);
+  for (let i = 0; i < 20; i++) a.apply(s, { ...press(4390), grapplePressed: false }, [one, two], COURSE_RULES, world);
+  const late = { ...press(4250), grapplePressed: false };
   a.apply(s, late, [one, two], COURSE_RULES, world); assert.equal(late.grapplePressed, false, 'gave up');
-  const nowhere = { ...press(4540), yaw: Math.PI };
+  const nowhere = { ...press(4390), yaw: Math.PI };
   a.apply(s, nowhere, [one, two], COURSE_RULES, world); assert.equal(nowhere.grapplePressed, true, 'not at a target, so an ordinary miss');
 });

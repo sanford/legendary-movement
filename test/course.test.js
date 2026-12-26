@@ -85,7 +85,7 @@ function ride(pos, vel, yaw, { off = 0, follow = 1, ticks = 300, until = () => f
 
 test('holding only W carries you round the first bend, the S-curve and the broken wall at full speed, with the view following or not', () => {
   // where you are just after jumping at each wall, and which way you look
-  for (const [name, pos, vel, look] of [['first bend', [-60, -330, -3930], [-150, 250, -260], 0], ['S-curve', [1540, 10, 1130], [-150, 250, 260], -Math.PI], ['broken wall', [2860, 1160, 6660], [150, 250, 260], -Math.PI]])
+  for (const [name, pos, vel, look] of [['first bend', [-60, -330, -3930], [-150, 250, -260], 0], ['S-curve', [1540, 10, 1130], [-150, 250, 260], -Math.PI], ['broken wall', [2860, 1160, 6910], [150, 250, 260], -Math.PI]])
     for (const follow of [0, 1]) for (const off of [-0.2, 0, 0.17]) {
       const { ran, best, slowest } = ride(pos, vel, look, { off, follow, ticks: 115 });
       assert.ok(ran > 70 && best > 400 && slowest > 380, `${name}: ran ${ran} ticks, best ${best.toFixed(0)}, slowest ${slowest.toFixed(0)}, off ${off}, follow ${follow}`);
@@ -99,7 +99,7 @@ test("holding only W off the end of the first bend's wall drops you on the islan
 });
 
 test('the S-curve and the broken wall have no floor: holding W without jumping across ends in a fall', () => {
-  for (const [pos, vel, section] of [[[1540, 10, 1130], [-150, 250, 260], 6], [[2860, 1160, 6660], [150, 250, 260], 9]]) {
+  for (const [pos, vel, section] of [[[1540, 10, 1130], [-150, 250, 260], 6], [[2860, 1160, 6910], [150, 250, 260], 9]]) {
     const { s } = ride(pos, vel, -Math.PI, { ticks: 900, until: (p) => p.grounded || p.pos[1] < sections[section].fallY });
     assert.ok(s.pos[1] < sections[section].fallY, `${sections[section].name}: ended at ${s.pos.map(Math.round)}`);
   }
@@ -220,14 +220,14 @@ test('the launch pads: hands off lands both throws, and the ring skips the middl
 
 test('the twin hooks swing you into the slide, never over it, and the slide brings you home', () => {
   const [, ...hooks] = world.course.targets;
-  for (const speed of [260, 420]) for (const wait of [3, 12, 25]) for (const jumpZ of [4600, 4520]) {
+  for (const speed of [260, 420]) for (const wait of [3, 12, 25]) for (const jumpZ of [4850, 4770]) {
     const time = [true, false].map((crouch) => {
-      const s = createPlayer([1200, 641, 4800]), race = Object.assign(createRace(world.course), { section: 11 });
+      const s = createPlayer([1200, 641, 5050]), race = Object.assign(createRace(world.course), { section: 11 });
       s.vel = [0, 0, -speed];
       let air = 0, lap = false;
       for (let i = 0; i < 1200 && !lap; i++) {
         const prev = [...s.pos], r = route(s.pos), input = { ...emptyInput(), forward: 1, yaw: r.yaw - Math.atan(r.left / 200), crouch: crouch && s.pos[2] < 2900 };
-        if (s.grounded && s.pos[2] < jumpZ && s.pos[2] > 4480) { input.jumpPressed = true; air = 0; }
+        if (s.grounded && ((s.pos[2] < jumpZ && s.pos[2] > 4730) || (s.pos[2] < 3730 && s.pos[2] > 3680))) { input.jumpPressed = true; air = 0; }
         const at = hooks.find((h) => s.pos[2] > h[2] + 40);
         if (!s.grounded && !s.grapple && at && ++air > wait && s.pos[2] > 3000) Object.assign(input, { yaw: Math.atan2(s.pos[0] - at[0], s.pos[2] - at[2]), pitch: Math.atan2(at[1] - s.pos[1] - 60, s.pos[2] - at[2]), grapplePressed: true });
         step(s, input, COURSE_RULES, world);
@@ -243,13 +243,20 @@ test('the twin hooks swing you into the slide, never over it, and the slide brin
   }
 });
 
+test('hooks catch a rope, but you fly through them', () => {
+  for (const [x, y, z] of world.course.targets) {
+    const line = world.trace([x, y, z + 200], [x, y, z - 200]), body = world.trace([x, y, z + 200], [x, y, z - 200], [-16, 0, -16], [16, 72, 16]);
+    assert.ok(line.fraction < 1 && line.brush.kind === 'hook' && body.fraction === 1);
+  }
+});
+
 test('missing the twin hooks costs time, never a fall: the ledge underneath throws you back up', () => {
   const go = (catches, speed, side) => {
-    const s = createPlayer([1200, 641, 4800]), race = Object.assign(createRace(world.course), { section: 11 }), seen = [], hooks = world.course.targets.slice(1).filter((_, i) => catches.includes(i));
+    const s = createPlayer([1200, 641, 5050]), race = Object.assign(createRace(world.course), { section: 11 }), seen = [], hooks = world.course.targets.slice(1).filter((_, i) => catches.includes(i));
     s.vel = [0, 0, -speed];
     for (let i = 0; i < 900 && race.section === 11; i++) {
-      const prev = [...s.pos], r = route(s.pos), over = !s.grounded && s.pos[1] > 500 && s.pos[2] < 4470, at = over && hooks.find((h) => s.pos[2] > h[2] + 40);
-      const input = { ...emptyInput(), forward: 1, yaw: over ? side : r.yaw - Math.atan(r.left / 200), jumpPressed: s.grounded && s.pos[2] < 4530 && s.pos[2] > 4480 };
+      const prev = [...s.pos], r = route(s.pos), over = !s.grounded && s.pos[1] > 500 && s.pos[2] < 4720, at = over && hooks.find((h) => s.pos[2] > h[2] + 40);
+      const input = { ...emptyInput(), forward: 1, yaw: over ? side : r.yaw - Math.atan(r.left / 200), jumpPressed: s.grounded && s.pos[1] > 600 && [4750, 3700].some((edge) => s.pos[2] < edge + 30 && s.pos[2] > edge - 20) };
       if (at && !s.grapple && i % 6 === 0) Object.assign(input, { yaw: Math.atan2(s.pos[0] - at[0], s.pos[2] - at[2]), pitch: Math.atan2(at[1] - s.pos[1] - 60, s.pos[2] - at[2]), grapplePressed: true });
       step(s, input, COURSE_RULES, world);
       for (const e of updateRace(race, prev, s)) seen.push(e.type);

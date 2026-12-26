@@ -9,13 +9,13 @@ import { World, box, hood, ramp, wedge } from './world.js';
 
 const R = 800, S = 600;    // radius of the racing line round the big bends, and round the S-curves
 const A = 0, B = 2 * R, D = B + 2 * S, E = D - 2 * R; // x of each leg
-const BEND_1 = -3900, BEND_2 = 1100, TOP = 6630, S_END = BEND_2 + 2 * S; // z where things turn
+const BEND_1 = -3900, BEND_2 = 1100, TOP = 6880, S_END = BEND_2 + 2 * S; // z where things turn
 const LOW = -400, HIGH = -230, OVER = -60, HALFWAY = 290, SKY = 640, STEP = 110, ROOF = SKY + 4 * STEP, MID = (SKY + ROOF) / 2; // heights
 const LEAD = 200;          // how far a curved wall reaches back beside the platform
 const LANE = 140;          // extra floor outside the curved walls, for running their backs
 const SIDE = 150;          // curved walls stand this far from the line
 const BEAM = [B, 90, -270]; // the grapple across the big gap
-const HOOKS = [[E, SKY + 320, 4020], [E, SKY + 330, 3370]]; // the two across the high gap. The second is near enough to catch from the first jump, for anyone who aims at it
+const HOOKS = [[E, SKY + 320, 4270], [E, SKY + 320, 3220]]; // one over each half of the high gap, placed like the big gap's. The second can be caught from the first swing, to skip the island
 const NET = SKY - 350;     // the ledge under the twin hooks, for anyone who misses
 const HOOD = 300;          // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
@@ -23,7 +23,7 @@ const RAD = Math.PI / 180;
 /** One set of rules for everyone, so times mean something. There is nothing to shoot yet, so you sprint whichever way you go. */
 export const COURSE_RULES = Object.freeze({ ...applyPreset('Forgiving'), sprintAnyWay: 1 });
 
-export const COURSE_VERSION = 3; // raise it whenever a change to the layout makes old times unfair
+export const COURSE_VERSION = 4; // raise it whenever a change to the layout makes old times unfair
 
 export const PATH = createPath([A, BEND_2], 0, [
   { go: BEND_2 - BEND_1 }, { turn: 180, r: R }, { go: BEND_2 - BEND_1 },
@@ -90,6 +90,7 @@ function luge() {
 export function buildCourse() {
   const slab = (x, top, z0, z1, w = 400, kind = 'floor') => box(x, top - 64, (z0 + z1) / 2, w, 64, Math.abs(z1 - z0), kind);
   const roof = (x, top, z0, z1, w = 400) => box(x, top - 330, (z0 + z1) / 2, w, 330, z1 - z0, 'climb');
+  const hook = (x, y, z) => Object.assign(box(x, y - 14, z, 200, 28, 28, 'hook'), { light: true }); // catches a rope, never you
   const b = [
     // 1 Launch ramp: down to speed, then a jump
     slab(A, 0, BEND_2, 0), box(A, 0, 450, 400, 0.5, 24, 'finish'),
@@ -119,28 +120,29 @@ export function buildCourse() {
     slab(B, HIGH, -1150, -750, 860),
 
     // 6 Big gap: too wide to jump. Hook the beam and hold on, or hop the blocks on the left, which is slower
-    box(B, BEAM[1] - 20, BEAM[2], 500, 40, 60, 'hook'), slab(B, OVER, -50, 700), slab(B - LANE / 2, OVER, 700, BEND_2, 400 + LANE),
+    hook(...BEAM), slab(B, OVER, -50, 700), slab(B - LANE / 2, OVER, 700, BEND_2, 400 + LANE),
     slab(B + 400, -190, -640, -500, 180), slab(B + 330, -130, -360, -190, 180),
 
     // 7 S-curve: a wall on the right, then kick across to one on the left. No floor at all
     lead(PART.sLeft, 80, OVER - 150), ...arc(PART.sLeft, 0, 80, -SIDE, OVER - 150, 24, 600, 'wall'), ...arc(PART.sRight, 8, 90, SIDE, OVER - 150, 24, 640, 'wall'),
 
     // 8 Launch pads: up to the high road in two throws, or in one if you make the ring
-    slab(D, OVER, S_END, 2960), slab(D, HALFWAY, 3540, 3960, 340), slab(D, SKY, 4480, 4800),
+    slab(D, OVER, S_END, 2960), slab(D, HALFWAY, 3540, 3960, 340), slab(D, SKY, 4480, 4900),
 
     // 9 Rooftops: jump, grab the ledge, pull up. A mantle boost off one ledge carries you to the next
-    ...[[4800, 5040], [5300, 5540], [5800, 6040]].map(([from, to], i) => roof(D, SKY + (i + 1) * STEP, from, to)), roof(D + LANE / 2, ROOF, 6300, TOP, 400 + LANE),
+    ...[[4900, 5140], [5400, 5640], [5900, 6140]].map(([from, to], i) => roof(D, SKY + (i + 1) * STEP, from, to)), roof(D + LANE / 2, ROOF, 6400, TOP, 400 + LANE),
 
     // 10 Broken wall: kick off before each gap, and the bend carries you back out to the next piece
     lead(PART.sky, 46, ROOF - 150), ...[[0, 46], [62, 110], [126, 178]].flatMap(([from, to]) => arc(PART.sky, from, to, SIDE, ROOF - 150, 24, 640, 'wall')),
 
     // 11 Glides: up a low ledge, then a long drop. A double jump just makes it; a superglide or mantle boost sails over
-    slab(E, ROOF, TOP, 6150), box(E, ROOF, 6230, 400, 90, 160, 'climb'),
-    slab(E, MID, 5750, 5300), box(E, MID, 5380, 400, 90, 160, 'climb'),
+    slab(E, ROOF, TOP, 6400), box(E, ROOF, 6480, 400, 90, 160, 'climb'),
+    slab(E, MID, 6000, 5550), box(E, MID, 5630, 400, 90, 160, 'climb'),
 
-    // 12 Twin hooks: let go of the first in time to catch the second. Miss, and a ledge underneath throws you back up
-    slab(E, NET, 4440, 3560, 640), ...[-1, 1].map((side) => box(E + side * 332, NET - 64, 3900, 24, SKY + 160 - NET, 1080, 'wall')),
-    slab(E, SKY, 4900, 4500), ...HOOKS.map(([x, y, z]) => box(x, y - 20, z, 420, 40, 60, 'hook')), slab(E, SKY, 2960, S_END), ramp(E, SKY - 200, 2960, 3260, 400, 200), // a sloped lip, so coming in low doesn't stop you dead
+    // 12 Twin hooks: swing, touch down on the island, swing again. Miss, and a ledge underneath throws you back up
+    slab(E, NET, 4690, 4000, 640), slab(E, NET, 3750, 3480, 640), box(E, NET - 64, 3875, 400, SKY - NET + 64, 350, 'climb'),
+    ...[-1, 1].map((side) => box(E + side * 332, NET - 64, 4025, 24, SKY + 160 - NET, 1330, 'wall')),
+    slab(E, SKY, 5150, 4750), ...HOOKS.map((at) => hook(...at)), slab(E, SKY, 2960, S_END), ramp(E, NET, 2960, 3485, 640, SKY - NET), // slopes down to the ledge, so coming in low doesn't stop you dead
 
     // 13 The slide home, with rails to catch you at the bottom. The mouth over its entrance is sloped, so a fast swing is
     // guided down into it rather than flying over the whole thing
@@ -167,14 +169,16 @@ export function buildCourse() {
     return { at: [x, lugeY(u), z], yaw, rise: (lugeY(u + 0.02) - lugeY(u - 0.02)) / (0.04 * 2 * PATH.segs[part].len), tilt: -LUGE.bank * Math.sin(Math.PI * t) ** 2 * outside };
   };
   world.course = {
-    targets: [BEAM, ...HOOKS].map(([x, y, z], i) => [x, y, z + (i ? 34 : -34)]), // grapple points, drawn as something to aim at
+    targets: [BEAM, ...HOOKS].map(([x, y, z], i) => [x, y, z + (i ? 14 : -14)]), // grapple points, drawn as something to aim at
     pads: [
       { type: 'boost', at: [B, OVER, 560], yaw: -Math.PI, half: [70, 110], speed: 560 },
       { type: 'boost', at: [D, OVER, 2560], yaw: -Math.PI, half: [70, 110], speed: 560 },
       { type: 'launch', at: [D, OVER, 2880], yaw: -Math.PI, half: [110, 60], speed: 480, up: 760 },
       { type: 'launch', at: [D, HALFWAY, 3880], yaw: -Math.PI, half: [110, 60], speed: 480, up: 760 },
       { type: 'ring', at: [D, 560, 3420], yaw: -Math.PI, radius: 75, speed: 760, up: 560 },
-      { type: 'launch', at: [E, NET, 3680], yaw: 0, half: [320, 110], speed: 480, up: 800 },
+      { type: 'launch', at: [E, NET, 4180], yaw: 0, half: [320, 110], speed: 260, up: 820 },
+      { type: 'launch', at: [E, NET, 3600], yaw: 0, half: [320, 90], speed: 480, up: 820 },
+      { type: 'boost', at: [E, SKY, 3850], yaw: 0, half: [70, 110], speed: 480 },
       { type: 'boost', at: [E, SKY, 2460], yaw: 0, half: [70, 110], speed: 620 },
       ...[[PART.lugeLeft, 0.4], [PART.lugeRight, 0], [PART.lugeRight, 0.35], [PART.lugeRight, 0.75]].map(([part, t]) => ({ type: 'boost', ...down(part, t), half: [150, 90], speed: 760 })),
     ],
@@ -190,9 +194,9 @@ export function buildCourse() {
       leg('S-curve', B, OVER, 320, 30, OVER - 350, 'Run the wall on the right, then jump across to the one on the left'),
       leg('Launch pads', D, OVER, 2330, 30, OVER - 300, 'Step on the arrows. Double jump through the ring to skip the middle platform'),
       leg('Rooftops', D, SKY, 4520, 30, SKY - 300, 'Jump, grab the ledge, pull up. Press jump again as you pull up and it throws you to the next one'),
-      leg('Broken wall', D, ROOF, 6340, 30, ROOF - 450, 'Jump off the wall before each gap. The bend carries you back to the next piece'),
-      leg('Glides', E, ROOF, 6600, 30, SKY - 300, 'Up the ledge, then a long drop. Boost or superglide off the top, or double jump'),
-      leg('Twin hooks', E, SKY, 4870, 30, NET - 150, 'Grapple the first target ({grapple}), let go as you swing up, and grapple the second'),
+      leg('Broken wall', D, ROOF, 6440, 30, ROOF - 450, 'Jump off the wall before each gap. The bend carries you back to the next piece'),
+      leg('Glides', E, ROOF, 6850, 30, SKY - 300, 'Up the ledge, then a long drop. Boost or superglide off the top, or double jump'),
+      leg('Twin hooks', E, SKY, 5120, 30, NET - 150, 'Grapple the first target ({grapple}), touch down on the island, and grapple the second'),
       leg('The slide', E, SKY, 2900, 30, -300, 'Hold crouch and ride it. The bright strips push you: slide over them'),
     ],
   };

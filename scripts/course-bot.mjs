@@ -36,13 +36,13 @@ export function safeBot(world, { without = [], boost = false } = {}) {
       if (s.wall) { i.yaw = r.yaw; i.jumpPressed = can('wall kick') && r.deg > off; return i; }
       want = can('wall run') ? side : 0;
     } else if (r.part === PART.d) {
-      i.jumpPressed = s.grounded && [4740, 5040, 5540, 6040].some(near) || s.grounded && z > 6606;
-      if (z > 4700 && z < 6300 && air === again && s.airJumps) i.jumpPressed = true;
-      if (z > 6590) want = 200;
+      i.jumpPressed = s.grounded && [4840, 5140, 5640, 6140].some(near) || s.grounded && z > 6856;
+      if (z > 4800 && z < 6400 && air === again && s.airJumps) i.jumpPressed = true;
+      if (z > 6840) want = 200;
     } else if (r.part === PART.e) {
-      i.jumpPressed = s.grounded && ((z < 4524 && z > 4490) || [6380, 6150, 5530, 5300].some(near)) || (!s.grounded && z > 4900 && z < 6400 && air === again && !!s.airJumps && !(boost && again === 36));
+      i.jumpPressed = s.grounded && [6630, 6400, 5780, 5550, 4750, 3700].some(near) || (!s.grounded && z > 5150 && z < 6650 && air === again && !!s.airJumps && !(boost && again === 36));
       const [, one, two] = world.course.targets;
-      if (!s.grounded && can('grapple') && z < 4500 && z > 3000) { if (z > one[2] + 60) return hook(one); if (z > two[2] + 60) return hook(two); }
+      if (!s.grounded && can('grapple') && z < 4740 && z > 3000) { if (z > one[2] + 60) return hook(one); if (z > two[2] + 60 && z < 3690) return hook(two); }
     } else if (r.part === PART.lugeLeft || r.part === PART.lugeRight) {
       i.crouch = can('crouch');
     } else if (r.part === PART.bend) {
@@ -74,7 +74,7 @@ export function safeBot(world, { without = [], boost = false } = {}) {
     }
     i.yaw = r.yaw + Math.atan((want - r.left) / 160);
     // Save the double jump until it's clear that nothing is underneath. Off a bend's first wall, the island is just ahead.
-    const dropping = (r.part === PART.bend && r.deg > 50 && r.deg < 100) || (r.part === PART.d && z > 2400 && z < 6300) || (r.part === PART.e && z > 4900);
+    const dropping = (r.part === PART.bend && r.deg > 50 && r.deg < 100) || (r.part === PART.d && z > 2400 && z < 6400) || (r.part === PART.e && z > 5150);
     if (!s.grounded && !dropping && air > 5 && s.vel[1] < -150 && s.airJumps && (can('wall kick') || s.tick > s.wallCoyoteUntil)) {
       const ahead = [x + s.vel[0] * 0.25, y + 40, z + s.vel[2] * 0.25];
       i.jumpPressed = world.trace(ahead, [ahead[0], y - 420, ahead[2]]).fraction === 1;
