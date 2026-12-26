@@ -322,5 +322,5 @@ test('the course files for Unreal are up to date', async () => {
   const { readFileSync } = await import('node:fs'), { exportCourse, exportLap } = await import('../scripts/export-course.mjs');
   const read = (f) => JSON.parse(readFileSync(new URL(`../engines/unreal/${f}`, import.meta.url)));
   assert.deepEqual(read('Content/Course/course.json'), JSON.parse(JSON.stringify(exportCourse())), 'run npm run unreal-course');
-  assert.deepEqual(read('lap.json'), JSON.parse(JSON.stringify(exportLap())), 'run npm run unreal-course');
+  assert.deepEqual(read('Content/Course/lap.json'), JSON.parse(JSON.stringify(exportLap())), 'run npm run unreal-course');
 });

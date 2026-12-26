@@ -87,8 +87,8 @@ public:
 	/** Degrees to turn the view this frame to follow a curved wall, smoothed. Call once per frame and add it to your yaw. */
 	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") float FollowWall(float DeltaTime);
 
-	/** Called after every step, for rules that have to run at the same rate, such as launch pads. */
-	TFunction<void()> AfterStep;
+	/** Called around every step, for things that have to run at the same rate, such as replays and launch pads. */
+	TFunction<void()> BeforeStep, AfterStep;
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 

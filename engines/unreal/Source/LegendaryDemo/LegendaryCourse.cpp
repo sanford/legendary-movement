@@ -40,10 +40,10 @@ bool FLegendaryCourse::Load()
 void FLegendaryCourse::Build(AActor* Stage, bool bDraw) const
 {
 	static const TMap<FString, FLinearColor> Colours = {
-		{ TEXT("wall"), FLinearColor(0.02f, 0.45f, 0.6f) }, { TEXT("climb"), FLinearColor(0.75f, 0.3f, 0.03f) }, { TEXT("prop"), FLinearColor(0.35f, 0.05f, 0.4f) },
-		{ TEXT("light"), FLinearColor(0.1f, 0.9f, 0.3f) }, { TEXT("finish"), FLinearColor::White }, { TEXT("pad"), FLinearColor(0.9f, 0.7f, 0.05f) } };
-	UMaterialInterface* Grid = bDraw ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial")) : nullptr;
-	UMaterialInterface* Plain = bDraw ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")) : nullptr;
+		{ TEXT("floor"), FLinearColor(0.05f, 0.35f, 0.9f) }, { TEXT("ramp"), FLinearColor(0.1f, 0.7f, 0.9f) }, { TEXT("chute"), FLinearColor(0.1f, 0.8f, 0.65f) },
+		{ TEXT("wall"), FLinearColor(0.75f, 0.08f, 0.9f) }, { TEXT("climb"), FLinearColor(1, 0.4f, 0.05f) }, { TEXT("prop"), FLinearColor(1, 0.08f, 0.25f) },
+		{ TEXT("light"), FLinearColor(0.2f, 1, 0.45f) }, { TEXT("finish"), FLinearColor::White }, { TEXT("pad"), FLinearColor(1, 0.8f, 0.15f) } };
+	UMaterialInterface* Neon = bDraw ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Course/Neon.Neon")) : nullptr;
 	auto Add = [&](const FString& Kind, const TArray<FVector>& Points, const TArray<FVector>& Normals, const TArray<int32>& Triangles)
 	{
 		UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Stage);
@@ -54,13 +54,13 @@ void FLegendaryCourse::Build(AActor* Stage, bool bDraw) const
 		Mesh->RegisterComponent();
 		if (!Stage->GetRootComponent()) Stage->SetRootComponent(Mesh);
 		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, {}, TArray<FLinearColor>(), {}, Kind != TEXT("pad"));
-		if (const FLinearColor* Colour = Colours.Find(Kind); Colour && Plain)
+		if (const FLinearColor* Colour = Colours.Find(Kind); Colour && Neon)
 		{
-			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Plain, Mesh);
+			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Neon, Mesh);
 			Paint->SetVectorParameterValue(TEXT("Color"), *Colour);
+			Paint->SetScalarParameterValue(TEXT("Glow"), Kind == TEXT("light") || Kind == TEXT("pad") || Kind == TEXT("finish") ? 1 : 0);
 			Mesh->SetMaterial(0, Paint);
 		}
-		else if (Grid) Mesh->SetMaterial(0, Grid);
 	};
 	for (const auto& Group : Data->GetObjectField(TEXT("groups"))->Values)
 	{

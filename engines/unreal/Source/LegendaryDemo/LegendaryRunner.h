@@ -30,6 +30,10 @@ private:
 	UFUNCTION() void Moved(ELegendaryEvent Event, float Speed, float Value);
 	void Say(const FString& Text) { Message = Text; MessageLeft = 1.5; }
 	void StartOver();
+	/** With -watch on the command line, a recorded lap drives instead of you. */
+	void Drive();
+	TArray<TSharedPtr<class FJsonValue>> Watch;
+	int32 Watched = 0;
 
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Rope;
@@ -48,7 +52,7 @@ public:
 	virtual void DrawHUD() override;
 };
 
-/** Builds the course and its lights in an empty level. */
+/** The player builds the course, so any empty level will do. */
 UCLASS()
 class ALegendaryGame : public AGameModeBase
 {
@@ -56,7 +60,4 @@ class ALegendaryGame : public AGameModeBase
 
 public:
 	ALegendaryGame();
-	virtual void StartPlay() override;
-
-	UPROPERTY() TObjectPtr<class UTextureCube> Sky;
 };

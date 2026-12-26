@@ -1,18 +1,19 @@
 #include "LegendaryRunner.h"
 #include "Camera/CameraComponent.h"
-#include "Components/DirectionalLightComponent.h"
-#include "Components/SkyAtmosphereComponent.h"
-#include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Canvas.h"
-#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
-#include "Engine/SkyLight.h"
 #include "Engine/StaticMesh.h"
-#include "Engine/TextureCube.h"
 #include "Engine/World.h"
+#include "Dom/JsonObject.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "UObject/ConstructorHelpers.h"
 
 ALegendaryRunner::ALegendaryRunner()
@@ -32,9 +33,9 @@ ALegendaryRunner::ALegendaryRunner()
 	Rope->SetCastShadow(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	Rope->SetStaticMesh(Cylinder.Object);
-	// Found here so they're packaged: the course is painted with them.
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Plain(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")), Grid(TEXT("/Engine/EngineMaterials/WorldGridMaterial.WorldGridMaterial"));
-	Rope->SetMaterial(0, Plain.Object);
+	// Found here so it's packaged: the course is painted with it too.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Neon(TEXT("/Game/Course/Neon.Neon"));
+	Rope->SetMaterial(0, Neon.Object);
 }
 
 void ALegendaryRunner::BeginPlay()
@@ -43,11 +44,17 @@ void ALegendaryRunner::BeginPlay()
 	if (!Course.Load()) { Say(TEXT("Content/Course/course.json is missing")); MessageLeft = 1e9; SetActorTickEnabled(false); return; }
 	Course.Build(GetWorld()->SpawnActor<AActor>(), true);
 	Move->OnMoved.AddDynamic(this, &ALegendaryRunner::Moved);
+	if (UMaterialInstanceDynamic* Paint = Rope->CreateDynamicMaterialInstance(0)) { Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.2f, 1, 0.45f)); Paint->SetScalarParameterValue(TEXT("Glow"), 1); }
+	FString Text;
+	TSharedPtr<FJsonObject> Data;
+	if (FParse::Param(FCommandLine::Get(), TEXT("watch")) && FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Course/lap.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Data))
+		Watch = Data->GetArrayField(TEXT("inputs"));
+	Move->BeforeStep = [this] { if (Watch.Num()) Drive(); };
 	Move->AfterStep = [this]
 	{
 		switch (Course.AfterStep(Move))
 		{
-			case FLegendaryCourse::EHappened::Lap: Say(FString::Printf(TEXT("Lap %.2f"), Course.Last)); break;
+			case FLegendaryCourse::EHappened::Lap: UE_LOG(LogTemp, Display, TEXT("Lap %.3f, %d falls"), Course.Last, Course.Falls); Say(FString::Printf(TEXT("Lap %.2f"), Course.Last)); break;
 			case FLegendaryCourse::EHappened::Fall: View = FLegendaryCourse::Facing(Course.Section < 0 ? Course.StartYaw : Course.Sections[Course.Section].Yaw); Say(TEXT("Fell")); break;
 			default: break;
 		}
@@ -61,6 +68,18 @@ void ALegendaryRunner::StartOver()
 	Course.Begin(Move);
 	View = FLegendaryCourse::Facing(Course.StartYaw);
 	bStickCrouch = false;
+}
+
+void ALegendaryRunner::Drive()
+{
+	const TArray<TSharedPtr<FJsonValue>>& Row = Watch[FMath::Min(Watched, Watch.Num() - 1)]->AsArray();
+	const FString Buttons = Row[4]->AsString();
+	Move->Forward = Row[0]->AsNumber(); Move->Right = Row[1]->AsNumber();
+	Move->View = FRotator(FMath::RadiansToDegrees(Row[3]->AsNumber()), -FMath::RadiansToDegrees(Row[2]->AsNumber()), 0);
+	Move->bCrouch = Buttons.Contains(TEXT("c"));
+	if (Watched++ < Watch.Num() && Buttons.Contains(TEXT("j"))) Move->PressJump();
+	if (Watched <= Watch.Num() && Buttons.Contains(TEXT("g"))) Move->PressGrapple();
+	View = FMath::RInterpTo(View, Move->View, 1.f / 60, 8);
 }
 
 void ALegendaryRunner::Tick(float DeltaTime)
@@ -91,7 +110,8 @@ void ALegendaryRunner::Tick(float DeltaTime)
 		Move->bCrouch = bStickCrouch || Held({ EKeys::LeftControl, EKeys::C, EKeys::Gamepad_RightTrigger });
 		if (Went({ EKeys::R, EKeys::Gamepad_Special_Left })) StartOver();
 	}
-	View.Yaw += Move->FollowWall(DeltaTime);
+	const double Turn = Move->FollowWall(DeltaTime);
+	if (!Watch.Num()) View.Yaw += Turn;
 	Move->View = View;
 	Move->Advance(DeltaTime);
 
@@ -163,26 +183,4 @@ ALegendaryGame::ALegendaryGame()
 {
 	DefaultPawnClass = ALegendaryRunner::StaticClass();
 	HUDClass = ALegendaryHUD::StaticClass();
-	static ConstructorHelpers::FObjectFinder<UTextureCube> Cube(TEXT("/Engine/MapTemplates/Sky/DaylightAmbientCubemap.DaylightAmbientCubemap"));
-	Sky = Cube.Object;
-}
-
-void ALegendaryGame::StartPlay()
-{
-	ADirectionalLight* Sun = GetWorld()->SpawnActorDeferred<ADirectionalLight>(ADirectionalLight::StaticClass(), FTransform::Identity);
-	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Sun->GetLightComponent()->SetIntensity(6);
-	Cast<UDirectionalLightComponent>(Sun->GetLightComponent())->SetAtmosphereSunLight(true);
-	Sun->FinishSpawning(FTransform(FRotator(-48, 35, 0)));
-	ASkyLight* Glow = GetWorld()->SpawnActorDeferred<ASkyLight>(ASkyLight::StaticClass(), FTransform::Identity);
-	Glow->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Glow->GetLightComponent()->SourceType = SLS_SpecifiedCubemap;
-	Glow->GetLightComponent()->Cubemap = Sky;
-	Glow->GetLightComponent()->bLowerHemisphereIsBlack = false;
-	Glow->FinishSpawning(FTransform::Identity);
-	AActor* Air = GetWorld()->SpawnActor<AActor>();
-	USkyAtmosphereComponent* Atmosphere = NewObject<USkyAtmosphereComponent>(Air);
-	Air->SetRootComponent(Atmosphere);
-	Atmosphere->RegisterComponent();
-	Super::StartPlay();
 }

@@ -71,7 +71,7 @@ int32 ULegendaryReplayCommandlet::Lap(const FString& Path)
 
 int32 ULegendaryReplayCommandlet::Main(const FString& Arguments)
 {
-	if (FParse::Param(*Arguments, TEXT("lap"))) return Lap(FPaths::ProjectDir() / TEXT("lap.json"));
+	if (FParse::Param(*Arguments, TEXT("lap"))) return Lap(FPaths::ProjectContentDir() / TEXT("Course/lap.json"));
 	FString Path = FPaths::ProjectDir() / TEXT("../../conformance/runs.json"), Text, Only;
 	FParse::Value(*Arguments, TEXT("runs="), Path);
 	FParse::Value(*Arguments, TEXT("only="), Only);

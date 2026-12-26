@@ -108,6 +108,7 @@ void ULegendaryMovementComponent::Step()
 {
 	Ensure();
 	Previous = Feet();
+	if (BeforeStep) BeforeStep();
 	SmInput In = {};
 	In.yaw = -FMath::DegreesToRadians(View.Yaw); // theirs grows to the left
 	In.pitch = FMath::DegreesToRadians(FRotator::NormalizeAxis(View.Pitch));

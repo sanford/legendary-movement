@@ -77,6 +77,17 @@ superglides and the rest. It replaces `CharacterMovementComponent`, so don't use
 
 The project is also a playable speed course, the same one as in the browser. `npm run unreal-course` exports it again after a change.
 
+It also runs in a browser, using Unreal 5.9's web preview. Install Emscripten 6.0.10 and `rustup component add rust-src`, then:
+
+```sh
+./setup.sh web
+RunUAT.sh BuildCookRun -project="$PWD/LegendaryDemo.uproject" -platform=Wasm -clientconfig=Development \
+  -build -cook -stage -pak -iostore -package -archive -archivedirectory=<folder>
+```
+
+Serve it with the `serve.py` that comes out beside it: a plain web server doesn't send the headers it needs. Add `?args=-watch`
+to the address to watch a scripted lap. That lap has been tried in Chrome on a Mac; the recorded runs below have not.
+
 To check it against the recorded runs, build the project's editor target, then:
 
 ```sh

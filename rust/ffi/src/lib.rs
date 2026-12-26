@@ -3,6 +3,29 @@
 use movement::{EventKind, Hull, Input, Params, Player, State, Trace, World, SPECS};
 use std::ffi::{c_char, c_void, CStr};
 
+/// On the web, this library shares its memory with the C or C++ program it's linked into. Rust's own allocator would
+/// take pages behind that program's back, so use the program's.
+#[cfg(target_family = "wasm")]
+mod shared_memory {
+    use std::alloc::{GlobalAlloc, Layout};
+    use std::ffi::c_void;
+    extern "C" {
+        fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
+        fn free(p: *mut c_void);
+    }
+    struct Host;
+    // SAFETY: aligned_alloc and free are the C program's, and meet GlobalAlloc's rules when the size is a multiple of the alignment.
+    unsafe impl GlobalAlloc for Host {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            let align = l.align().max(16);
+            aligned_alloc(align, l.size().next_multiple_of(align)).cast()
+        }
+        unsafe fn dealloc(&self, p: *mut u8, _: Layout) { free(p.cast()) }
+    }
+    #[global_allocator]
+    static HOST: Host = Host;
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct SmVec3 { x: f64, y: f64, z: f64 }

@@ -45,6 +45,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(new URL('Content/Course/', to), { recursive: true });
   const course = JSON.stringify(exportCourse()), lap = exportLap();
   writeFileSync(new URL('Content/Course/course.json', to), course + '\n');
-  writeFileSync(new URL('lap.json', to), JSON.stringify(lap) + '\n');
+  writeFileSync(new URL('Content/Course/lap.json', to), JSON.stringify(lap) + '\n');
   console.log(`course ${(course.length / 1024).toFixed(0)} KB, lap ${lap.time.toFixed(2)} s, ${lap.falls} falls`);
 }
