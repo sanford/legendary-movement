@@ -1,7 +1,7 @@
 // Best laps, kept in this browser only. No DOM: hand it something with getItem and setItem.
 import { TICK } from './params.js';
 
-export const MEDALS = Object.freeze([['Gold', 56], ['Silver', 64], ['Bronze', 80]]); // seconds, for course version 2
+export const MEDALS = Object.freeze([['Gold', 67], ['Silver', 77], ['Bronze', 97]]); // seconds, for course version 3
 export const KEEP = 10;    // laps on the board
 const EVERY = 3;           // ticks between the ghost's saved positions
 

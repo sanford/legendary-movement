@@ -6,13 +6,17 @@ import { createRace, updateRace } from '../src/race.js';
 import { len2 } from '../src/world.js';
 
 /** The careful line: no slidehops, every wall, the long way at the fork. `without` switches moves off. */
-export function safeBot(world, { without = [] } = {}) {
+export function safeBot(world, { without = [], boost = false } = {}) {
   const can = (m) => !without.includes(m);
-  let air = 0;
+  let air = 0, pull = 0, again = 22; // again: ticks in the air before a double jump over the rooftops
   return (s, race) => {
     const [x, y, z] = s.pos, r = route(s.pos), onB = r.part === PART.b;
     const i = { ...emptyInput(), forward: 1 };
     air = s.grounded || s.wall ? 0 : air + 1;
+    if (s.grounded) again = 22;
+    if (s.mantle) again = 36;
+    pull = s.mantle ? pull + 1 : 0;
+    if (s.mantle) { i.yaw = r.yaw; i.jumpPressed = boost && pull === 16 && [PART.b, PART.d, PART.e].includes(r.part); return i; }
     let want = 0; // offset to aim for, to the left
     const near = (edge) => { const d = onB ? edge - z : z - edge; return d > -4 && d < 24; }; // about to run out of floor
 
@@ -32,10 +36,11 @@ export function safeBot(world, { without = [] } = {}) {
       if (s.wall) { i.yaw = r.yaw; i.jumpPressed = can('wall kick') && r.deg > off; return i; }
       want = can('wall run') ? side : 0;
     } else if (r.part === PART.d) {
-      i.jumpPressed = s.grounded && z > 4876;
-      if (z > 4860) want = 200;
+      i.jumpPressed = s.grounded && [4740, 5040, 5540, 6040].some(near) || s.grounded && z > 6606;
+      if (z > 4700 && z < 6300 && air === again && s.airJumps) i.jumpPressed = true;
+      if (z > 6590) want = 200;
     } else if (r.part === PART.e) {
-      i.jumpPressed = s.grounded && z < 4524 && z > 4490;
+      i.jumpPressed = s.grounded && ((z < 4524 && z > 4490) || [6380, 6150, 5530, 5300].some(near)) || (!s.grounded && z > 4900 && z < 6400 && air === again && !!s.airJumps && !(boost && again === 36));
       const [, one, two] = world.course.targets;
       if (!s.grounded && can('grapple') && z < 4500 && z > 3000) { if (z > one[2] + 60) return hook(one); if (z > two[2] + 60) return hook(two); }
     } else if (r.part === PART.lugeLeft || r.part === PART.lugeRight) {
@@ -69,7 +74,7 @@ export function safeBot(world, { without = [] } = {}) {
     }
     i.yaw = r.yaw + Math.atan((want - r.left) / 160);
     // Save the double jump until it's clear that nothing is underneath. Off a bend's first wall, the island is just ahead.
-    const dropping = (r.part === PART.bend && r.deg > 50 && r.deg < 100) || (r.part === PART.d && z > 2400 && z < 4600);
+    const dropping = (r.part === PART.bend && r.deg > 50 && r.deg < 100) || (r.part === PART.d && z > 2400 && z < 6300) || (r.part === PART.e && z > 4900);
     if (!s.grounded && !dropping && air > 5 && s.vel[1] < -150 && s.airJumps && (can('wall kick') || s.tick > s.wallCoyoteUntil)) {
       const ahead = [x + s.vel[0] * 0.25, y + 40, z + s.vel[2] * 0.25];
       i.jumpPressed = world.trace(ahead, [ahead[0], y - 420, ahead[2]]).fraction === 1;

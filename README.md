@@ -13,7 +13,7 @@ some guesswork, and it will differ from the real thing.
 
 [![The neon speed course over a void: the two curved walls of the S-curve in front, with a glowing line showing the path of a run, and the rest of the loop behind](docs/speed-course.png)](https://sanford.github.io/legendary-movement/)
 
-- **[Speed course](https://sanford.github.io/legendary-movement/):** a neon loop in eleven sections, with medals, a ghost of your best lap, and a link to dare your friends
+- **[Speed course](https://sanford.github.io/legendary-movement/):** a neon loop in thirteen sections, with medals, a ghost of your best lap, and a link to dare your friends
 - **[Practice world](https://sanford.github.io/legendary-movement/#practice):** eight stations for single moves, live tuning, and feedback on your timing
 - **Reference:** every move below, with its rules and values
 - **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
@@ -384,11 +384,11 @@ running. For a game built around big slingshots, set `grappleLaunch` to 1.
 
 ## The speed course
 
-A loop over a void in eleven sections: launch ramp, low gates, curved wall, kick corridor, fork, big gap, S-curve, launch pads,
-broken wall, twin hooks, and a banked slide home. It uses one set of rules (the `Forgiving` preset), so times can be compared.
+A loop over a void in thirteen sections: launch ramp, low gates, curved wall, kick corridor, fork, big gap, S-curve, launch pads,
+rooftops, broken wall, glides, twin hooks, and a banked slide home. It uses one set of rules (the `Forgiving` preset), so times can be compared.
 
-- A panel over the start line shows your time, your best, and the next medal: bronze 80 s, silver 64 s, gold 56 s. A scripted
-  player taking the careful line does it in about 66 s. The gold time is a guess, and nobody has earned it yet.
+- A panel over the start line shows your time, your best, and the next medal: bronze 97 s, silver 77 s, gold 67 s. A scripted
+  player taking the careful line does it in about 80 s. The gold time is a guess, and nobody has earned it yet.
 - Your ten best laps stay in your browser. A ghost of the best one runs with you (G hides it), and each section shows how far
   ahead or behind you are.
 - Grapple targets forgive a near miss, and a press that comes a little too early (`src/aim.js`).
