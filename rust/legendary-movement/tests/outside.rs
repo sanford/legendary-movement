@@ -66,3 +66,26 @@ fn running_off_the_end_of_a_wall_lets_go_whichever_way_it_points() {
         assert!(ran && turned == 0.0 && player.state() != State::WallRun, "{width} wide at {deg} degrees, side {side}: turned {turned:.2}");
     } } }
 }
+
+#[test]
+fn rough_contacts_in_a_corner() {
+    use legendary_movement::{Hull, Trace, GAP};
+    let hull = Hull { min: [-16.0, 0.0, -16.0], max: [16.0, 72.0, 16.0] };
+    // resting against a wall at x = 16 and another at z = -16, and moving mostly along -z, so that wall should win
+    let (from, to) = ([-GAP, 10.0, GAP], [1.0, 10.0, -5.0]);
+    let (x, z) = (([16.0 + 1e-6, 40.0, 0.0], [-1.0, 1e-6, 0.0]), ([0.0, 40.0, -16.0 - 1e-6], [0.0, 1e-6, 1.0]));
+    for order in [[x, z], [z, x]] {
+        let mut t = Trace::miss(to);
+        for (p, n) in order { t.add_rough_contact(from, to, &hull, p, n, true); }
+        assert_eq!(t.normal, Some([0.0, 0.0, 1.0]));
+        assert!(t.fraction < 1e-5);
+    }
+    // stepping onto a stair edge: the engine says "diagonal", but the player is blocked by its front
+    let mut t = Trace::miss([0.0, 0.0, -5.0]);
+    t.add_rough_contact([0.0; 3], [0.0, 0.0, -5.0], &hull, [0.0, 8.0, -18.0], [0.0, 0.7, 0.7], false);
+    assert_eq!(t.normal, Some([0.0, 0.0, 1.0]));
+    // nonsense from the engine is ignored
+    let mut t = Trace::miss([0.0, 0.0, -5.0]);
+    t.add_rough_contact([0.0; 3], [0.0, 0.0, -5.0], &hull, [0.0; 3], [0.0; 3], true);
+    assert_eq!(t, Trace::miss([0.0, 0.0, -5.0]));
+}

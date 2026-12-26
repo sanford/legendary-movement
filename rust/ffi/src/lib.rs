@@ -39,6 +39,16 @@ impl World for Callback {
     }
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn sm_trace_contact(
+    from: *const SmVec3, to: *const SmVec3, min: *const SmVec3, max: *const SmVec3, point: SmVec3, normal: SmVec3, face: i32, out: *mut SmTrace,
+) {
+    let (Some(from), Some(to), Some(min), Some(max), Some(out)) = (from.as_ref(), to.as_ref(), min.as_ref(), max.as_ref(), out.as_mut()) else { return };
+    let mut best = Trace { fraction: out.fraction, normal: (out.hit != 0).then(|| out.normal.into()), start_solid: out.start_solid != 0, end: out.end.into() };
+    best.add_rough_contact((*from).into(), (*to).into(), &Hull { min: (*min).into(), max: (*max).into() }, point.into(), normal.into(), face != 0);
+    if let Some(n) = best.normal { (out.fraction, out.end, out.normal, out.hit) = (best.fraction, best.end.into(), n.into(), 1); }
+}
+
 unsafe fn text<'a>(s: *const c_char) -> Option<&'a str> {
     if s.is_null() { None } else { CStr::from_ptr(s).to_str().ok() }
 }

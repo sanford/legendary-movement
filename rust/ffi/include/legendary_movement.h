@@ -33,6 +33,19 @@ typedef struct SmTrace {
  * Must not throw or unwind. `user` is whatever you passed to sm_step. */
 typedef void (*SmTraceFn)(void *user, const SmVec3 *from, const SmVec3 *to, const SmVec3 *min, const SmVec3 *max, SmTrace *out);
 
+/* Fills in `out` for you from what your engine touched, so you don't have to work out where the box stops.
+ * Most engines call a box that rests on the floor "stuck", so don't sweep it at full size:
+ *   1. Shrink the box by SM_GAP on every side. If that overlaps something at `from`, set start_solid and stop. If it's
+ *      stuck at `to` as well, also set fraction to 0 and end to `from`.
+ *   2. Sweep the shrunk box, and call this for what it hits.
+ *   3. One hit hides the other walls of a corner. So from where it stopped, sweep it 3 * SM_GAP further along each axis it
+ *      was moving on, one at a time, and call this for each hit.
+ * Pass the same from, to, min and max you were given. `point` is on the surface and `normal` points out of it.
+ * `face` is 1 if a short ray at `point` finds a surface facing `normal`, or 0 at an edge or corner.
+ * For a ray (min and max are zero), cast it and call this once with face 1. engines/unreal is a worked example. */
+#define SM_GAP (1.0 / 32)
+void sm_trace_contact(const SmVec3 *from, const SmVec3 *to, const SmVec3 *min, const SmVec3 *max, SmVec3 point, SmVec3 normal, int32_t face, SmTrace *out);
+
 typedef struct SmInput {
     double yaw, pitch;       /* view direction */
     double forward, side;    /* -1 to 1. Right is positive */

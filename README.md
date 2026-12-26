@@ -480,7 +480,8 @@ need a port at all:
 | Godot 4.7+ | Build the add-on and use the `LegendaryMovementBody` node. [Guide](engines/README.md#godot) |
 | Bevy with Rapier | Add `LegendaryMovementPlugin`. [Guide](engines/README.md#bevy) |
 | Rust: Fyrox, macroquad, your own | `cargo add legendary-movement --git https://github.com/sanford/legendary-movement`, then implement one method. [Guide](rust/legendary-movement/README.md) |
-| Unity, Unreal, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
+| Unreal | Copy a ready-made plugin, tested on 5.9. [Guide](engines/README.md#unreal) |
+| Unity, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
 | The web | Use the JavaScript directly |
 | Anything else | Port it, using the steps below and [`conformance/`](conformance) |
 
@@ -505,7 +506,7 @@ Help wanted. These are guesses or missing:
 - Titanfall 2 mantle timing and default stick deadzone
 - Apex weapon holstering, mantle hang, air-slide rules, ziplines
 - Mantle Boost speed and height
-- Ready-made plugins for Unity and Unreal, and trying Godot and Bevy with triangle meshes and moving platforms
+- A ready-made plugin for Unity, moving platforms in any engine, and trying Godot and Bevy with triangle meshes
 
 ## Contributing
 

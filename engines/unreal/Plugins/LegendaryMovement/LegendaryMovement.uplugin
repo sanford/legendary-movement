@@ -1,0 +1,11 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "Legendary Movement",
+	"Description": "Addictive first-person movement: slides, wall runs, grapples and superglides",
+	"Category": "Gameplay",
+	"CreatedByURL": "https://github.com/sanford/legendary-movement",
+	"CanContainContent": false,
+	"Modules": [ { "Name": "LegendaryMovement", "Type": "Runtime", "LoadingPhase": "Default" } ]
+}

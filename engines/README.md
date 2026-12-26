@@ -4,12 +4,13 @@
 |---|---|---|---|
 | [`godot`](godot) | Godot 4.8, Jolt physics | 64 of 69 | Linux |
 | [`godot`](godot) | Godot 4.8, GodotPhysics3D | 68 of 69 | Linux |
+| [`unreal`](unreal) | Unreal Engine 5.9, Chaos physics | 68 of 69 | Linux, without a screen |
 | [`bevy`](bevy) | Bevy 0.20 with Rapier (`bevy_rapier3d` 0.37) | 68 of 69 | Linux |
 
 "Match" means the same events in the same order, and never more than 1 inch from the [recording](../conformance), using the
 engine's own collision. The ones that differ do so at the limit of what the engine reports:
 
-- **random 33** (all three): the player slides off the edge of a thin post, and clears it one tick apart. The events still match,
+- **random 33** (all of them): the player slides off the edge of a thin post, and clears it one tick apart. The events still match,
   and the position is off by 1.4 inches.
 - **slope slide** (Jolt only): the player clips the knife edge of a ramp by 1.6 mm, which isn't reported as a contact. The
   events still match, and the position is off by at most 5.4 inches.
@@ -20,8 +21,9 @@ engine's own collision. The ones that differ do so at the limit of what the engi
 - **random 8** (Jolt only): the player lands on the lip of a block with a hundredth of an inch of overlap. Jolt doesn't report
   it, so they climb the ledge instead of landing on it.
 
-Everything here collides with boxes and convex shapes in the tests. Triangle meshes and moving platforms haven't been tried.
-Unity and Unreal haven't either: use the [C interface](../rust/README.md#from-c-c-c-or-gdextension).
+In Godot and Bevy, only boxes and convex shapes have been tested. Unreal gets the same 68 with each world as separate blocks, as one
+merged object, and as one mesh of triangles. Moving platforms haven't been tried anywhere, and neither has Unity: use the
+[C interface](../rust/README.md#from-c-c-c-or-gdextension).
 
 ## Godot
 
@@ -59,16 +61,39 @@ commands.spawn((LegendaryMovement::default(), Transform::from_xyz(0.0, 0.0, 0.0)
 
 `LegendaryMovementPlugin` sets `FixedUpdate` to 60 Hz. If yours has to run at another rate, skip the plugin and schedule `tick` yourself.
 
+## Unreal
+
+Needs Unreal Engine 5.9 and Rust.
+
+```sh
+cd engines/unreal
+./setup.sh        # builds the library into the plugin. Do this before opening the project
+```
+
+For your own game, copy `Plugins/LegendaryMovement` into your project after running `setup.sh`. Add a `LegendaryMovementComponent`
+to any actor, in C++ or a Blueprint. The actor's location is the player's feet. Set `Forward`, `Right`, `View`, `bCrouch` and `bSprint`,
+and call `PressJump()` and friends. Put the camera at `SmoothFeet()` plus `EyeHeight()`. `OnMoved` reports slides, wall kicks,
+superglides and the rest. It replaces `CharacterMovementComponent`, so don't use both. It isn't networked.
+
+To check it against the recorded runs, build the project's editor target, then:
+
+```sh
+UnrealEditor-Cmd "$PWD/LegendaryDemo.uproject" -run=LegendaryReplay -nullrhi -unattended -stdout     # add -merged or -triangles
+```
+
 ## Writing one for another engine
 
 These are the things that went wrong here, so you can skip them:
 
 - **Shrink, then sweep.** Engines ignore or misreport what the box already touches. Sweep `hull.shrunk(GAP)`.
 - **Use the engine for *what* was hit and `Trace::from_contacts` for *where*.** Godot only narrows a sweep to 1/256 of its length.
-- **Ask for every surface at the stop, not just one.** In corners, one answer hides the wall you are about to hit.
+- **Ask for every surface at the stop, not just one.** In corners, one answer hides the wall you are about to hit. If your engine only
+  gives one, nudge the shrunk box 3 `GAP` along each axis it was moving on, and see what stops it.
 - **Don't trust normals at edges.** Engines report a diagonal there, which trips players on stairs. Check for a real face with a
   short ray, and use `Hull::edge_normal` if there is none. But if the reported direction doesn't oppose the move, the edge is only
   beside the player: leave it out, or a wall corner looks like a floor when you check for ground.
+- **Or let the library do those two.** `Trace::add_rough_contact` (`sm_trace_contact` in C) takes what the engine said, picks the right
+  side of an edge, cleans up the normal and settles ties between two walls.
 - **Create the player where it starts.** Climb limits are measured from its last footing, so one made at 0 and then moved
   can't climb properly until it lands.
 - **Clean up normals.** A tilt of 0.0001 on a straight wall is enough to stop a wall run.

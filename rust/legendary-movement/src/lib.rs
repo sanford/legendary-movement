@@ -105,17 +105,43 @@ impl Trace {
     /// Of several surfaces, given as `(point, normal)`, stop at whichever comes first. If two block equally, the one
     /// most squarely in the way wins, which keeps runs along bent walls smooth.
     pub fn from_contacts(from: Vec3, to: Vec3, hull: &Hull, contacts: impl IntoIterator<Item = (Vec3, Vec3)>) -> Self {
-        let motion = math::sub(to, from);
         let mut best = Self::miss(to);
-        let mut facing = 0.0;
-        for (point, normal) in contacts {
-            let t = Self::from_contact(from, to, hull, point, normal);
-            let f = math::dot(normal, motion);
-            if t.normal.is_some() && (best.normal.is_none() || t.fraction < best.fraction - 1e-9 || (t.fraction <= best.fraction + 1e-9 && f < facing)) {
-                (best, facing) = (t, f);
-            }
-        }
+        for (point, normal) in contacts { best.add_contact(from, to, hull, point, normal); }
         best
+    }
+
+    /// Take one more surface into account, for engines that report them one at a time. Start from [`Trace::miss`].
+    pub fn add_contact(&mut self, from: Vec3, to: Vec3, hull: &Hull, point: Vec3, normal: Vec3) {
+        let t = Self::from_contact(from, to, hull, point, normal);
+        if t.normal.is_none() { return; }
+        let motion = math::sub(to, from);
+        let first = self.normal.is_none_or(|n| {
+            t.fraction < self.fraction - 1e-9 || (t.fraction <= self.fraction + 1e-9 && math::dot(normal, motion) < math::dot(n, motion))
+        });
+        if first { *self = t; }
+    }
+
+    /// [`Trace::add_contact`] for what engines really report: slightly tilted normals, and at an edge, a direction that
+    /// lies between the two faces. `face` says whether the surface at `point` truly faces `normal`; a short ray tells you.
+    pub fn add_rough_contact(&mut self, from: Vec3, to: Vec3, hull: &Hull, point: Vec3, normal: Vec3, face: bool) {
+        let length = math::dot(normal, normal).sqrt();
+        if !(length > 1e-9 && length.is_finite()) { return; }
+        let mut n = normal.map(|v| v / length);
+        let motion = math::sub(to, from);
+        let far = math::dot(motion, motion).sqrt();
+        // An edge beside the player, such as a wall corner while checking for floor, isn't in the way: keep its normal.
+        if n.iter().any(|v| v.abs() > 0.99999) { n = n.map(f64::round); }
+        else if !face && math::dot(n, motion) < -0.001 * far { n = hull.edge_normal(from, to, point); }
+        let t = Self::from_contact(from, to, hull, point, n);
+        // In a corner both walls stop the player at once, and rounding must not decide which one counts.
+        match self.normal {
+            Some(old) if t.normal.is_some() && (t.fraction - self.fraction).abs() * far < 1e-3 => {
+                let (fraction, end) = if t.fraction < self.fraction { (t.fraction, t.end) } else { (self.fraction, self.end) };
+                let normal = if math::dot(n, motion) < math::dot(old, motion) { n } else { old };
+                *self = Self { fraction, end, normal: Some(normal), ..*self };
+            }
+            _ => self.add_contact(from, to, hull, point, n),
+        }
     }
 }
 

@@ -21,6 +21,13 @@ static void floor_trace(void *user, const SmVec3 *from, const SmVec3 *to, const 
     out->hit = 1;
 }
 
+/* The same floor, told to the library as something the box touched. */
+static void touch_trace(void *user, const SmVec3 *from, const SmVec3 *to, const SmVec3 *min, const SmVec3 *max, SmTrace *out) {
+    SmVec3 point = {0, 0, 0}, up = {0, 1, 0};
+    point.y = *(double *)user;
+    sm_trace_contact(from, to, min, max, point, up, 1, out);
+}
+
 int main(void) {
     double ground = 0, top = 0;
     int slid = 0, jumped = 0;
@@ -47,6 +54,16 @@ int main(void) {
         }
     }
     printf("top speed %.1f, ended at z %.1f doing %.1f\n", top, s.pos.z, s.speed);
+    SmPlayer *other = sm_player_new(start);
+    SmState t;
+    for (int i = 0; i < 60; i++) {
+        SmInput in = {0};
+        in.forward = 1;
+        sm_step(other, &in, params, touch_trace, &ground);
+    }
+    sm_player_state(other, &t);
+    sm_player_free(other);
+    if (!t.grounded || t.speed < 200) return 1;
     sm_player_free(player);
     sm_params_free(params);
     return !(slid && jumped && top > 395 && top < 401 && s.grounded && sm_params_count() > 90);

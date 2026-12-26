@@ -26,7 +26,8 @@ That gives you `liblegendary_movement.dylib`, `liblegendary_movement.so` or `leg
 whole interface is [`legendary_movement.h`](ffi/include/legendary_movement.h), and [`example.c`](ffi/include/example.c) is a working program.
 
 1. Create a player and parameters once: `sm_player_new`, `sm_params_new`.
-2. Write a trace callback that calls your engine's box sweep. Unity: `Physics.BoxCast`. Unreal: `SweepSingleByChannel`. Godot:
+2. Write a trace callback that calls your engine's box sweep, and pass what it touched to `sm_trace_contact`. Don't return the
+   engine's own answer: most say a box resting on the floor is stuck, and then nothing works. The header has the steps. Unity: `Physics.BoxCast`. Unreal: `SweepSingleByChannel`. Godot:
    `PhysicsServer3D.body_test_motion` or `PhysicsDirectSpaceState3D.cast_motion`.
 3. Call `sm_step` 60 times a second, then read `sm_player_state` and move your camera there.
 
@@ -40,6 +41,5 @@ Convert in the callback and when reading the state:
 
 Unity's `BoxCast` ignores anything the box already touches, so check `Physics.CheckBox` as well and set `start_solid`.
 
-Godot and Bevy are ready-made and tested: see [`engines`](../engines), which also lists what to watch out for in any engine. The
-C interface is tested, but the Unity and Unreal steps above haven't been tried in those engines. If you get one working, please
-send it back.
+Godot, Bevy and Unreal are ready-made and tested: see [`engines`](../engines), which also lists what to watch out for in any engine.
+The Unity steps above haven't been tried. If you get that working, please send it back.

@@ -1,0 +1,8 @@
+/Binaries/
+/Intermediate/
+/Saved/
+/DerivedDataCache/
+/Plugins/*/Binaries/
+/Plugins/*/Intermediate/
+/Plugins/LegendaryMovement/Source/LegendaryMovementLibrary/include/
+/Plugins/LegendaryMovement/Source/LegendaryMovementLibrary/lib/
