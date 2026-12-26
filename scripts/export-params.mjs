@@ -14,7 +14,7 @@ export const build = () => JSON.stringify({
   presets: Object.fromEntries(Object.keys(PRESETS).map((name) => [name, applyPreset(name)])),
 }, null, 2) + '\n';
 
-/** The same table as Rust source, so the crate can never drift from the JavaScript. */
+/** The same table as Rust source, so the numbers are only ever written once. */
 export function buildRust() {
   const snake = (k) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`), num = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
   const all = Object.entries(SPEC), text = (v) => JSON.stringify(v);

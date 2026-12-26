@@ -12,6 +12,12 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm test
+      - run: npm run test:port
+      - name: Build the web version again, and test that too
+        run: |
+          rustup update stable --no-self-update && rustup default stable && rustup target add wasm32-unknown-unknown
+          npm run wasm
+          npm test
   bevy:
     runs-on: ubuntu-latest
     steps:

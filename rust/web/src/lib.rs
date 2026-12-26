@@ -1,5 +1,6 @@
-//! The movement for a web page, as plain functions and one shared block of numbers. No generated glue: `src/movement-rust.js`
-//! is all there is on the other side. The world lives in here, so a step is a single call.
+#![cfg(target_arch = "wasm32")]
+//! The movement for a web page, as plain functions and one shared block of numbers. No generated glue: `src/movement.js`
+//! is all there is on the other side. Our own worlds live in here, so a step is a single call.
 use movement::{BrushWorld, ClimbZone, EventKind, Face, Hull, Input, Kind, Params, Player, Trace, Vec3, World, SPECS};
 use std::cell::UnsafeCell;
 
@@ -20,15 +21,37 @@ fn shared() -> &'static mut [f64; ROOM] {
     unsafe { &mut *SHARED.0.get() }
 }
 
-/// Solid things, and light ones, which stop a rope but not a body.
-pub struct Stage { solid: BrushWorld, light: BrushWorld }
+#[link(wasm_import_module = "page")]
+extern "C" {
+    /// A page's own collision. Fills in: fraction, whether there's a normal, the normal, whether it started inside something, and the end.
+    #[link_name = "trace"]
+    fn page_trace(id: u32, answer: *mut f64, x: f64, y: f64, z: f64, tx: f64, ty: f64, tz: f64, a: f64, b: f64, c: f64, d: f64, e: f64, f: f64);
+}
+
+/// What the player moves through.
+pub enum Stage {
+    /// Solid things, and light ones, which stop a rope but not a body.
+    Ours { solid: BrushWorld, light: BrushWorld },
+    /// The page's own, by number.
+    Outside(u32),
+}
 
 impl World for Stage {
     fn trace(&self, from: Vec3, to: Vec3, hull: &Hull) -> Trace {
-        let solid = self.solid.trace(from, to, hull);
-        if self.light.brushes.is_empty() || hull.max[1] > hull.min[1] { return solid; }
-        let light = self.light.trace(from, to, hull);
-        if light.fraction < solid.fraction { light } else { solid }
+        match self {
+            Stage::Ours { solid, light } => {
+                let hit = solid.trace(from, to, hull);
+                if light.brushes.is_empty() || hull.max[1] > hull.min[1] { return hit; }
+                let other = light.trace(from, to, hull);
+                if other.fraction < hit.fraction { other } else { hit }
+            }
+            Stage::Outside(id) => {
+                let (mut t, a, b) = ([0.0; 9], hull.min, hull.max);
+                // SAFETY: src/movement.js writes exactly these nine numbers.
+                unsafe { page_trace(*id, t.as_mut_ptr(), from[0], from[1], from[2], to[0], to[1], to[2], a[0], a[1], a[2], b[0], b[1], b[2]); }
+                Trace { fraction: t[0], normal: (t[1] != 0.0).then(|| vec3(&t[2..])), start_solid: t[5] != 0.0, end: vec3(&t[6..]) }
+            }
+        }
     }
 }
 
@@ -67,7 +90,7 @@ pub extern "C" fn lm_numbers(count: usize) -> *mut f64 { Box::into_raw(vec![0.0f
 #[no_mangle]
 pub unsafe extern "C" fn lm_world_new(numbers: *mut f64, count: usize) -> *mut Stage {
     let all = Box::from_raw(std::ptr::slice_from_raw_parts_mut(numbers, count));
-    let mut stage = Stage { solid: BrushWorld::default(), light: BrushWorld::default() };
+    let (mut solid, mut light) = (BrushWorld::default(), BrushWorld::default());
     let mut rest = &all[..];
     let mut take = |n: usize| { let (a, b) = rest.split_at(n); rest = b; a };
     let mut left = count;
@@ -80,14 +103,18 @@ pub unsafe extern "C" fn lm_world_new(numbers: *mut f64, count: usize) -> *mut S
             left -= 4 + points.len() * 3;
             Face { normal: vec3(f), points }
         }).collect();
-        let to = if head[0] != 0.0 { &mut stage.light } else { &mut stage.solid };
+        let to = if head[0] != 0.0 { &mut light } else { &mut solid };
         to.brushes.push(movement::Brush::new(faces, Kind::Prop));
     }
-    Box::into_raw(Box::new(stage))
+    Box::into_raw(Box::new(Stage::Ours { solid, light }))
 }
 
+/// A world the page looks after itself. It gets asked by this number.
+#[no_mangle]
+pub extern "C" fn lm_world_outside(id: u32) -> *mut Stage { Box::into_raw(Box::new(Stage::Outside(id))) }
+
 /// # Safety
-/// `world` must come from `lm_world_new`, and not be used again.
+/// `world` must come from `lm_world_new` or `lm_world_outside`, and not be used again.
 #[no_mangle]
 pub unsafe extern "C" fn lm_world_free(world: *mut Stage) { drop(Box::from_raw(world)); }
 

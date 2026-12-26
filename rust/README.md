@@ -4,6 +4,7 @@
 |---|---|
 | [`legendary-movement`](legendary-movement) | The library. No dependencies, no unsafe code. [Start here](legendary-movement/README.md) for Rust |
 | [`ffi`](ffi) | A C interface to it, for any engine that can load a library |
+| [`web`](web) | The library for web pages, used by [`src/movement.js`](../src/movement.js). `npm run wasm` builds it |
 | [`harness`](harness) | A native practice app for Windows, macOS and Linux, with live tuning |
 
 ```sh

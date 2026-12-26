@@ -16,7 +16,8 @@ some guesswork, and it will differ from the real thing.
 - **[Speed course](https://sanford.github.io/legendary-movement/):** a neon loop in thirteen sections, with medals, a ghost of your best lap, and a link to dare your friends
 - **[Practice world](https://sanford.github.io/legendary-movement/#practice):** eight stations for single moves, live tuning, and feedback on your timing
 - **Reference:** every move below, with its rules and values
-- **Code:** [`src/movement.js`](src/movement.js), one file of plain JavaScript with no engine and no dependencies
+- **Code:** [`movement.rs`](rust/legendary-movement/src/movement.rs), every rule in one file, with no engine and no dependencies
+- **For the web:** [`src/movement.js`](src/movement.js), the same code as a 40 KB download, or [plain JavaScript](engines/javascript)
 - **Godot, Bevy and Unreal:** [`engines/`](engines), ready to use and tested against each engine's own collision
 - **Rust:** [`rust/`](rust), a library with no dependencies, a C interface for other engines, and a native app for Windows, macOS and Linux
 - **Data:** [`params.json`](params.json), every value with its source, for any language
@@ -449,15 +450,15 @@ The same inputs always give the same result, which suits replays, ghosts, bots a
 
 | File | Job |
 |---|---|
-| `src/movement.js` | All the moves |
+| `rust/` | All the moves, as a Rust library. Also a C interface and a native app |
+| `src/movement.js`, `movement.wasm` | The Rust library, for web pages and Node |
 | `src/params.js` | Values, sources, presets |
-| `src/world.js` | Collision. Replace with your engine's sweep test |
+| `src/world.js` | Collision. Replace with any object that has the same `trace()` |
 | `src/course.js`, `path.js`, `race.js`, `records.js`, `challenge.js`, `aim.js`, `neon.js` | The speed course |
 | `src/level.js` | The practice world |
 | `src/input.js`, `hidpad.js`, `controls.js` | Keyboard, mouse and gamepads |
 | `src/main.js`, `render.js`, `rope.js`, `panel.js`, `audio.js` | The rest of the demo |
-| `rust/` | Rust library, C interface, native app |
-| `engines/` | Godot add-on, Bevy and Unreal plugins |
+| `engines/` | Godot add-on, Bevy and Unreal plugins, plain JavaScript port |
 | `conformance/` | Recorded runs for checking ports |
 | `test/` | Tests for every move, including bots that finish the gauntlet and the speed course |
 
@@ -472,8 +473,7 @@ let mut player = Player::new([-1900.0, 1.0, 1000.0]);
 player.step(&Input { forward: 1.0, ..Default::default() }, &params, &world);
 ```
 
-The Rust version gives the same results as this one, checked over more than 20,000 recorded ticks. For most engines you don't
-need a port at all:
+The web demo runs this same library. For most engines you don't need a port at all:
 
 | You use | Do this |
 |---|---|
@@ -482,7 +482,7 @@ need a port at all:
 | Rust: Fyrox, macroquad, your own | `cargo add legendary-movement --git https://github.com/sanford/legendary-movement`, then implement one method. [Guide](rust/legendary-movement/README.md) |
 | Unreal | Copy a ready-made plugin, tested on 5.9. [Guide](engines/README.md#unreal) |
 | Unity, C or C++ | Build the C library and pass it a callback to your engine's box sweep. [Guide](rust/README.md#from-c-c-c-or-gdextension) |
-| The web | Use the JavaScript directly |
+| The web | Copy `src/movement.js`, `movement.wasm`, `params.js` and `world.js`. No build step |
 | Anything else | Port it, using the steps below and [`conformance/`](conformance) |
 
 To try the native app: `cd rust && cargo run --release -p legendary-movement-harness`
@@ -512,8 +512,8 @@ Help wanted. These are guesses or missing:
 
 If this helped your game, please send something back: a measured value, a corrected number, a port, a move, or a note on what
 felt wrong. Small counts. For numbers, say how you measured them and tag them honestly. Run `npm test`, and
-`npm run params` if you changed a value. If you changed how something moves, change `rust/` to match, run
-`npm run conformance`, then `cargo test` in `rust/`.
+`npm run params` and `npm run wasm` if you changed a value. If you changed how something moves, run
+`npm run wasm` and `npm run conformance`, then `cargo test` in `rust/`.
 
 ## Thanks
 

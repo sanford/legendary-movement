@@ -43,7 +43,7 @@ export function exportLap() {
     return i;
   };
   const { events } = playCourse(world, drive, { onTick: (s) => states.push(s.pos.map(fine)) });
-  return { time: events.find((e) => e.type === 'lap').time, falls: events.filter((e) => e.type === 'fall').length, inputs, states };
+  return { time: fine(events.find((e) => e.type === 'lap').time), falls: events.filter((e) => e.type === 'fall').length, inputs, states };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

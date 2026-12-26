@@ -1,4 +1,4 @@
-//! Replays the runs recorded from the JavaScript version and checks that every one comes out the same.
+//! Replays the recorded runs and checks that every one comes out the same, here as in the browser that recorded them.
 use serde_json::Value;
 use legendary_movement::{practice, Brush, BrushWorld, Input, Kind, Params, Player, Vec3};
 

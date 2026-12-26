@@ -1,6 +1,6 @@
 [package]
 name = "legendary-movement-web"
-description = "Legendary Movement for the browser. src/movement-rust.js is the other half"
+description = "Legendary Movement for the browser. src/movement.js is the other half"
 publish = false
 version.workspace = true
 edition.workspace = true
@@ -12,5 +12,5 @@ crate-type = ["cdylib"]
 doc = false
 test = false
 
-[dependencies]
+[target.'cfg(target_arch = "wasm32")'.dependencies]
 movement = { package = "legendary-movement", path = "../legendary-movement" }

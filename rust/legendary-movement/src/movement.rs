@@ -1,4 +1,5 @@
-//! The movement itself. A line-by-line port of `src/movement.js`; `tests/conformance.rs` holds the two together.
+//! The movement itself: every rule, and the only place to change one. The web demo runs this too. After a change, `npm run wasm` and
+//! `npm run conformance` pass it on, and every port is checked against the runs that records.
 use crate::math::*;
 use crate::{Hull, Params, Trace, World, TICK};
 
@@ -118,7 +119,7 @@ pub enum EventKind {
 }
 
 impl EventKind {
-    /// Short name, the same one the JavaScript version uses.
+    /// Short name, the one used in `conformance/runs.json`.
     pub fn name(self) -> &'static str {
         use EventKind::*;
         match self {
@@ -373,7 +374,7 @@ impl Player {
         ok.then_some(WallAhead { normal: n, closeness: 1.0 - t.fraction })
     }
 
-    /// Everything a renderer might want, as plain numbers for `rust/web`. src/movement-rust.js reads them in this order.
+    /// Everything a renderer might want, as plain numbers for `rust/web`. src/movement.js reads them in this order.
     #[doc(hidden)]
     pub fn numbers(&self) -> [f64; 47] {
         const NOT_YET: f64 = f64::NAN;
@@ -1293,4 +1294,58 @@ fn real_face<W: World + ?Sized>(world: &W, p: &Params, n: Vec3, pos: Vec3) -> bo
 fn wall_at<W: World + ?Sized>(world: &W, p: &Params, pos: Vec3, n: Vec3, height: f64) -> bool {
     let from = add(pos, [0.0, height, 0.0]);
     world.trace(from, add_scaled(from, n, -(24.0 + p.wall_stick_dist)), &Hull::POINT).fraction < 1.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Brush, BrushWorld, Kind};
+
+    /// Hanging in the air with the hook just attached to a wall 1000 ahead.
+    fn hooked(params: &Params, vel: Vec3) -> (Player, BrushWorld) {
+        let world = BrushWorld::new(vec![Brush::block([0.0, 0.0, -1000.0], [400.0, 1000.0, 40.0], Kind::Wall)]);
+        let mut s = Player::new([0.0, 500.0, 0.0]);
+        s.vel = vel;
+        s.step(&Input { grapple_pressed: true, ..Default::default() }, params, &world);
+        while s.hooked().is_none() { s.step(&Input::default(), params, &world); }
+        (s, world)
+    }
+
+    #[test]
+    fn the_rope_pulls_when_stretched_hangs_slack_when_outrun_and_never_pushes() {
+        let gain = |stretch: f64, p: &Params| { // speed toward the hook gained in one tick
+            let (mut s, world) = hooked(p, ZERO);
+            let g = s.grapple.as_mut().unwrap();
+            g.rope = len(sub(g.point, add(s.pos, [0.0, PULL_HEIGHT, 0.0]))) - stretch;
+            s.vel = ZERO;
+            s.step(&Input::default(), p, &world);
+            -s.vel[2]
+        };
+        let p = Params::default();
+        assert!(gain(100.0, &p) > gain(50.0, &p) + 10.0, "more stretch, more pull");
+        assert!(gain(-100.0, &p).abs() < 1.0, "slack");
+        assert!((gain(5000.0, &p) - p.grapple_pull_accel / 60.0).abs() < 2.0, "a huge stretch is capped");
+        assert!(gain(-100.0, &Params { grapple_spring: 0.0, ..p.clone() }) > 0.0, "0 is the plain winch");
+        let (mut s, world) = hooked(&p, ZERO);
+        s.grapple.as_mut().unwrap().rope = 900.0;
+        s.vel = [0.0, 0.0, -1500.0];
+        for _ in 0..5 { s.step(&Input::default(), &p, &world); }
+        assert!(-s.vel[2] > 1490.0, "slack rope braked: {}", s.vel[2]);
+    }
+
+    #[test]
+    fn a_climb_you_brought_to_the_grapple_is_yours_to_keep() {
+        let rise = |keep: f64, entry_rise: f64| {
+            let p = Params { grapple_launch: keep, ..Params::default() };
+            let (mut s, world) = hooked(&p, [0.0, 0.0, -500.0]);
+            s.grapple.as_mut().unwrap().entry_rise = entry_rise;
+            s.vel = [0.0, 900.0, 700.0];
+            s.step(&Input { jump_pressed: true, ..Default::default() }, &p, &world);
+            let (from, mut top) = (s.pos[1], s.pos[1]);
+            for _ in 0..90 { s.step(&Input::default(), &p, &world); top = top.max(s.pos[1]); }
+            top - from
+        };
+        assert!((rise(0.0, 900.0) - rise(1.0, 0.0)).abs() < 1.0);
+        assert!(rise(1.0, 0.0) > rise(0.0, 0.0) * 1.3);
+    }
 }

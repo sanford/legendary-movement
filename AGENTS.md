@@ -4,7 +4,8 @@
 
 - Numbers: `params.json`. Each has a `src` tag: `game`, `recon` or `guess`. Tell your user when you rely on a `guess`.
 - Rules and timing for each move: `README.md`. Sources: `docs/research.md`.
-- Code: `src/movement.js`. Pure function, fixed 60 Hz, no DOM. Y is up, yaw 0 faces -Z, units are inches.
+- Code: `rust/legendary-movement/src/movement.rs`. Pure function, fixed 60 Hz. Y is up, yaw 0 faces -Z, units are inches.
+- Web: import `src/movement.js`. It runs the Rust from `src/movement.wasm`, so take both files. Plain JavaScript without wasm: `engines/javascript/`.
 - Godot, Bevy or Unreal: use `engines/`. Any other engine: read "Writing one for another engine" in `engines/README.md` first.
 - Rust, or an engine that can load a C library: use `rust/` instead of porting. Guides: `rust/README.md`, `rust/legendary-movement/README.md`.
 - Porting: read "Porting to another engine" in the README before you start, and replay `conformance/runs.json` from the start.
@@ -12,10 +13,11 @@
 
 ## Working in this repo
 
-- `npm test` must pass, and `cargo test` in `rust/`. After changing `src/params.js`, run `npm run params` and `npm run conformance`.
-- The JavaScript in `src/` is the original. Change `src/movement.js` and `rust/legendary-movement/src/movement.rs` together, then run `npm run conformance`.
-- `params.json`, `conformance/runs.json` and `rust/legendary-movement/src/params.rs` are generated. Don't edit them.
-- No runtime dependencies. Keep `src/movement.js` free of browser code, clocks and randomness.
+- `npm test` must pass, and `cargo test` in `rust/`. After changing `src/params.js`, run `npm run params`, `npm run wasm` and `npm run conformance`.
+- The rules live in `rust/legendary-movement/src/movement.rs`. After changing them, run `npm run wasm` and `npm run conformance`, then
+  make `engines/javascript/movement.js` match (`test/port.test.js` tells you when it does). `npm run wasm` needs `rustup target add wasm32-unknown-unknown`.
+- `params.json`, `conformance/runs.json`, `src/movement.wasm` and `rust/legendary-movement/src/params.rs` are generated. Don't edit them.
+- No runtime dependencies. Keep the movement free of engine code, clocks and randomness.
 - Never upgrade a `guess` to `recon` or `game` without a source in `docs/research.md`.
 - Don't paste in code from other projects unless its license allows it. Facts and numbers are fine; credit them.
 - New move: add its parameters, a test, a README section, a clip in `scripts/clips.html`, and a spot in the practice world.

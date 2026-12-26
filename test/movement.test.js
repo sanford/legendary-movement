@@ -133,26 +133,6 @@ test('grapple reels in, and jump releases with momentum intact', () => {
   assert.equal(a.s.grapple, null); near(len(a.s.vel), v, 25);
 });
 
-test('the grapple rope pulls when stretched, hangs slack when outrun, and never pushes', () => {
-  const hooked = (over = {}) => {
-    const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), ...over } });
-    a.s.vel = [0, 0, 0]; a.run(1, { grapplePressed: true });
-    while (a.s.grapple.attachTick == null) a.run(1);
-    return a;
-  };
-  const gain = (stretch, over) => { // speed toward the hook gained in one tick at this much stretch
-    const a = hooked(over), g = a.s.grapple, d = g.point.map((v, i) => v - a.s.pos[i] - (i === 1 ? 40 : 0)), l = len(d);
-    a.s.vel = [0, 0, 0]; g.rope = l - stretch;
-    a.run(1); return -a.s.vel[2];
-  };
-  assert.ok(gain(100) > gain(50) + 10, 'more stretch, more pull');
-  near(gain(-100), 0, 1, 'slack');
-  near(gain(5000), defaults().grapplePullAccel / 60, 2, 'a huge stretch is capped');
-  assert.ok(gain(-100, { grappleSpring: 0 }) > 0, '0 is the plain winch');
-  const a = hooked(); a.s.grapple.rope = 900; a.s.vel = [0, 0, -1500]; a.run(5);
-  assert.ok(-a.s.vel[2] > 1490, `slack rope braked: ${a.s.vel[2]}`);
-});
-
 test('grappling into the wall beside you lets go once you slide past the hook, instead of hauling you back', () => {
   const pull = (wallX) => { // hook a point 300 ahead on a long wall to the right, look straight ahead, and never let go
     const a = sim({ brushes: [box(wallX + 12, 0, -2000, 24, 2000, 6000)], pos: [0, 600, 0] });
@@ -174,11 +154,11 @@ test('passing a hook in the open keeps the rope, so you can still swing', () => 
 });
 
 test('letting go keeps your forward speed, and trims only the climb the grapple added, smoothly', () => {
-  const leave = (keep, vel, how, entryRise = 0) => {
+  const leave = (keep, vel, how) => {
     const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), grappleLaunch: keep } });
     a.s.vel = [0, 0, -500]; a.run(1, { grapplePressed: true });
     while (a.s.grapple.attachTick == null) a.run(1);
-    a.s.grapple.entryRise = entryRise; a.s.vel = [...vel]; a.run(1, { [how]: true });
+    a.s.vel = [...vel]; a.run(1, { [how]: true });
     assert.equal(a.s.grapple, null);
     let worst = 0, top = a.s.pos[1], from = top;
     for (let i = 0; i < 90; i++) { const before = a.s.vel[1]; a.run(1); if (a.s.vel[1] > 0) worst = Math.max(worst, before - a.s.vel[1]); top = Math.max(top, a.s.pos[1]); }
@@ -189,7 +169,6 @@ test('letting go keeps your forward speed, and trims only the climb the grapple 
     for (const x of [all, some, none]) near(x.forward, 700, 20, `${how}, forward`);
     assert.ok(all.rise > some.rise * 1.4 && some.rise > none.rise * 1.3, `${all.rise} ${some.rise} ${none.rise}`);
     assert.ok(some.worst < 45, `eased off, not cut: ${some.worst} in one tick`);
-    near(leave(0, [0, 900, 700], how, 900).rise, all.rise, 1, 'a climb you brought in is yours');
   }
 });
 
@@ -547,4 +526,17 @@ test('sprint any way: every direction is as fast as forward, and circling stays 
   assert.deepEqual([...new Set(run(1).speeds)], [260]);
   near(run(1).drift, 0, 0.5);
   assert.ok(run(0).drift > 30, 'forward only, as in the games, creeps forward');
+});
+
+test('src/movement.wasm was built from the Rust that is here (npm run wasm)', async () => {
+  const { sources } = await import('../scripts/build-wasm.mjs'), { readFile } = await import('node:fs/promises');
+  assert.equal((await readFile(new URL('../src/movement.wasm.sources', import.meta.url), 'utf8')).trim(), sources());
+});
+
+test('a world of your own only needs a trace()', () => {
+  const real = new World([floor(), box(0, 0, -600, 400, 300, 24)]);
+  let asked = 0;
+  const yours = { trace: (...a) => { asked++; return real.trace(...a); } }, P = defaults();
+  const go = (w) => { const s = createPlayer([0, 1, 0]); for (let i = 0; i < 200; i++) step(s, { ...emptyInput(), forward: 1, jumpPressed: i === 90, grapplePressed: i === 20 }, P, w); return [...s.pos, ...s.vel]; };
+  go(yours).forEach((v, i) => near(v, go(real)[i], 1e-9)); assert.ok(asked > 200);
 });

@@ -164,10 +164,7 @@
   <p class="legal">An independent fan project inspired by Titanfall® and Apex Legends™. It is our own interpretation, not an exact recreation, and is not affiliated with, sponsored by or endorsed by Electronic Arts or Respawn Entertainment. Titanfall and Apex Legends are trademarks or registered trademarks of Electronic Arts Inc. and/or its affiliates.</p>
 </main>
 <aside id="panel" aria-label="Movement values"></aside>
-<script>
-// A trial: ?rust runs the movement on the Rust version. Everything else is the same.
-if (new URLSearchParams(location.search).has('rust')) document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: '{"imports":{"./src/movement.js":"./src/movement-rust.js"}}' }));
-</script>
+<link rel="preload" href="src/movement.wasm" as="fetch" crossorigin>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
