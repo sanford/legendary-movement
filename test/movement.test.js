@@ -217,6 +217,18 @@ test('the thin end of a wall is not something to climb or run on, but its sides 
   for (const side of [-1, 1]) { b.s.pos = [side * 60, 100, -200]; b.s.vel = [-side * 150, 100, -260]; b.s.wall = null; b.s.lastWall = null; b.s.grounded = false; b.run(20, { forward: 1 }); assert.ok(b.s.wall, `side ${side}`); }
 });
 
+test('running off the end of a wall lets go, whichever way the wall points, instead of wrapping round it', () => {
+  for (const width of [24, 200]) for (let deg = 0; deg < 360; deg += 5) for (const side of [-1, 1]) {
+    const yaw = deg * Math.PI / 180, out = [Math.cos(yaw) * side, 0, -Math.sin(yaw) * side], along = [-Math.sin(yaw), 0, -Math.cos(yaw)];
+    const a = sim({ brushes: [floor(), box(0, 0, 0, width, 900, 600, 'wall', yaw)] });
+    a.s.pos = add(add([0, 300, 0], out, width / 2 + 30), along, -100);
+    a.s.vel = add(add([0, 100, 0], along, 300), out, -150); a.s.grounded = false;
+    let turned = 0;
+    a.run(100, (s) => { turned += Math.abs(s.wallTurn); return { forward: 1, yaw }; });
+    assert.ok(a.last('wall') && a.last('wall end')?.reason === 'ran out' && turned === 0, `${width} wide at ${deg} degrees, side ${side}: turned ${turned.toFixed(2)}`);
+  }
+});
+
 test('mantles a chest-high ledge', () => {
   const a = sim({ brushes: [floor(), box(0, 0, -400, 400, 110, 400)] });
   a.run(120, (s, i) => ({ forward: 1, jumpPressed: i === 30 }));

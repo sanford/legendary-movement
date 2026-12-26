@@ -43,3 +43,26 @@ fn launch_and_move_to_end_a_mantle() {
     player.step(&Input::default(), &params, &world);
     assert!(player.state() == State::Mantle && (player.pos[0] - 3.0).abs() < 0.01, "a nudge carries the mantle along");
 }
+
+#[test]
+fn running_off_the_end_of_a_wall_lets_go_whichever_way_it_points() {
+    let params = Params::default();
+    for width in [24.0, 200.0] { for deg in (0..360).step_by(5) { for side in [-1.0, 1.0] {
+        let yaw = f64::from(deg).to_radians();
+        let (out, along) = ([yaw.cos() * side, -yaw.sin() * side], [-yaw.sin(), -yaw.cos()]);
+        let world = BrushWorld::new(vec![
+            Brush::block([0.0, -64.0, 0.0], [9000.0, 64.0, 9000.0], Kind::Floor),
+            Brush::turned_block([0.0; 3], [width, 900.0, 600.0], yaw, Kind::Wall),
+        ]);
+        let away = width / 2.0 + 30.0;
+        let mut player = Player::new([out[0] * away - along[0] * 100.0, 300.0, out[1] * away - along[1] * 100.0]);
+        player.vel = [along[0] * 300.0 - out[0] * 150.0, 100.0, along[1] * 300.0 - out[1] * 150.0];
+        let (mut turned, mut ran) = (0.0, false);
+        for _ in 0..100 {
+            player.step(&Input { forward: 1.0, yaw, ..Default::default() }, &params, &world);
+            turned += player.wall_turn.abs();
+            ran |= player.state() == State::WallRun;
+        }
+        assert!(ran && turned == 0.0 && player.state() != State::WallRun, "{width} wide at {deg} degrees, side {side}: turned {turned:.2}");
+    } } }
+}

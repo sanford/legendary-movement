@@ -834,7 +834,7 @@ impl Player {
             if hit[1] >= GROUND_NORMAL { s.wall = None; }
             let Some(w) = s.wall else { return Hit::Slide }; // the floor can end the run and a corner follow in the same tick
             let bend = dot(hit, w.normal);
-            if hit[1].abs() >= WALL_NORMAL || bend <= 0.5 || bend >= 0.9999 { return Hit::Slide; }
+            if hit[1].abs() >= WALL_NORMAL || bend <= 0.5 || bend >= 0.9999 || !real_face(c.world, p, hit, s.pos) { return Hit::Slide; }
             s.turn_onto(hit, Some(w.normal)); // inside curve
             Hit::Turned
         });
@@ -846,8 +846,10 @@ impl Player {
             Some(m) => {
                 // Just past an inside bend the panel you left is still in reach. Turning back onto it would stall you there.
                 if wall.from.is_some_and(|f| dot(m, f) > 0.9999) { return; }
+                let bends = dot(m, wall.normal) < 0.9999;
+                if bends && !real_face(c.world, p, m, t.end) { return; } // a corner, not more curve: carry straight on, and off the end if this is it
                 self.pos = t.end;
-                if dot(m, wall.normal) < 0.9999 { self.turn_onto(m, None); }
+                if bends { self.turn_onto(m, None); }
             }
             None => self.leave_wall("ran out", 0.0, coyote),
         }
@@ -1240,6 +1242,15 @@ fn clip(v: Vec3, n: Vec3) -> Vec3 { add_scaled(v, n, -dot(v, n).min(0.0)) }
 /// Is this face wide enough to run or climb, rather than the thin end of a wall? Looks both ways at knee height.
 fn wide_enough<W: World + ?Sized>(world: &W, p: &Params, n: Vec3, pos: Vec3) -> bool {
     (-4..=4).filter(|&i| wall_at(world, p, add_scaled(pos, [-n[2], 0.0, n[0]], i as f64 * 12.0), n, 24.0)).count() > 3
+}
+
+/// Does the wall really have a face pointing this way? Your box can also touch a corner at an angle that no face has.
+/// Only looks close by, or it finds the panel you left.
+fn real_face<W: World + ?Sized>(world: &W, p: &Params, n: Vec3, pos: Vec3) -> bool {
+    (-2..=2).any(|i| {
+        let from = add(add_scaled(pos, [-n[2], 0.0, n[0]], i as f64 * 12.0), [0.0, 24.0, 0.0]);
+        world.trace(from, add_scaled(from, n, -(24.0 + p.wall_stick_dist)), &Hull::POINT).normal.is_some_and(|hit| dot(hit, n) > 0.999)
+    })
 }
 
 /// Is there still wall at this height above the feet?

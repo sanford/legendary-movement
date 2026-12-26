@@ -427,6 +427,16 @@ function wideEnough({ world, P }, n, pos) {
   return wide > 3;
 }
 
+/** Does the wall really have a face pointing this way? Your box can also touch a corner at an angle that no face has.
+ * Only looks close by, or it finds the panel you left. */
+function realFace({ world, P }, n, pos) {
+  for (let i = -2; i <= 2; i++) {
+    const from = add(add(pos, [-n[2], 0, n[0]], i * 12), [0, 24, 0]), hit = world.trace(from, add(from, n, -(24 + P.wallStickDist))).normal;
+    if (hit && dot(hit, n) > 0.999) return true;
+  }
+  return false;
+}
+
 function canWallRun(ctx, n, pos) {
   const { s, P } = ctx;
   if (!P.wallRun || Math.abs(n[1]) > WALL_NORMAL || !wallAt(ctx, pos, n, 24)) return false;
@@ -515,7 +525,7 @@ function wallMove(ctx) {
   slideMove(ctx, (hit) => {
     if (hit[1] >= GROUND_NORMAL) s.wall = null;
     if (!s.wall) return false; // the floor can end the run and a corner follow in the same tick
-    if (Math.abs(hit[1]) < WALL_NORMAL && dot(hit, s.wall.normal) > 0.5 && dot(hit, s.wall.normal) < 0.9999) { // inside curve
+    if (Math.abs(hit[1]) < WALL_NORMAL && dot(hit, s.wall.normal) > 0.5 && dot(hit, s.wall.normal) < 0.9999 && realFace(ctx, hit, s.pos)) { // inside curve
       const from = s.wall.normal;
       turnOnto(s, hit);
       s.wall.from = from;
@@ -530,8 +540,10 @@ function wallMove(ctx) {
   if (t.normal && Math.abs(t.normal[1]) < WALL_NORMAL && dot(t.normal, s.wall.normal) > 0.5) {
     // Just past an inside bend the panel you left is still in reach. Turning back onto it would stall you there.
     if (s.wall.from && dot(t.normal, s.wall.from) > 0.9999) return;
+    const bends = dot(t.normal, s.wall.normal) < 0.9999;
+    if (bends && !realFace(ctx, t.normal, t.end)) return; // a corner, not more curve: carry straight on, and off the end if this is it
     s.pos = t.end;
-    if (dot(t.normal, s.wall.normal) < 0.9999) { turnOnto(s, t.normal); s.wall.from = null; }
+    if (bends) { turnOnto(s, t.normal); s.wall.from = null; }
   } else leaveWall(ctx, 'ran out', 0);
 }
 
