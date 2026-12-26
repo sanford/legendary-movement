@@ -226,6 +226,8 @@ usually with forward on the mouse wheel, to turn far more sharply. Analog sticks
 - You can only grab the **same** wall again lower than last time. Otherwise any wall is an infinite ladder.
 - Turn velocity with a curved wall instead of clipping it, or bends eat your speed.
 - Turn the view with it too (`wallTurn`), or the wall bends into view and "forward" stops meaning forward. Ours can be switched off.
+- If the curve is built from flat panels, the wall bends in steps, and turning the view in steps looks choppy. Spread each step
+  over a bit more than the time the last panel took (`src/follow.js`).
 - Either side of a wall works, outside bends included. Ignore faces under about 40 wide: catching on the thin end of a wall when you
   meant to go round it feels like a bug (guess). Start walls beside a platform, not past its edge, so players can pick a side.
 - Hold forward and you keep running until you look within 15° of straight at the wall, where forward means up (guess). The

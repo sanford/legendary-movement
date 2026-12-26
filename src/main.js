@@ -12,6 +12,7 @@ import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall
 import { Input, PADS } from './input.js';
 import { HidPads } from './hidpad.js';
 import { FLARE, boostMesh } from './boost.js';
+import { WallFollow } from './follow.js';
 import { GrappleAssist, targetAim } from './aim.js';
 import { Renderer } from './render.js';
 import { Sound } from './audio.js';
@@ -37,7 +38,8 @@ let trail = [], showTrail = true, peak = 0;
 let flare = null; // the last Mantle Boost's light: { tick, vel, path }
 const history = []; // { speed, mark } per tick, for the graph
 const HISTORY = 480;
-const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0, turn: 0 };
+const cam = { eye: 60, tilt: 0, tiltNormal: [1, 0, 0], step: 0, fov: 1, dip: 0, stride: 0, bob: 0 };
+const follow = new WallFollow();
 let rope = null; // the grapple as drawn, which outlives the real one while it whips back
 const run = { startTick: null, best: null };
 
@@ -46,7 +48,7 @@ function place(st) {
   player = createPlayer(st.pos);
   prev = [...player.pos];
   input.clearTaps(); input.yaw = st.yaw; input.pitch = 0;
-  Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0, turn: 0 });
+  Object.assign(cam, { eye: 60, tilt: 0, step: 0, fov: 1, dip: 0 }); follow.reset();
   trail = []; rope = flare = null;
 }
 
@@ -276,7 +278,7 @@ function simulate() {
   const mantling = !!player.mantle;
   step(player, now, P, world);
   if (player.stepOffset) cam.step -= player.stepOffset;
-  cam.turn += player.wallTurn * P.wallFollow;
+  follow.bend(player.wallTurn * P.wallFollow);
   let mark = null;
   for (const e of player.events) mark = report(e, mantling) ?? mark;
   if (player.events.some((e) => e.type === 'mantle boost')) flare = { tick: player.tick, vel: [...player.vel], path: [] };
@@ -326,9 +328,7 @@ function render(alpha, dt) {
   const ease = (rate) => 1 - Math.exp(-rate * dt);
   cam.eye += (eyeHeight(player) - cam.eye) * ease(16);
   cam.step *= 1 - ease(14);
-  // Curved walls are made of flat pieces: spread each piece's turn over a few frames.
-  const turn = cam.turn * ease(12);
-  input.yaw += turn; cam.turn -= turn;
+  input.yaw += follow.step(dt);
   cam.dip *= 1 - ease(9);
   // Footsteps drive both the bob and the step sound: one stride per 95 hu.
   const pace = input.active && player.grounded && !player.sliding ? len2(player.vel) : 0;

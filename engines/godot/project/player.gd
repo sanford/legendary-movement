@@ -6,6 +6,7 @@ const KEYS := { "forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, 
 @export var mouse_sensitivity := 0.002
 var camera := Camera3D.new()
 var eye := 1.5
+var bend := { "left": 0.0, "time": 0.0, "since": 0.2, "held": 0.0 } # how far the view still has to turn with a curved wall
 var feet := [Vector3.ZERO, Vector3.ZERO] # the last two positions, to draw smoothly at any frame rate
 
 func _ready() -> void:
@@ -38,10 +39,25 @@ func _physics_process(_delta: float) -> void:
 	for action in ["forward", "back", "left", "right"]:
 		if Input.is_action_just_pressed(action): press_move_key()
 	tick()
-	yaw += wall_turn() # follow curved walls
+	if wall_turn() != 0.0: # follow curved walls
+		bend.left += wall_turn()
+		bend.time = minf(bend.since, 0.2) * 1.3
+		bend.since = 0.0
 	feet = [feet[1], global_position]
 
 func _process(delta: float) -> void:
 	eye = lerpf(eye, eye_height(), 1.0 - exp(-14.0 * delta))
+	yaw += follow_wall(delta)
 	camera.position = feet[0].lerp(feet[1], Engine.get_physics_interpolation_fraction()) + Vector3.UP * eye
 	camera.rotation = Vector3(pitch, yaw, 0)
+
+# A curved wall made of flat panels bends in steps. Spread each one over a bit more than the last panel took, so the view turns evenly.
+func follow_wall(delta: float) -> float:
+	bend.since += delta
+	var out: float = bend.left * delta / bend.time if bend.time > delta else bend.left
+	bend.left -= out
+	bend.time -= delta
+	bend.held += out
+	var turn: float = bend.held * (1.0 - exp(-20.0 * delta))
+	bend.held -= turn
+	return turn

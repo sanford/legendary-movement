@@ -14,6 +14,36 @@ pub struct Sample { pub speed: f64, pub mark: Option<EventKind> }
 
 struct Camera { eye: f64, tilt: f64, tilt_normal: Vec3, step: f64, fov: f64, dip: f64, stride: f64, bob: f64 }
 
+/// Turns the view with a curved wall. The wall bends in steps, one per flat panel, so each step is spread over the time the
+/// last panel took, and a bit more in case the next joint comes late. The same as `src/follow.js`.
+struct WallFollow { left: f64, time: f64, since: f64, held: f64 }
+
+impl WallFollow {
+    const LONGEST: f64 = 0.2; // s to spread one step over, at most
+    const SPARE: f64 = 1.3;   // how much longer than the last panel to take
+    const EASE: f64 = 20.0;   // 1/s, rounds off what's left
+
+    fn new() -> Self { Self { left: 0.0, time: 0.0, since: Self::LONGEST, held: 0.0 } }
+
+    fn bend(&mut self, turn: f64) {
+        if turn == 0.0 { return; }
+        self.left += turn;
+        self.time = self.since.min(Self::LONGEST) * Self::SPARE;
+        self.since = 0.0;
+    }
+
+    fn step(&mut self, dt: f64) -> f64 {
+        self.since += dt;
+        let out = if self.time > dt { self.left * dt / self.time } else { self.left };
+        self.left -= out;
+        self.time -= dt;
+        self.held += out;
+        let turn = self.held * (1.0 - (-Self::EASE * dt).exp());
+        self.held -= turn;
+        turn
+    }
+}
+
 enum Course { Waiting, Running(i64), Done(f64) }
 
 pub struct Sim {
@@ -29,6 +59,7 @@ pub struct Sim {
     previous: Vec3,
     leftover: f64,
     camera: Camera,
+    follow: WallFollow,
     course: Course,
     best: Option<f64>,
 }
@@ -40,7 +71,7 @@ impl Sim {
             peak: 0.0, history: VecDeque::new(), feed: VecDeque::new(), show_trail: true, trail: VecDeque::new(),
             previous: STATIONS[0].pos, leftover: 0.0,
             camera: Camera { eye: 60.0, tilt: 0.0, tilt_normal: [1.0, 0.0, 0.0], step: 0.0, fov: 1.0, dip: 0.0, stride: 0.0, bob: 0.0 },
-            course: Course::Waiting, best: None,
+            follow: WallFollow::new(), course: Course::Waiting, best: None,
         }
     }
 
@@ -55,6 +86,7 @@ impl Sim {
         self.peak = 0.0;
         self.leftover = 0.0;
         self.course = Course::Waiting;
+        self.follow = WallFollow::new();
         self.camera = Camera { stride: 0.0, bob: 0.0, eye: 60.0, tilt: 0.0, step: 0.0, fov: 1.0, dip: 0.0, ..self.camera };
     }
 
@@ -65,9 +97,10 @@ impl Sim {
             self.leftover -= TICK;
             let i = input(&self.player);
             self.tick(&i);
-            *turn += self.player.wall_turn * self.params.wall_follow; // the view follows curved walls
+            self.follow.bend(self.player.wall_turn * self.params.wall_follow); // the view follows curved walls
             if self.player.pos[1] < practice::KILL_Y { return true; }
         }
+        *turn += self.follow.step(dt);
         false
     }
 
@@ -218,6 +251,20 @@ mod tests {
             assert!((sim.player.tick - 120).abs() <= 1, "{fps} fps gave {} ticks", sim.player.tick);
             assert!((sim.player.speed() - 260.0).abs() < 1.0);
         }
+    }
+
+    #[test]
+    fn view_turns_evenly_and_all_the_way_round_a_bend() {
+        let mut follow = WallFollow::new();
+        let (mut total, mut slowest, mut fastest) = (0.0, f64::MAX, 0.0_f64);
+        for i in 0..240 {
+            if i < 180 && i % 11 == 0 { follow.bend(5.0); }
+            let turn = follow.step(TICK);
+            total += turn;
+            if (60..180).contains(&i) { (slowest, fastest) = (slowest.min(turn), fastest.max(turn)); }
+        }
+        assert!((total - 85.0).abs() < 0.1, "turned {total}");
+        assert!(fastest < slowest * 1.5, "{slowest} to {fastest} a tick");
     }
 
     #[test]
