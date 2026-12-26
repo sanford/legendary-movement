@@ -177,7 +177,6 @@ export function buildCourse() {
       { type: 'launch', at: [E, NET, 3680], yaw: 0, half: [320, 110], speed: 480, up: 800 },
       { type: 'boost', at: [E, SKY, 2460], yaw: 0, half: [70, 110], speed: 620 },
       ...[[PART.lugeLeft, 0.4], [PART.lugeRight, 0], [PART.lugeRight, 0.35], [PART.lugeRight, 0.75]].map(([part, t]) => ({ type: 'boost', ...down(part, t), half: [150, 90], speed: 760 })),
-      { type: 'boost', at: [A, 0, 820], yaw: 0, half: [175, 110], speed: 700 },
     ],
     version: COURSE_VERSION,
     start: { pos: [A, 1, 1010], yaw: 0 },
