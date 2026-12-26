@@ -20,8 +20,9 @@ const NET = SKY - 350;     // the ledge under the twin hooks, for anyone who mis
 const HOOD = 300;          // how far a gate's sloped hood reaches out
 const RAD = Math.PI / 180;
 
-/** One set of rules for everyone, so times mean something. There is nothing to shoot yet, so you sprint whichever way you go. */
-export const COURSE_RULES = Object.freeze({ ...applyPreset('Forgiving'), sprintAnyWay: 1 });
+/** One set of rules for everyone, so times mean something. There is nothing to shoot yet, so you sprint whichever way you go.
+ * Walls hold you longer than usual: at 2.5 seconds, the long bends threw you off just before the end. */
+export const COURSE_RULES = Object.freeze({ ...applyPreset('Forgiving'), sprintAnyWay: 1, wallTime: 3.5, wallSlipStart: 3.1 });
 
 export const COURSE_VERSION = 4; // raise it whenever a change to the layout makes old times unfair
 

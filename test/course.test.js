@@ -318,6 +318,30 @@ test('running over the join between a straight wall and its bend never costs spe
   }
 });
 
+test('a curved wall carries you to its end, and never swings the view', async () => {
+  const { along } = await import('../src/path.js'), world = buildCourse(), RAD = Math.PI / 180;
+  let seed = 1;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  // Where each wall starts on its bend, which side of the line it's on, and its bottom
+  for (const [part, from, side, bottom] of [[PART.bend, 0, 150, -550], [PART.bend, 101, 150, -550], [PART.sLeft, 0, -150, -210], [PART.sRight, 8, 150, -210], [PART.sky, 0, 150, 930], [PART.sky, 62, 150, 930], [PART.sky, 126, 150, 930]]) {
+    let ran = 0;
+    for (let i = 0; i < 160; i++) {
+      const s0 = Math.sign(side), [x, z, yaw] = along(PATH, part, (from + 2 + random() * 12) * RAD * PATH.segs[part].r, side - s0 * (32 + random() * 40));
+      const s = createPlayer([x, bottom + 170 + random() * 330, z]), speed = 240 + random() * 260, toward = yaw + s0 * (5 + random() * 25) * RAD;
+      Object.assign(s, { vel: [-Math.sin(toward) * speed, 150, -Math.cos(toward) * speed], grounded: false });
+      let view = yaw + s0 * (random() - 0.4) * 30 * RAD;
+      for (let t = 0; t < 420 && !s.grounded; t++) {
+        step(s, { ...emptyInput(), forward: 1, yaw: view }, COURSE_RULES, world);
+        view += s.wallTurn;
+        assert.ok(Math.abs(s.wallTurn) < 6 * RAD, `turned ${(s.wallTurn / RAD).toFixed(1)} degrees at once`);
+        const end = s.events.find((e) => e.type === 'wall end');
+        if (end) { assert.equal(end.reason, 'ran out'); ran++; break; }
+      }
+    }
+    assert.ok(ran > 100, `only ${ran} ran it`);
+  }
+});
+
 test('the course files for Unreal are up to date', async () => {
   const { readFileSync } = await import('node:fs'), { exportCourse, exportLap } = await import('../scripts/export-course.mjs');
   const read = (f) => JSON.parse(readFileSync(new URL(`../engines/unreal/${f}`, import.meta.url)));

@@ -1256,11 +1256,14 @@ fn wide_enough<W: World + ?Sized>(world: &W, p: &Params, n: Vec3, pos: Vec3) -> 
 }
 
 /// Does the wall really have a face pointing this way? Your box can also touch a corner at an angle that no face has.
-/// Only looks close by, or it finds the panel you left.
+/// Only looks close by, or it finds the panel you left. One look can graze a corner, so it takes two. The second row is for
+/// running along the top edge, where knee height is over the wall.
 fn real_face<W: World + ?Sized>(world: &W, p: &Params, n: Vec3, pos: Vec3) -> bool {
-    (-2..=2).any(|i| {
-        let from = add(add_scaled(pos, [-n[2], 0.0, n[0]], i as f64 * 12.0), [0.0, 24.0, 0.0]);
-        world.trace(from, add_scaled(from, n, -(24.0 + p.wall_stick_dist)), &Hull::POINT).normal.is_some_and(|hit| dot(hit, n) > 0.999)
+    [24.0, 2.0].into_iter().any(|h| {
+        (-4..=4).filter(|&i| {
+            let from = add(add_scaled(pos, [-n[2], 0.0, n[0]], i as f64 * 6.0), [0.0, h, 0.0]);
+            world.trace(from, add_scaled(from, n, -(24.0 + p.wall_stick_dist)), &Hull::POINT).normal.is_some_and(|hit| dot(hit, n) > 0.999)
+        }).nth(1).is_some()
     })
 }
 

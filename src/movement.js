@@ -434,11 +434,12 @@ function wideEnough({ world, P }, n, pos) {
 }
 
 /** Does the wall really have a face pointing this way? Your box can also touch a corner at an angle that no face has.
- * Only looks close by, or it finds the panel you left. */
+ * Only looks close by, or it finds the panel you left. One look can graze a corner, so it takes two. The second row is for
+ * running along the top edge, where knee height is over the wall. */
 function realFace({ world, P }, n, pos) {
-  for (let i = -2; i <= 2; i++) {
-    const from = add(add(pos, [-n[2], 0, n[0]], i * 12), [0, 24, 0]), hit = world.trace(from, add(from, n, -(24 + P.wallStickDist))).normal;
-    if (hit && dot(hit, n) > 0.999) return true;
+  for (const h of [24, 2]) for (let i = -4, seen = 0; i <= 4; i++) {
+    const from = add(add(pos, [-n[2], 0, n[0]], i * 6), [0, h, 0]), hit = world.trace(from, add(from, n, -(24 + P.wallStickDist))).normal;
+    if (hit && dot(hit, n) > 0.999 && ++seen > 1) return true;
   }
   return false;
 }
