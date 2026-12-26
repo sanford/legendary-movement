@@ -1,4 +1,4 @@
-// Things drawn in light on the speed course: signs, the timer panel, pads, rings and the ghost.
+// Things drawn in light on the speed course: signs, the timer panel, pads and rings.
 // Pure geometry: each adds triangles to a flat [x, y, z, r, g, b, ...] list. None of it can be touched.
 import { add, cross, norm, sub } from './world.js';
 
@@ -67,11 +67,4 @@ export function pads(out, list, time) {
     }
     for (const x of [-w - 8, w + 8]) quad(out, p(x - 3, -l), p(x + 3, -l), p(x + 3, l), p(x - 3, l), tint);
   }
-}
-
-/** Your best lap, running ahead of you: a slim figure made of light. */
-export function ghost(out, at, yaw, color = [0.55, 0.4, 1]) {
-  const f = [-Math.sin(yaw), 0, -Math.cos(yaw)], r = [Math.cos(yaw), 0, -Math.sin(yaw)], p = (x, y, z) => add(add(add(at, r, x), UP, y), f, z);
-  const top = p(0, 72, 0), foot = p(0, 0, 0), belt = [p(-13, 44, 0), p(0, 44, 9), p(13, 44, 0), p(0, 44, -9)];
-  belt.forEach((a, i) => { const b = belt[(i + 1) % 4], c = color.map((v) => v * (i % 2 ? 0.55 : 0.85)); out.push(...top, ...c, ...a, ...c, ...b, ...c, ...foot, ...c, ...b, ...c, ...a, ...c); });
 }

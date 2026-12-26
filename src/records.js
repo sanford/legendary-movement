@@ -11,7 +11,9 @@ export const nextMedal = (best) => [...MEDALS].reverse().find(([, limit]) => bes
 
 const number = (v) => typeof v === 'number' && Number.isFinite(v);
 const goodLap = (l) => l && number(l.time) && l.time > 0 && number(l.falls) && number(l.when) && Array.isArray(l.splits) && l.splits.every(number);
-const goodGhost = (g) => g && number(g.first) && Array.isArray(g.at) && g.at.length >= 6 && g.at.length % 3 === 0 && g.at.every(number);
+const list = (v, size) => Array.isArray(v) && v.length === size && v.every(number);
+const goodGhost = (g) => g && number(g.first) && Array.isArray(g.at) && g.at.length >= 6 && g.at.length % 3 === 0 && g.at.every(number)
+  && (g.look === undefined || list(g.look, g.at.length / 3 * 2)) && (g.hooks === undefined || (Array.isArray(g.hooks) && g.hooks.every((h) => list(h, 5))));
 
 /** The board for one version of the course. Storage that is blocked, full or damaged just means nothing is kept. */
 export function openRecords(storage, version, sections) {
@@ -49,24 +51,69 @@ export function openRecords(storage, version, sections) {
   };
 }
 
-/** Records where you are during a lap, to race against later. */
+/** What someone is doing, as saved on a tape. */
+export const DOING = Object.freeze({ run: 0, air: 1, slide: 2, wallLeft: 3, wallRight: 4, climb: 5, rope: 6 });
+
+/** What this player is doing now, looking this way. */
+export function doing(s, yaw) {
+  if (s.mantle || s.climb) return DOING.climb;
+  if (s.grapple?.attachTick != null) return DOING.rope;
+  if (s.wall) return Math.cos(yaw) * s.wall.normal[0] - Math.sin(yaw) * s.wall.normal[2] > 0 ? DOING.wallLeft : DOING.wallRight;
+  return !s.grounded ? DOING.air : s.sliding ? DOING.slide : DOING.run;
+}
+
+/** Records a lap, to race against later: where you were, which way you looked, what you were doing, and what your rope held. */
 export function createTape() {
   let ticks = 0, tape = null;
   return {
-    /** Call every tick, with the lap's clock. restart: true on the tick a lap begins. */
-    record(time, pos, restart = false) {
-      if (restart) { tape = { first: time, at: [] }; ticks = 0; }
-      if (tape && ticks++ % EVERY === 0) tape.at.push(...pos.map((v) => Math.round(v * 10) / 10));
+    /** Call every tick, with the lap's clock. restart: true on the tick a lap begins. how: { yaw, doing, hook }. */
+    record(time, pos, restart = false, { yaw = 0, doing: what = DOING.run, hook = null } = {}) {
+      if (restart) { tape = { first: time, at: [], look: [], hooks: [] }; ticks = 0; }
+      if (!tape || ticks++ % EVERY) return;
+      tape.at.push(...pos.map((v) => Math.round(v * 10) / 10));
+      tape.look.push(Math.round(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 100) / 100, what);
+      const on = tape.hooks.at(-1), here = what === DOING.rope && hook ? hook.map(Math.round) : null, i = tape.look.length / 2 - 1;
+      if (here && on && on[1] === i - 1 && here.every((v, k) => v === on[k + 2])) on[1] = i; // still the same one: [from, to, x, y, z]
+      else if (here) tape.hooks.push([i, i, ...here]);
     },
     get lap() { return tape; },
   };
 }
 
-/** Where a ghost was at a time in its lap: { pos, yaw }, or null once it has finished. */
+const run = new WeakMap(); // how far each ghost has gone by each saved position, so its legs keep pace
+function strides(ghost) {
+  if (!run.has(ghost)) {
+    let far = 0;
+    run.set(ghost, Array.from({ length: ghost.at.length / 3 }, (_, i) => {
+      if (i) { const d = Math.hypot(...[0, 1, 2].map((k) => ghost.at[i * 3 + k] - ghost.at[i * 3 - 3 + k])); if (d < 200) far += d; }
+      return far;
+    }));
+  }
+  return run.get(ghost);
+}
+
+/**
+ * Where a ghost was at a time in its lap, or null once it has finished. pos, yaw. doing: [[what, share], ...], blended over
+ * a few moments so it moves from one pose to the next. stride: turns of its legs, in radians. hook: what its rope holds, or
+ * null. trail: where it was before that, latest first.
+ */
 export function ghostAt(ghost, time) {
-  const k = Math.max(0, (time - ghost.first) / (EVERY * TICK)), i = Math.floor(k), n = ghost.at.length / 3;
+  const k = Math.max(0, (time - ghost.first) / (EVERY * TICK)), i = Math.floor(k), n = ghost.at.length / 3, f = k - i;
   if (i + 1 >= n) return null;
-  const a = ghost.at.slice(i * 3, i * 3 + 3), b = ghost.at.slice(i * 3 + 3, i * 3 + 6), f = k - i;
+  const at = (j) => ghost.at.slice(j * 3, j * 3 + 3), a = at(i), b = at(i + 1), look = ghost.look;
   const jump = Math.hypot(...a.map((v, j) => b[j] - v)) > 200; // it fell, and was put back
-  return { pos: jump ? a : a.map((v, j) => v + (b[j] - v) * f), yaw: Math.atan2(a[0] - b[0], a[2] - b[2]) };
+  let yaw = Math.atan2(a[0] - b[0], a[2] - b[2]);
+  if (look) { const from = look[i * 2], turn = look[i * 2 + 2] - from; yaw = from + (jump ? 0 : Math.atan2(Math.sin(turn), Math.cos(turn)) * f); }
+  const shares = new Map();
+  let all = 0;
+  for (let j = i - 1; j <= i + 2; j++) {
+    const share = Math.max(0, 2 - Math.abs(j - k)), what = look?.[Math.max(0, Math.min(n - 1, j)) * 2 + 1] ?? DOING.run;
+    shares.set(what, (shares.get(what) ?? 0) + share); all += share;
+  }
+  const far = strides(ghost), hook = ghost.hooks?.find(([from, to]) => i >= from && i <= to);
+  return {
+    pos: jump ? a : a.map((v, j) => v + (b[j] - v) * f), yaw, doing: [...shares].map(([what, share]) => [what, share / all]),
+    stride: (far[i] + (jump ? 0 : (far[i + 1] - far[i]) * f)) / 95 * Math.PI, hook: hook ? hook.slice(2) : null,
+    trail: Array.from({ length: Math.min(i + 1, 14) }, (_, j) => at(i - j)),
+  };
 }

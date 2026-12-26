@@ -6,8 +6,9 @@ import { controls, grappleKey, padStatus } from './controls.js';
 import { COURSE_RULES, buildCourse } from './course.js';
 import { createRace, updateRace } from './race.js';
 import { beats, challengeLink, challengeText, readChallenge } from './challenge.js';
-import { createTape, ghostAt, medal, nextMedal, openRecords } from './records.js';
-import { ghost as drawGhost, pads, panel, text } from './neon.js';
+import { createTape, doing, ghostAt, medal, nextMedal, openRecords } from './records.js';
+import { pads, panel, text } from './neon.js';
+import { ghostMesh } from './ghost.js';
 import { aimGrapple, climbZone, createPlayer, eyeHeight, forwardVec, predictWall, rightVec, stateName, step } from './movement.js';
 import { Input, PADS } from './input.js';
 import { HidPads } from './hidpad.js';
@@ -135,7 +136,7 @@ async function copyTime() {
 const cleared = new Set(); // sections you've got past this visit: no more tips there
 function courseEvents(from) {
   const best = records.best, events = updateRace(race, from, player), done = tape.lap;
-  if (race.section >= 0) tape.record(race.time, player.pos, race.began);
+  if (race.section >= 0) tape.record(race.time, player.pos, race.began, { yaw: input.yaw, doing: doing(player, input.yaw), hook: player.grapple?.point });
   if (P === tuned) ranked = false; // your own values: play all you like, but it doesn't go on the board
   for (const e of events) {
     let good = false;
@@ -321,7 +322,7 @@ function lights(out, eye, alpha) {
   });
   pads(out, list, t);
   const then = showGhost && running && records.ghost && ghostAt(records.ghost, race.time - (1 - alpha) * TICK);
-  if (then && Math.hypot(...sub(then.pos, player.pos)) > 60) drawGhost(out, then.pos, then.yaw); // out of your way when you're level
+  if (then) ghostMesh(out, then, eye, calm.matches);
 }
 function render(alpha, dt) {
   const pos = prev.map((v, i) => v + (player.pos[i] - v) * alpha);

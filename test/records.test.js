@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TICK } from '../src/params.js';
-import { KEEP, MEDALS, createTape, ghostAt, medal, nextMedal, openRecords } from '../src/records.js';
-import { ghost, pads, panel, text } from '../src/neon.js';
+import { DOING, KEEP, MEDALS, createTape, doing, ghostAt, medal, nextMedal, openRecords } from '../src/records.js';
+import { pads, panel, text } from '../src/neon.js';
+import { ghostMesh } from '../src/ghost.js';
+import { playCourse, safeBot } from '../scripts/course-bot.mjs';
 import { buildCourse } from '../src/course.js';
 
 const shelf = (data = {}) => ({ data, getItem: (k) => data[k] ?? null, setItem(k, v) { data[k] = v; } });
@@ -48,7 +50,7 @@ test('signs are whole triangles of real numbers, and every section name has all 
   const { course } = buildCourse(), out = [];
   text(out, '0123456789.:-+/', [0, 0, 0], 1, 30, [1, 1, 1]);
   panel(out, { at: [0, 0, 0], yaw: 0, width: 400, height: 200, color: [1, 1, 1], rows: [{ text: 'Ready', size: 60, color: [1, 1, 1] }] });
-  pads(out, course.pads, 3.7); ghost(out, [1, 2, 3], 2);
+  pads(out, course.pads, 3.7);
   assert.ok(out.length % 18 === 0 && out.every(Number.isFinite));
   const words = [...course.sections.map((s) => s.name), 'Best Last Ready Cross to start Beat yourself Gold Silver Bronze'].join('');
   for (const ch of new Set(words.replaceAll(' ', ''))) { const one = []; text(one, ch, [0, 0, 0], 0, 30, [1, 1, 1]); assert.ok(one.length, `no letter ${ch}`); }
@@ -60,4 +62,37 @@ test('laps from two open tabs are all kept, with the ghost of the best', () => {
   let r = openRecords(s, 2, 2); assert.deepEqual(r.laps.map((l) => l.time), [58, 75]); assert.equal(r.ghost.at[0], 1);
   assert.equal(a.add(lap(50), ghost(3)), 1);
   r = openRecords(s, 2, 2); assert.deepEqual(r.laps.map((l) => l.time), [50, 58, 75]); assert.equal(r.ghost.at[0], 3);
+});
+
+test('a whole lap on tape: it knows every move, fits in 200 KB for two minutes, and comes back from storage the same', () => {
+  const world = buildCourse(), tape = createTape(), bot = safeBot(world, { boost: true }), seen = new Set();
+  let yaw = 0, was = null;
+  const { events } = playCourse(world, (s, race) => { const i = bot(s, race); yaw = i.yaw; return i; }, {
+    onTick(s, race) { if (race.section >= 0 && !race.lap) { tape.record(race.time, s.pos, was === null, { yaw, doing: doing(s, yaw), hook: s.grapple?.point }); was = race.time; seen.add(doing(s, yaw)); } },
+  });
+  const time = events.find((e) => e.type === 'lap').time, size = JSON.stringify(tape.lap).length;
+  assert.deepEqual([...seen].sort(), Object.values(DOING), 'the lap uses every move');
+  assert.ok(size / time * 120 < 200_000, `${(size / time * 120 / 1000).toFixed(0)} KB for two minutes`);
+  const s = shelf();
+  openRecords(s, 3, 2).add(lap(time), tape.lap);
+  assert.deepEqual(openRecords(s, 3, 2).ghost, tape.lap);
+  let roped = 0;
+  for (let t = 1; t < time - 1; t += 0.05) {
+    const g = ghostAt(tape.lap, t), out = [];
+    ghostMesh(out, g, [g.pos[0], g.pos[1] + 60, g.pos[2] + 500]);
+    assert.ok(out.length && out.length % 18 === 0 && out.every(Number.isFinite), `at ${t.toFixed(2)}`);
+    assert.ok(Math.abs(g.doing.reduce((a, [, share]) => a + share, 0) - 1) < 1e-9);
+    if (g.hook) roped++;
+  }
+  assert.ok(roped > 10, 'the rope is on tape');
+});
+
+test('the ghost fades out as you catch it, and keeps no trail when motion is reduced', () => {
+  const ghost = { first: 0, at: [], look: [], hooks: [] };
+  for (let i = 0; i < 40; i++) { ghost.at.push(0, 0, -20 * i); ghost.look.push(0, DOING.run); }
+  const g = ghostAt(ghost, 1), mesh = (d, still) => { const out = []; ghostMesh(out, g, [0, 36, g.pos[2] + d], still); return out; };
+  assert.equal(mesh(30).length, 0);
+  assert.ok(mesh(400, true).length < mesh(400).length);
+  const width = (out) => Math.max(...out.filter((_, i) => i % 6 === 0)) - Math.min(...out.filter((_, i) => i % 6 === 0));
+  assert.ok(width(mesh(90, true)) < width(mesh(400, true)));
 });
