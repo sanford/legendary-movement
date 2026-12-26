@@ -373,6 +373,28 @@ impl Player {
         ok.then_some(WallAhead { normal: n, closeness: 1.0 - t.fraction })
     }
 
+    /// Everything a renderer might want, as plain numbers for `rust/web`. src/movement-rust.js reads them in this order.
+    #[doc(hidden)]
+    pub fn numbers(&self) -> [f64; 47] {
+        const NOT_YET: f64 = f64::NAN;
+        let mut out = [0.0; 47];
+        let mut at = 0;
+        let mut put = |values: &[f64]| { out[at..at + values.len()].copy_from_slice(values); at += values.len(); };
+        let flag = |b: bool| if b { 1.0 } else { 0.0 };
+        put(&self.pos);
+        put(&self.vel);
+        put(&[flag(self.grounded), flag(self.ducked), flag(self.sliding), self.air_jumps as f64]);
+        put(&[self.tick as f64, self.step_offset, self.wall_turn, self.slide_ready_tick as f64, self.climb_base, self.jump_tick as f64]);
+        put(&self.wall.map_or([0.0; 5], |w| [1.0, w.normal[0], w.normal[1], w.normal[2], w.start_tick as f64]));
+        put(&self.last_wall.map_or([0.0; 5], |w| [1.0, w.normal[0], w.normal[1], w.normal[2], w.y]));
+        put(&self.climb.map_or([0.0; 6], |c| [1.0, c.normal[0], c.normal[1], c.normal[2], c.start_tick as f64, c.y]));
+        put(&self.mantle.map_or([0.0; 2], |m| [1.0, m.t]));
+        put(&self.grapple.map_or([0.0; 12], |g| [1.0, g.point[0], g.point[1], g.point[2], g.start_tick as f64, g.travel as f64,
+            g.attach_tick.map_or(NOT_YET, |t| t as f64), g.entry_rise, g.rope, g.base_speed, flag(g.closing), flag(g.reeled)]));
+        put(&[self.wall_coyote_until as f64]);
+        out
+    }
+
     fn advance<W: World + ?Sized>(&mut self, input: &Input, p: &Params, world: &W) {
         self.tick += 1;
         self.events.clear();

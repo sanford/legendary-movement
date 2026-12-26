@@ -8,6 +8,8 @@
   "scripts": {
     "start": "node serve.mjs",
     "test": "node --test",
+    "wasm": "cargo build --manifest-path rust/Cargo.toml --profile web -p legendary-movement-web --target wasm32-unknown-unknown && cp rust/target/wasm32-unknown-unknown/web/legendary_movement_web.wasm src/movement.wasm",
+    "test:rust": "node --import ./scripts/use-rust.mjs --test",
     "params": "node scripts/export-params.mjs",
     "unreal-course": "node scripts/export-course.mjs",
     "conformance": "node scripts/export-conformance.mjs",

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["legendary-movement", "ffi", "harness"]
+members = ["legendary-movement", "ffi", "web", "harness"]
 default-members = ["legendary-movement", "ffi"] # the harness pulls in a GUI toolkit, so build it by name
 
 [workspace.package]
@@ -12,3 +12,10 @@ homepage = "https://sanford.github.io/legendary-movement/"
 
 [profile.dev.package."*"]
 opt-level = 2
+
+[profile.web] # `npm run wasm`
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

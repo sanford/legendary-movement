@@ -1,0 +1,16 @@
+[package]
+name = "legendary-movement-web"
+description = "Legendary Movement for the browser. src/movement-rust.js is the other half"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+doc = false
+test = false
+
+[dependencies]
+movement = { package = "legendary-movement", path = "../legendary-movement" }
