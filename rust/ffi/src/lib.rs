@@ -40,6 +40,11 @@ impl World for Callback {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn sm_player_restore_air(player: *mut Player) { if let Some(p) = player.as_mut() { p.restore_air(); } }
+#[no_mangle]
+pub unsafe extern "C" fn sm_player_keep_sliding(player: *mut Player) { if let Some(p) = player.as_mut() { p.keep_sliding(); } }
+
+#[no_mangle]
 pub unsafe extern "C" fn sm_trace_contact(
     from: *const SmVec3, to: *const SmVec3, min: *const SmVec3, max: *const SmVec3, point: SmVec3, normal: SmVec3, face: i32, out: *mut SmTrace,
 ) {

@@ -59,6 +59,14 @@ public:
 
 	/** Put the player somewhere, going this fast. */
 	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") void Place(FVector Feet, FVector Velocity = FVector::ZeroVector);
+	/** Set the velocity: launch pads, knockback, explosions. Lets go of walls. Fast enough upwards, it leaves the ground. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") void Launch(FVector Velocity);
+	/** Give back a double jump and the lift of a wall run, as landing does. For launch pads. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") void RestoreAir();
+	/** Crouched on the ground, slide again without a boost. For boost strips. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") void KeepSliding();
+	/** Step as many times as this much time needs, and say how many. TickComponent does this when bAutomatic is on. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") int32 Advance(float DeltaTime);
 	/** Exactly one sixtieth of a second. */
 	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") void Step();
 	/** Any of the names in params.json, such as "sprintSpeed". In inches, as they are there. */
@@ -71,10 +79,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector SmoothFeet() const;
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector Velocity() const;
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") float EyeHeight() const;
+	/** Points out of the wall you're running on. Zero when you aren't. */
+	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector WallNormal() const;
+	UFUNCTION(BlueprintPure, Category = "Legendary Movement") bool IsGrounded() const;
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") bool IsGrappling() const;
 	UFUNCTION(BlueprintPure, Category = "Legendary Movement") FVector GrapplePoint() const;
-	/** Degrees the wall you're running on has bent since you last asked. Add it to your yaw. */
-	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") float TakeWallTurn();
+	/** Degrees to turn the view this frame to follow a curved wall, smoothed. Call once per frame and add it to your yaw. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") float FollowWall(float DeltaTime);
+
+	/** Called after every step, for rules that have to run at the same rate, such as launch pads. */
+	TFunction<void()> AfterStep;
 
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
@@ -84,6 +98,6 @@ private:
 	SmParams* Params = nullptr;
 	FVector Previous = FVector::ZeroVector;
 	double Leftover = 0;
-	double WallTurn = 0;
+	struct { double Left = 0, Time = 0, Since = 0.2, Held = 0; } Bend; // how far the view still has to turn with a wall
 	bool bJump = false, bGrapple = false, bLurch = false;
 };

@@ -100,7 +100,7 @@ void ULegendaryMovementComponent::Place(FVector Feet, FVector Velocity)
 	sm_player_free(Player);
 	Player = sm_player_new(FromUnreal(Feet));
 	if (!Velocity.IsZero()) sm_player_set(Player, FromUnreal(Feet), FromUnreal(Velocity));
-	Previous = Feet; Leftover = WallTurn = 0; bJump = bGrapple = bLurch = false;
+	Previous = Feet; Leftover = 0; Bend = {}; bJump = bGrapple = bLurch = false;
 	if (GetOwner()) GetOwner()->SetActorLocation(Feet);
 }
 
@@ -120,20 +120,53 @@ void ULegendaryMovementComponent::Step()
 	sm_step(Player, &In, Params, Trace, &Sweep);
 
 	const SmState S = Read(Player);
-	WallTurn -= FMath::RadiansToDegrees(S.wall_turn);
+	if (S.wall_turn != 0)
+	{
+		Bend.Left -= FMath::RadiansToDegrees(S.wall_turn);
+		Bend.Time = FMath::Min(Bend.Since, 0.2) * 1.3;
+		Bend.Since = 0;
+	}
 	if (GetOwner()) GetOwner()->SetActorLocation(ToUnreal(S.pos));
 	for (int32 I = 0; I < S.event_count; I++)
 	{
 		SmEvent E;
 		if (sm_player_event(Player, I, &E)) OnMoved.Broadcast(ELegendaryEvent(E.kind), E.speed * Cm, E.value);
 	}
+	if (AfterStep) AfterStep();
 }
 
 void ULegendaryMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!bAutomatic) return;
-	for (Leftover += FMath::Min(DeltaTime, 0.25f); Leftover >= StepTime; Leftover -= StepTime) Step();
+	if (bAutomatic) Advance(DeltaTime);
+}
+
+int32 ULegendaryMovementComponent::Advance(float DeltaTime)
+{
+	int32 Steps = 0;
+	for (Leftover += FMath::Min(DeltaTime, 0.25f); Leftover >= StepTime; Leftover -= StepTime, Steps++) Step();
+	return Steps;
+}
+
+void ULegendaryMovementComponent::Launch(FVector Velocity)
+{
+	Ensure();
+	const FVector Here = Feet();
+	sm_player_set(Player, FromUnreal(Here), FromUnreal(Velocity));
+}
+
+void ULegendaryMovementComponent::RestoreAir() { Ensure(); sm_player_restore_air(Player); }
+void ULegendaryMovementComponent::KeepSliding() { Ensure(); sm_player_keep_sliding(Player); }
+
+// A curved wall made of flat panels bends in steps. Spread each one over a bit more than the last panel took, so the view turns evenly.
+float ULegendaryMovementComponent::FollowWall(float DeltaTime)
+{
+	Bend.Since += DeltaTime;
+	const double Out = Bend.Time > DeltaTime ? Bend.Left * DeltaTime / Bend.Time : Bend.Left;
+	Bend.Left -= Out; Bend.Time -= DeltaTime; Bend.Held += Out;
+	const double Turn = Bend.Held * (1 - FMath::Exp(-20.0 * DeltaTime));
+	Bend.Held -= Turn;
+	return Turn;
 }
 
 bool ULegendaryMovementComponent::SetParameter(FString Name, double Value) { Ensure(); return sm_params_set(Params, TCHAR_TO_UTF8(*Name), Value) == 1; }
@@ -145,4 +178,5 @@ FVector ULegendaryMovementComponent::Velocity() const { return ToUnreal(Read(Pla
 float ULegendaryMovementComponent::EyeHeight() const { return Read(Player).eye_height * Cm; }
 bool ULegendaryMovementComponent::IsGrappling() const { return Read(Player).grappling != 0; }
 FVector ULegendaryMovementComponent::GrapplePoint() const { return ToUnreal(Read(Player).grapple_point); }
-float ULegendaryMovementComponent::TakeWallTurn() { const float T = WallTurn; WallTurn = 0; return T; }
+bool ULegendaryMovementComponent::IsGrounded() const { return Read(Player).grounded != 0; }
+FVector ULegendaryMovementComponent::WallNormal() const { const SmState S = Read(Player); return S.on_wall ? Direction(S.wall_normal) : FVector::ZeroVector; }

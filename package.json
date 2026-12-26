@@ -9,6 +9,7 @@
     "start": "node serve.mjs",
     "test": "node --test",
     "params": "node scripts/export-params.mjs",
+    "unreal-course": "node scripts/export-course.mjs",
     "conformance": "node scripts/export-conformance.mjs",
     "clips": "node scripts/make-clips.mjs"
   }

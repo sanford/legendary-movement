@@ -14,6 +14,8 @@ public:
 	virtual int32 Main(const FString& Arguments) override;
 
 private:
+	/** Drives the whole speed course from lap.json. */
+	int32 Lap(const FString& Path);
 	UFUNCTION() void Heard(ELegendaryEvent Event, float Speed, float Value);
 	TArray<FString> Seen;
 };

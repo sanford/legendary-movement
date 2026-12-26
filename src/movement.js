@@ -60,6 +60,12 @@ export function launch(s, vel) {
   if (vel[1] > 140) Object.assign(s, { grounded: false, sliding: false, jumpBuffer: 0, coyoteUntil: -1, wallCoyoteUntil: -1, launch: 0 });
 }
 
+/** Give back a double jump and the lift at the start of a wall run, as landing does. Good for launch pads. */
+export function restoreAir(s) { s.airJumps = Math.max(1, s.airJumps); s.wallLift = true; }
+
+/** If the player is crouched on the ground, get a slide going again without a boost. Good for boost strips. */
+export function keepSliding(s) { if (s.grounded && s.ducked) s.sliding = true; }
+
 /** Put the player somewhere else, keeping their speed. A small move (a lift, a push) carries on with what they were doing; a big one lets go of everything. */
 export function moveTo(s, pos) {
   const by = sub(pos, s.pos);

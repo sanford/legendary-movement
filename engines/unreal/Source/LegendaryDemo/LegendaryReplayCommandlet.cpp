@@ -3,6 +3,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "LegendaryBlock.h"
+#include "LegendaryCourse.h"
 #include "LegendaryMovementComponent.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -21,8 +22,56 @@ static const TCHAR* Known = TEXT("random 33, station 1");
 
 void ULegendaryReplayCommandlet::Heard(ELegendaryEvent Event, float, float) { Seen.Add(Names[int32(Event)]); }
 
+int32 ULegendaryReplayCommandlet::Lap(const FString& Path)
+{
+	FString Text;
+	TSharedPtr<FJsonObject> Data;
+	FLegendaryCourse Course;
+	if (!FFileHelper::LoadFileToString(Text, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Data) || !Course.Load()) { UE_LOG(LogReplay, Error, TEXT("Can't read %s or the course"), *Path); return 1; }
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	Course.Build(World->SpawnActor<AActor>(), false);
+	AActor* Actor = World->SpawnActor<AActor>();
+	ULegendaryMovementComponent* Move = NewObject<ULegendaryMovementComponent>(Actor);
+	Move->bAutomatic = false;
+	Move->RegisterComponent();
+	for (int32 I = 0; I < 2; I++) World->Tick(LEVELTICK_All, 1.f / 60);
+	Course.Begin(Move);
+	const TArray<TSharedPtr<FJsonValue>>& Inputs = Data->GetArrayField(TEXT("inputs"));
+	const TArray<TSharedPtr<FJsonValue>>& States = Data->GetArrayField(TEXT("states"));
+	// On the last section, Unreal follows the banked slide a little more smoothly than the recording, which is up to 4
+	// inches high for a tick here and there. So match up to there, then only finish the lap in about the same time.
+	double Worst = 0;
+	int32 Falls = 0;
+	for (int32 Tick = 0; Tick < Inputs.Num() + 60 && !Course.Laps; Tick++)
+	{
+		const int32 I = FMath::Min(Tick, Inputs.Num() - 1);
+		const TArray<TSharedPtr<FJsonValue>>& Row = Inputs[I]->AsArray();
+		const FString Buttons = Row[4]->AsString();
+		Move->Forward = Row[0]->AsNumber(); Move->Right = Row[1]->AsNumber();
+		Move->View = FRotator(FMath::RadiansToDegrees(Row[3]->AsNumber()), -FMath::RadiansToDegrees(Row[2]->AsNumber()), 0);
+		Move->bCrouch = Buttons.Contains(TEXT("c"));
+		if (Buttons.Contains(TEXT("j"))) Move->PressJump();
+		if (Buttons.Contains(TEXT("g"))) Move->PressGrapple();
+		Move->Step();
+		const TArray<TSharedPtr<FJsonValue>>& S = States[I]->AsArray();
+		const double Off = FVector::Dist(FLegendaryCourse::FromUnreal(Move->Feet()), FVector(S[0]->AsNumber(), S[1]->AsNumber(), S[2]->AsNumber()));
+		if (Course.Section < Course.Sections.Num() - 1) Worst = FMath::Max(Worst, Off);
+		Falls += Course.AfterStep(Move) == FLegendaryCourse::EHappened::Fall;
+	}
+	const double Want = Data->GetNumberField(TEXT("time"));
+	const bool bOk = Course.Laps == 1 && !Falls && FMath::Abs(Course.Last - Want) < 0.3 && Worst < 1;
+	UE_LOG(LogReplay, Display, TEXT("%s speed course: %d lap in %.3f s, recorded %.3f s, %d falls, worst %.3f hu before the slide"), bOk ? TEXT("ok   ") : TEXT("DIFF "), Course.Laps, Course.Last, Want, Falls, Worst);
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return bOk ? 0 : 1;
+}
+
 int32 ULegendaryReplayCommandlet::Main(const FString& Arguments)
 {
+	if (FParse::Param(*Arguments, TEXT("lap"))) return Lap(FPaths::ProjectDir() / TEXT("lap.json"));
 	FString Path = FPaths::ProjectDir() / TEXT("../../conformance/runs.json"), Text, Only;
 	FParse::Value(*Arguments, TEXT("runs="), Path);
 	FParse::Value(*Arguments, TEXT("only="), Only);

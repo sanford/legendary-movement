@@ -1,6 +1,6 @@
 // Race rules for a course: sections in order, laps, falls. No clock and no DOM; call it once per tick.
 import { TICK } from './params.js';
-import { forwardVec } from './movement.js';
+import { forwardVec, keepSliding, launch, restoreAir } from './movement.js';
 
 /**
  * Strips, launch pads and rings. at: the middle. yaw: which way it sends you. All of them only ever add speed.
@@ -23,14 +23,14 @@ export function ridePads(race, from, s) {
       on = pad;
       if (pad.type === 'boost') {
         send(Math.min(pad.speed, going + 4500 * TICK));
-        if (s.ducked) s.sliding = true; // a strip always gets a slide going again
+        keepSliding(s); // a strip always gets a slide going again
         if (race.on !== pad) events.push({ type: 'boost' });
         continue;
       }
     }
     send(pad.speed);
-    s.vel[1] = Math.max(s.vel[1], pad.up);
-    Object.assign(s, { grounded: false, sliding: false, jumpBuffer: 0, airJumps: Math.max(1, s.airJumps), wallLift: true, coyoteUntil: -1, launch: 0 });
+    launch(s, [s.vel[0], Math.max(s.vel[1], pad.up), s.vel[2]]);
+    restoreAir(s);
     events.push({ type: pad.type });
   }
   race.on = on;

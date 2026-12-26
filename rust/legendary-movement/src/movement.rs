@@ -279,6 +279,17 @@ impl Player {
         }
     }
 
+    /// Give back a double jump and the lift at the start of a wall run, as landing does. Good for launch pads.
+    pub fn restore_air(&mut self) {
+        self.air_jumps = self.air_jumps.max(1);
+        self.wall_lift = true;
+    }
+
+    /// If the player is crouched on the ground, get a slide going again without a boost. Good for boost strips.
+    pub fn keep_sliding(&mut self) {
+        if self.grounded && self.ducked { self.sliding = true; }
+    }
+
     /// Put the player somewhere else, keeping their speed. A small move (a lift, a push) carries on with what they were
     /// doing. More than 32 units lets go of walls, ledges and the grapple.
     pub fn move_to(&mut self, pos: Vec3) {

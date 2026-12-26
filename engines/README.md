@@ -75,10 +75,12 @@ to any actor, in C++ or a Blueprint. The actor's location is the player's feet. 
 and call `PressJump()` and friends. Put the camera at `SmoothFeet()` plus `EyeHeight()`. `OnMoved` reports slides, wall kicks,
 superglides and the rest. It replaces `CharacterMovementComponent`, so don't use both. It isn't networked.
 
+The project is also a playable speed course, the same one as in the browser. `npm run unreal-course` exports it again after a change.
+
 To check it against the recorded runs, build the project's editor target, then:
 
 ```sh
-UnrealEditor-Cmd "$PWD/LegendaryDemo.uproject" -run=LegendaryReplay -nullrhi -unattended -stdout     # add -merged or -triangles
+UnrealEditor-Cmd "$PWD/LegendaryDemo.uproject" -run=LegendaryReplay -nullrhi -unattended -stdout     # add -merged, -triangles, or -lap for a scripted lap
 ```
 
 ## Writing one for another engine

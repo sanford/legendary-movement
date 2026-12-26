@@ -112,6 +112,9 @@ SmPlayer *sm_player_clone(const SmPlayer *player); /* save a moment, for replays
 void sm_player_free(SmPlayer *player);
 void sm_player_set(SmPlayer *player, SmVec3 pos, SmVec3 vel); /* teleport, knock back, launch. Over 140 up leaves the ground */
 
+void sm_player_restore_air(SmPlayer *player);  /* give back a double jump and wall-run lift, as landing does. For launch pads */
+void sm_player_keep_sliding(SmPlayer *player); /* if crouched on the ground, slide again, without a boost. For boost strips */
+
 /* Advance one tick. Calls `trace` a few times before returning, always on this thread. */
 void sm_step(SmPlayer *player, const SmInput *input, const SmParams *params, SmTraceFn trace, void *user);
 void sm_player_state(const SmPlayer *player, SmState *out);
