@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Checking…</title>
+<style>
+  body { margin: 0; background: #05070f; color: #dff; font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  #out { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0b1226ee; border: 1px solid #3bf; border-radius: 8px; padding: 14px 22px; min-width: 420px; white-space: pre-line; }
+  .bad { border-color: #f55 !important; } .good { border-color: #6e8 !important; }
+</style>
+<iframe src="../index.html" title="The game"></iframe><div id="out">Starting</div>
+<script type="module">
+// Open this in any browser and leave it in front for a minute and a half. Nothing to click: it replays the recorded runs, then a
+// scripted player drives a lap of the real game while it's drawn. Your saved laps and settings are put back afterwards.
+import { createPlayer, emptyInput, stateName, step } from '../src/movement.js';
+import { applyPreset } from '../src/params.js';
+import { World, box, hood, ramp, wedge } from '../src/world.js';
+import { safeBot } from './course-bot.mjs';
+
+const out = document.getElementById('out'), lines = [], problems = [];
+const say = (text) => { lines.push(text); out.textContent = lines.join('\n'); };
+const finish = () => {
+  out.className = problems.length ? 'bad' : 'good';
+  say(problems.length ? `FAILED\n${problems.join('\n')}` : 'PASSED');
+  document.title = problems.length ? 'FAILED' : 'PASSED';
+};
+addEventListener('error', (e) => problems.push(e.message));
+addEventListener('unhandledrejection', (e) => problems.push(String(e.reason)));
+
+function replay(data) {
+  const shapes = { box, hood, ramp, wedge }, build = (list) => new World(list.map(([shape, ...a]) => (shape === 'box' ? box(...a.slice(0, 6), a[7], a[6]) : shapes[shape](...a))));
+  const practice = build(data.practice);
+  let worst = 0, good = 0;
+  for (const run of data.runs) {
+    const world = run.world === 'practice' ? practice : build(run.world), P = applyPreset(run.preset), s = createPlayer(run.pos), events = [];
+    let next = 0, off = 0, same = true;
+    s.vel = [...run.vel];
+    for (const [ticks, forward, side, yaw, pitch, b] of run.inputs) for (let i = 0; i < ticks; i++) {
+      step(s, { ...emptyInput(), forward, side, yaw, pitch, jumpPressed: b.includes('j'), crouch: b.includes('c'), sprint: b.includes('s'), grapplePressed: b.includes('g'), lurch: b.includes('l') }, P, world);
+      for (const e of s.events) events.push(`${s.tick} ${e.type}`);
+      if (run.states[next]?.[0] !== s.tick) continue;
+      const [, ...want] = run.states[next++];
+      off = Math.max(off, ...[...s.pos, ...s.vel].map((v, k) => Math.abs(v - want[k])));
+      same &&= want[6] === stateName(s);
+    }
+    worst = Math.max(worst, off);
+    if (same && off < 1e-3 && events.join() === run.events.map(([t, type]) => `${t} ${type}`).join()) good++;
+  }
+  say(`Recorded runs: ${good} of ${data.runs.length} match, worst ${worst.toExponential(1)}`);
+  if (good < data.runs.length) problems.push('Some recorded runs differ');
+}
+
+const frame = document.querySelector('iframe');
+const until = async (what, seconds) => { for (let i = 0; i < seconds * 10; i++) { if (what()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+
+async function lap() {
+  const game = frame.contentWindow;
+  if (!await until(() => game.harness?.race, 20)) { problems.push('The game never started'); return; }
+  const { harness } = game, bot = safeBot(harness.world, { boost: true }), times = [];
+  let done = '', falls = 0, last = 0;
+  game.addEventListener('error', (e) => problems.push(`In the game: ${e.message}`));
+  game.console.info = (text) => { if (/^Lap /.test(text)) done ||= text; };
+  harness.restart();
+  harness.input.sample = () => {
+    const i = bot(harness.player, harness.race), turn = i.yaw - harness.input.yaw;
+    harness.input.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * 0.15; // what's drawn turns smoothly; what's played doesn't
+    harness.input.pitch += (i.pitch - harness.input.pitch) * 0.15;
+    falls = Math.max(falls, harness.race.falls);
+    return i;
+  };
+  harness.setActive(true);
+  (function tick(now) { if (last) times.push(now - last); last = now; if (!done) game.requestAnimationFrame(tick); })(0);
+  say('Driving a lap…');
+  const ok = await until(() => done || document.hidden, 130);
+  harness.setActive(false);
+  lines.pop();
+  if (document.hidden && !done) problems.push('The page was hidden, so the browser stopped drawing it');
+  else if (!ok) problems.push(`No lap in 130 s. In section ${harness.race.section + 1}`);
+  times.splice(0, 30); times.sort((a, b) => a - b);
+  const at = (k) => times[Math.floor((times.length - 1) * k)]?.toFixed(1);
+  say(done || 'No lap');
+  if (falls) problems.push('The scripted player fell');
+  say(`Frames: ${times.length}, median ${at(0.5)} ms, 99% under ${at(0.99)} ms`);
+}
+
+say(navigator.userAgent);
+let saved = null;
+try { saved = { ...localStorage }; } catch { say('Storage is blocked, which is fine'); }
+const putBack = () => { try { if (saved) { localStorage.clear(); for (const k in saved) localStorage.setItem(k, saved[k]); } } catch { /* blocked */ } };
+addEventListener('pagehide', putBack);
+try {
+  replay(await (await fetch('../conformance/runs.json')).json());
+  await lap();
+} catch (e) { problems.push(String(e.stack ?? e)); }
+putBack();
+finish();
+</script>

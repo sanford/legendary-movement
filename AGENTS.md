@@ -23,6 +23,7 @@
 - Never upgrade a `guess` to `recon` or `game` without a source in `docs/research.md`.
 - Don't paste in code from other projects unless its license allows it. Facts and numbers are fine; credit them.
 - New move: add its parameters with an on/off switch, a test, a README section, a clip in `scripts/clips.html`, and a spot in the practice world.
+- Checking a browser: `npm start`, open `/scripts/browser-check.html` in it and leave it in front for a minute and a half.
 - `npm run clips` rebuilds the README clips from our own code. Don't add footage or clips from the games or other sites.
 
 ## Sending a change back
