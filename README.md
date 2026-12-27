@@ -474,8 +474,8 @@ Every move has a switch: 1 is on, 0 is off. All of them are on by default, and p
 | `superglide` | Jump then crouch isn't special |
 | `grapple` | The button does nothing, and `aimGrapple` finds no target |
 
-Slidehops and air strafing have no switch of their own: slidehops go with `slide`, and air strafing is how all air movement works. You can flip a switch while the game is
-running, to unlock a move for example.
+Slidehops and air strafing have no switch of their own: slidehops go with `slide`, and air strafing is how all
+air movement works.
 
 | You use | Turn off wall running |
 |---|---|
@@ -484,6 +484,20 @@ running, to unlock a move for example.
 | Unreal | `SetParameter("wallRun", 0)` |
 | Godot | `set_param("wallRun", 0.0)` |
 | C | `sm_params_set(params, "wallRun", 0)` |
+
+**Unlocking moves as you play.** Switches can change while the game is running, and take effect on the next tick. So the grapple can
+be something the player finds:
+
+```js
+const params = { ...applyPreset('All moves'), grapple: 0, doubleJump: 0 };
+// later, when they pick it up:
+params.grapple = 1;
+```
+
+- Turning a move off while it's in use is safe: a slide ends, and a grapple lets go.
+- The other values work the same way, so an upgrade can be a longer `grappleRange` or a second air jump (`airJumps: 2`).
+- For replays and netcode, treat an unlock like an input: record it, and apply it on the same tick everywhere.
+- Give each player their own `params` if they can unlock different things.
 
 The same inputs always give the same result, which suits replays, ghosts, bots and netcode.
 
@@ -550,10 +564,8 @@ Help wanted. These are guesses or missing:
 ## Contributing
 
 If this helped your game, please send something back: a measured value, a corrected number, a port, a move, or a note on what
-felt wrong. Small counts. For numbers, say how you measured them and tag them honestly. Run `npm test`, and
-`npm run params` and `npm run wasm` if you changed a value. If you changed how something moves, run
-`npm run wasm` and `npm run conformance`, then `cargo test` in `rust/`, and make the
-[JavaScript port](engines/javascript/movement.js) match: `npm test` says when it does.
+felt wrong. Small counts, and one tested fix at a time is easiest to accept. For numbers, say how you measured them and tag them
+honestly. What to change, what to run and what to write is in [AGENTS.md](AGENTS.md#sending-a-change-back), and it's for people too.
 
 ## Thanks
 
