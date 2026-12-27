@@ -354,11 +354,13 @@ impl Player {
     /// Which wall-bounce zone the feet are in. Jump in [`ClimbZone::Green`].
     pub fn climb_zone(&self, params: &Params) -> ClimbZone {
         let h = self.climb_height();
+        if params.wall_bounce == 0.0 { return ClimbZone::Neutral; }
         if h < params.bounce_low { ClimbZone::Mini } else if h <= params.bounce_high { ClimbZone::Green } else { ClimbZone::Neutral }
     }
 
     /// Where a grapple fired now would land, or `None` if out of range. Good for a crosshair.
     pub fn aim_grapple<W: World + ?Sized>(&self, yaw: f64, pitch: f64, params: &Params, world: &W) -> Option<Vec3> {
+        if params.grapple == 0.0 { return None; }
         let eye = add(self.pos, [0.0, self.eye_height(), 0.0]);
         let t = world.trace(eye, add_scaled(eye, forward_vec(yaw, pitch), params.grapple_range), &Hull::POINT);
         t.normal.map(|_| t.end)
@@ -416,6 +418,7 @@ impl Player {
         self.grapple_input(c);
         self.jump(c);
 
+        if p.slide == 0.0 { self.sliding = false; }
         if self.sliding && self.grounded { self.slide_forces(c); }
         self.end_slide_if_done(c);
 
@@ -497,7 +500,7 @@ impl Player {
 
     fn duck<W: World + ?Sized>(&mut self, c: &Ctx<W>) {
         let late = self.tick - self.glide_jump_tick;
-        if c.crouch_pressed && late <= if c.p.mantle_boost != 0.0 { 4 } else { 8 } {
+        if c.crouch_pressed && late <= if c.p.mantle_boost != 0.0 && c.p.mantle_jump != 0.0 { 4 } else { 8 } {
             self.emit(EventKind::SuperglideLate { ticks: late });
             self.glide_jump_tick = LONG_AGO;
         }
@@ -514,7 +517,7 @@ impl Player {
     fn start_slide(&mut self, p: &Params, fall: f64) {
         let speed = len2(self.vel);
         let needed = if fall > p.slide_air_fall { p.slide_air_speed.min(p.slide_start_speed) } else { p.slide_start_speed };
-        if self.sliding || speed < needed { return; }
+        if p.slide == 0.0 || self.sliding || speed < needed { return; }
         self.sliding = true;
         let mut boost = 0.0;
         if self.tick >= self.slide_ready_tick && speed > 0.0 {
@@ -564,7 +567,7 @@ impl Player {
             if let Some(wall) = self.wall_kick_info { return self.wall_jump(c, wall); }
         }
         if self.grounded || self.tick <= self.coyote_until { return self.ground_jump(p); }
-        if !c.input.jump_pressed || self.air_jumps <= 0 { return; }
+        if !c.input.jump_pressed || p.double_jump == 0.0 || self.air_jumps <= 0 { return; }
         // Pressed a hair early? Save the press for the surface instead of spending the double jump.
         if p.jump_buffer_ticks > 0.0 {
             let t = self.trace(c.world, self.pos, add_scaled(self.pos, self.vel, p.jump_buffer_ticks * TICK));
@@ -716,6 +719,7 @@ impl Player {
 
     fn lurch<W: ?Sized>(&mut self, c: &Ctx<W>) {
         let p = c.p;
+        if p.lurch == 0.0 { return; }
         let strength = p.lurch_strength * remap(seconds(self.tick - self.jump_tick), p.lurch_full_until, p.lurch_zero_at, 1.0, 0.0);
         if strength <= 0.0 { return; }
         let h = flat(self.vel);
@@ -1075,9 +1079,13 @@ impl Player {
         if let Some(jumped) = m.jump_tick {
             if m.told || !gliding || (self.tick - jumped) as f64 >= p.glide_gap { // no superglide: boost, or a plain jump off the ledge
                 self.glide_jump_tick = if m.told { LONG_AGO } else { jumped };
-                if p.mantle_boost != 0.0 { return self.mantle_boost(c, &m); }
-                self.leave_mantle(p, &m);
-                return self.ground_jump(p);
+                if p.mantle_jump != 0.0 {
+                    if p.mantle_boost != 0.0 { return self.mantle_boost(c, &m); }
+                    self.leave_mantle(p, &m);
+                    return self.ground_jump(p);
+                }
+                m.jump_tick = None; // the press does nothing: finish the mantle
+                m.told = true;
             }
         }
 
@@ -1165,6 +1173,10 @@ impl Player {
 
     fn grapple_input<W: World + ?Sized>(&mut self, c: &Ctx<W>) {
         let p = c.p;
+        if p.grapple == 0.0 {
+            if self.grapple.is_some() { self.let_go(p); }
+            return;
+        }
         if c.input.grapple_pressed {
             if self.grapple.is_some() { return self.let_go(p); }
             if self.tick < self.grapple_ready_tick { return; }

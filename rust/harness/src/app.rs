@@ -177,7 +177,7 @@ impl App {
         // Height gauge for wall bounces: shown on a wall, or in the air about to meet one.
         let p = &sim.params;
         let climbing = player.state() == legendary_movement::State::Climb;
-        if p.climb != 0.0 && (climbing || player.predict_wall(p, &sim.world, 0.4, true).is_some()) {
+        if p.climb != 0.0 && p.wall_bounce != 0.0 && (climbing || player.predict_wall(p, &sim.world, 0.4, true).is_some()) {
             let bar = Rect::from_center_size(mid + egui::vec2(120.0, 0.0), egui::vec2(14.0, 160.0));
             let y = |h: f64| egui::remap_clamp(h as f32, 0.0..=p.climb_cutoff as f32, bar.bottom()..=bar.top());
             paint.rect_filled(bar, 3.0, SHADE);

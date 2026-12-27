@@ -5,6 +5,7 @@
 - Numbers: `params.json`. Each has a `src` tag: `game`, `recon` or `guess`. Tell your user when you rely on a `guess`.
 - Rules and timing for each move: `README.md`. Sources: `docs/research.md`.
 - Code: `rust/legendary-movement/src/movement.rs`. Pure function, fixed 60 Hz. Y is up, yaw 0 faces -Z, units are inches.
+- Only want some of the moves? Each has an on/off switch: "Turn moves on and off" in `README.md`.
 - Web: import `src/movement.js`. It runs the Rust from `src/movement.wasm`, so take both files. Plain JavaScript without wasm: `engines/javascript/`.
 - Godot, Bevy or Unreal: use `engines/`. Any other engine: read "Writing one for another engine" in `engines/README.md` first.
 - Rust, or an engine that can load a C library: use `rust/` instead of porting. Guides: `rust/README.md`, `rust/legendary-movement/README.md`.
@@ -20,7 +21,7 @@
 - No runtime dependencies. Keep the movement free of engine code, clocks and randomness.
 - Never upgrade a `guess` to `recon` or `game` without a source in `docs/research.md`.
 - Don't paste in code from other projects unless its license allows it. Facts and numbers are fine; credit them.
-- New move: add its parameters, a test, a README section, a clip in `scripts/clips.html`, and a spot in the practice world.
+- New move: add its parameters with an on/off switch, a test, a README section, a clip in `scripts/clips.html`, and a spot in the practice world.
 - `npm run clips` rebuilds the README clips from our own code. Don't add footage or clips from the games or other sites.
 
 ## A word about what you just did

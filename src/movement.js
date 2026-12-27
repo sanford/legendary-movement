@@ -1,6 +1,7 @@
 // The movement, for web pages and Node. The rules are in rust/legendary-movement/src/movement.rs; this runs them, from movement.wasm.
 // No rendering, no DOM, no clock: step(player, input, params, world) advances one fixed tick, so the same inputs always give the
 // same run. `npm run wasm` rebuilds the file, and rust/web/src/lib.rs is its other half. For plain JavaScript, see engines/javascript.
+import { defaults } from './params.js';
 import { World } from './world.js';
 
 const file = new URL('./movement.wasm', import.meta.url);
@@ -53,11 +54,11 @@ function stage(world) {
   }
   return found;
 }
-const params = rust.lm_params_new(), sent = new Float64Array(NAMES.length).fill(NaN);
+const params = rust.lm_params_new(), sent = new Float64Array(NAMES.length).fill(NaN), usual = defaults();
 function rules(P) {
   for (let i = 0; i < NAMES.length; i++) {
-    const v = P[NAMES[i]];
-    if (v !== sent[i] && v !== undefined) rust.lm_params_set(params, i, sent[i] = v);
+    const v = +(P[NAMES[i]] ?? usual[NAMES[i]]); // + so that false is off
+    if (v !== sent[i]) rust.lm_params_set(params, i, sent[i] = v);
   }
   return params;
 }

@@ -80,6 +80,9 @@ export function moveTo(s, pos) {
 export const stateName = (s) => s.mantle ? 'mantle' : s.climb ? 'climb' : s.grapple?.attachTick != null ? 'grapple' : s.wall ? 'wall run'
   : s.sliding && s.grounded ? 'slide' : !s.grounded ? 'air' : s.ducked ? 'crouch' : 'ground';
 
+/** Switched off? A move that isn't mentioned is on. */
+const off = (v) => v != null && !v;
+
 export function step(s, input, P, world) {
   advance(s, input, P, world);
   s.crouchWas = input.crouch;
@@ -107,6 +110,7 @@ function advance(s, input, P, world) {
   grappleInput(ctx);
   jump(ctx);
 
+  if (off(P.slide)) s.sliding = false;
   if (s.sliding && s.grounded) slideForces(ctx);
   endSlideIfDone(ctx);
 
@@ -187,7 +191,7 @@ function redirect(s, wish, from, maxDelta, strength, targetSpeed) {
 function duck(ctx) {
   const { s, input, P, emit, crouchPressed } = ctx;
   const late = s.tick - s.glideJumpTick;
-  if (crouchPressed && late <= (P.mantleBoost ? 4 : 8)) { emit('superglide miss', { why: `crouch ${late} ticks after jump` }); s.glideJumpTick = -1e6; }
+  if (crouchPressed && late <= (!off(P.mantleBoost) && !off(P.mantleJump) ? 4 : 8)) { emit('superglide miss', { why: `crouch ${late} ticks after jump` }); s.glideJumpTick = -1e6; }
   if (input.crouch) {
     const pressed = !s.ducked;
     s.ducked = true;
@@ -200,7 +204,7 @@ function duck(ctx) {
 /** fall: how fast you landed, or 0 on the ground. Landing crouched from a jump needs far less speed. */
 function startSlide({ s, P, emit, ticks }, fall = 0) {
   const speed = len2(s.vel);
-  if (s.sliding || speed < (fall > P.slideAirFall ? Math.min(P.slideAirSpeed, P.slideStartSpeed) : P.slideStartSpeed)) return;
+  if (off(P.slide) || s.sliding || speed < (fall > P.slideAirFall ? Math.min(P.slideAirSpeed, P.slideStartSpeed) : P.slideStartSpeed)) return;
   s.sliding = true;
   let boost = 0;
   if (s.tick >= s.slideReadyTick && speed > 0) {
@@ -248,7 +252,7 @@ function jump(ctx) {
   if (s.climb) return climbJump(ctx);
   if (s.wall || s.tick <= s.wallCoyoteUntil) return wallJump(ctx);
   if (s.grounded || s.tick <= s.coyoteUntil) return groundJump(ctx);
-  if (!input.jumpPressed || s.airJumps <= 0) return;
+  if (!input.jumpPressed || off(P.doubleJump) || s.airJumps <= 0) return;
   // Pressed a hair early? Save the press for the surface instead of spending the double jump.
   if (P.jumpBufferTicks > 0) {
     const t = trace(ctx, s.pos, add(s.pos, s.vel, P.jumpBufferTicks * TICK));
@@ -381,6 +385,7 @@ function duckUnder(s, n) {
 }
 
 function lurch({ s, P, wish, emit }) {
+  if (off(P.lurch)) return;
   const strength = P.lurchStrength * remap((s.tick - s.jumpTick) * TICK, P.lurchFullUntil, P.lurchZeroAt, 1, 0);
   if (strength <= 0) return;
   const h = flat(s.vel), before = Math.atan2(h[0], h[2]);
@@ -446,7 +451,7 @@ function realFace({ world, P }, n, pos) {
 
 function canWallRun(ctx, n, pos) {
   const { s, P } = ctx;
-  if (!P.wallRun || Math.abs(n[1]) > WALL_NORMAL || !wallAt(ctx, pos, n, 24)) return false;
+  if (off(P.wallRun) || Math.abs(n[1]) > WALL_NORMAL || !wallAt(ctx, pos, n, 24)) return false;
   // Same wall again only from lower than last time, or one wall would be an endless ladder.
   if (s.lastWall && dot(s.lastWall.normal, n) > 0.9 && pos[1] >= s.lastWall.y) return false;
   return !trace(ctx, pos, add(pos, [0, -P.stepHeight, 0])).normal && wideEnough(ctx, n, pos); // not too close to the floor
@@ -462,7 +467,7 @@ function keepsRunning({ s, P, forward }, n) {
 function tryWallRun(ctx, n) {
   const { s, P, emit, forward, input } = ctx;
   if (s.grapple || input.crouch || !canWallRun(ctx, n, s.pos)) return false; // crouch lets go of walls, so it doesn't take hold either
-  if (P.climb && -dot(forward, n) >= FACING && !keepsRunning(ctx, n)) return false; // that's a climb, and it may be used up
+  if (!off(P.climb) && -dot(forward, n) >= FACING && !keepsRunning(ctx, n)) return false; // that's a climb, and it may be used up
   const before = len2(s.vel);
   s.vel = clip(s.vel, n);
   if (s.wallLift) { s.vel[1] += clamp(P.wallUpBoost - s.vel[1], 0, P.wallUpBoost); s.wallLift = false; }
@@ -597,12 +602,13 @@ export function predictWall(s, P, world, seconds = 0.25, any = false) {
 
 export const climbZone = (s, P) => {
   const h = s.pos[1] - s.climbBase;
+  if (off(P.wallBounce)) return 'neutral';
   return h < P.bounceLow ? 'mini' : h <= P.bounceHigh ? 'green' : 'neutral';
 };
 
 function canClimb(ctx, n, pos) {
   const { s, P, forward } = ctx;
-  if (!P.climb || s.ducked || Math.abs(n[1]) > WALL_NORMAL || -dot(forward, n) < FACING) return false;
+  if (off(P.climb) || s.ducked || Math.abs(n[1]) > WALL_NORMAL || -dot(forward, n) < FACING) return false;
   if (pos[1] > s.climbBase + P.climbCutoff) return false;
   if (keepsRunning(ctx, n) && canWallRun(ctx, n, pos)) return false;
   return !(s.lastClimb && dot(s.lastClimb.normal, n) > REGRAB && pos[1] >= s.lastClimb.y) && wideEnough(ctx, n, pos);
@@ -696,7 +702,7 @@ function climbJump(ctx) {
 
 function tryMantle(ctx, n) {
   const { s, P, wish, forward, world, emit } = ctx;
-  if (!P.mantle || Math.abs(n[1]) > WALL_NORMAL || dot(wish, n) > -0.5 || dot(forward, n) > -0.5) return false;
+  if (off(P.mantle) || Math.abs(n[1]) > WALL_NORMAL || dot(wish, n) > -0.5 || dot(forward, n) > -0.5) return false;
   const hull = maxs(s);
   const over = add(add(s.pos, n, -20), [0, P.mantleReach, 0]);
   const rise = world.trace(s.pos, add(s.pos, [0, P.mantleReach, 0]), MIN, hull);
@@ -714,7 +720,7 @@ function mantleMove(ctx) {
   const m = s.mantle;
   const miss = (why) => { emit('superglide miss', { why }); m.told = true; };
   const inWindow = m.t >= 0.5 && (1 - m.t) * P.mantleTime <= P.glideWindow + 1e-6;
-  if (P.superglide) {
+  if (!off(P.superglide)) {
     if (input.jumpPressed && m.jumpTick == null) {
       if (!inWindow) miss('jumped too early in the mantle');
       else {
@@ -727,13 +733,16 @@ function mantleMove(ctx) {
     }
   } else if (input.jumpPressed && inWindow) m.jumpTick = s.tick;
 
-  if (m.jumpTick != null && (m.told || !P.superglide || s.tick - m.jumpTick >= P.glideGap)) { // no superglide: boost, or a plain jump off the ledge
+  if (m.jumpTick != null && (m.told || off(P.superglide) || s.tick - m.jumpTick >= P.glideGap)) { // no superglide: boost, or a plain jump off the ledge
     s.glideJumpTick = m.told ? -1e6 : m.jumpTick;
-    if (P.mantleBoost) return mantleBoost(ctx);
-    s.pos = [...m.to]; s.climbBase = m.to[1]; s.vel = m.exit; s.mantle = null; s.landTick = -1e6; s.fatigued = false;
-    s.airJumps = P.airJumps;
-    groundJump(ctx);
-    return;
+    if (!off(P.mantleJump)) {
+      if (!off(P.mantleBoost)) return mantleBoost(ctx);
+      s.pos = [...m.to]; s.climbBase = m.to[1]; s.vel = m.exit; s.mantle = null; s.landTick = -1e6; s.fatigued = false;
+      s.airJumps = P.airJumps;
+      groundJump(ctx);
+      return;
+    }
+    m.jumpTick = null; m.told = true; // the press does nothing: finish the mantle
   }
 
   m.t = Math.min(1, m.t + TICK / P.mantleTime);
@@ -781,6 +790,7 @@ const chest = (s) => add(s.pos, [0, PULL_HEIGHT, 0]);
 
 /** Where the hook would land from here, or null if out of range. */
 export function aimGrapple(s, yaw, pitch, P, world) {
+  if (off(P.grapple)) return null;
   const eye = add(s.pos, [0, eyeHeight(s), 0]);
   const t = world.trace(eye, add(eye, forwardVec(yaw, pitch), P.grappleRange));
   return t.normal ? t.end : null;
@@ -805,6 +815,7 @@ function letGo(ctx) {
 
 function grappleInput(ctx) {
   const { s, input, P, world, emit, ticks } = ctx;
+  if (off(P.grapple)) { if (s.grapple) letGo(ctx); return; }
   if (input.grapplePressed) {
     if (s.grapple) return letGo(ctx);
     if (s.tick < s.grappleReadyTick) return;

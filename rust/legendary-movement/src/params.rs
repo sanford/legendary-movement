@@ -24,6 +24,8 @@ pub struct Params {
     pub gravity_scale: f64,
     /// Jump height. Computed at full gravity, so the real apex is higher (game)
     pub jump_height: f64,
+    /// Double jump enabled. 0 also ignores the one a launch pad gives back (game)
+    pub double_jump: f64,
     /// Air jumps (game)
     pub air_jumps: f64,
     /// Air jump height (game)
@@ -52,6 +54,8 @@ pub struct Params {
     pub air_speed_cap: f64,
     /// Passive redirect (recon)
     pub air_redirect: f64,
+    /// Enabled. Tap-strafing too (recon)
+    pub lurch: f64,
     /// Strength. Key taps after a jump bend momentum. Tap-strafing is this, stacked (recon)
     pub lurch_strength: f64,
     /// Max change (× sprint) (recon)
@@ -60,6 +64,8 @@ pub struct Params {
     pub lurch_full_until: f64,
     /// Fades out by (recon)
     pub lurch_zero_at: f64,
+    /// Enabled. 0 = crouching just slows you to a crouch. Superglides keep their own switch (recon)
+    pub slide: f64,
     /// Min start speed (recon)
     pub slide_start_speed: f64,
     /// Min start speed, landing. Hold crouch before you land from a jump (recon)
@@ -150,6 +156,8 @@ pub struct Params {
     pub climb_end_boost: f64,
     /// Height lost per detach. Doubled by wall bounces and pushes. Resets on landing (recon)
     pub climb_penalty: f64,
+    /// Enabled. 0 = a jump off a climb is a plain push, with no height of its own (recon)
+    pub wall_bounce: f64,
     /// Green zone starts. Feet height above the last ground you touched (recon)
     pub bounce_low: f64,
     /// Green zone ends (recon)
@@ -166,6 +174,8 @@ pub struct Params {
     pub bounce_mini_out: f64,
     /// Side input push (guess)
     pub bounce_input: f64,
+    /// Enabled. 0 ignores the button, and lets go if the hook is out (game)
+    pub grapple: f64,
     /// Range (game)
     pub grapple_range: f64,
     /// Pull speed added. Reached at the end of the ramp (guess)
@@ -212,6 +222,8 @@ pub struct Params {
     pub mantle_reach: f64,
     /// Duration (recon)
     pub mantle_time: f64,
+    /// Mantle jump. Late in a mantle, jump to leave the ledge early. 0 also turns off Mantle Boost. Superglides keep their own switch (recon)
+    pub mantle_jump: f64,
     /// Mantle Boost. Late in a mantle, jump to launch off the ledge. 0 is a plain jump. Uses the superglide window (recon)
     pub mantle_boost: f64,
     /// Boost speed. Said to go a bit further than a superglide. No number published (guess)
@@ -260,7 +272,7 @@ pub struct Params {
 pub const PRESETS: [&str; 5] = ["All moves", "Titanfall-inspired, multiplayer", "Titanfall-inspired, campaign", "Apex-inspired", "Forgiving"];
 
 /// Range, label and source of every parameter, in the same order as [`Params`]. Handy for tuning panels.
-pub const SPECS: [Spec; 125] = [
+pub const SPECS: [Spec; 131] = [
     Spec { name: "walkSpeed", group: "Ground", label: "Walk speed", default: 173.5, min: 50.0, max: 500.0, step: 0.5, source: Source::Game, note: "" },
     Spec { name: "sprintSpeed", group: "Ground", label: "Sprint speed", default: 260.0, min: 100.0, max: 800.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "crouchSpeed", group: "Ground", label: "Crouch speed", default: 80.0, min: 20.0, max: 300.0, step: 1.0, source: Source::Game, note: "" },
@@ -271,6 +283,7 @@ pub const SPECS: [Spec; 125] = [
     Spec { name: "sprintAnyWay", group: "Ground", label: "Sprint in any direction", default: 0.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Guess, note: "0 = forward only, as in the games. 1 = sideways and backward too: circling on the spot stays put" },
     Spec { name: "gravityScale", group: "Jump", label: "Gravity scale", default: 0.8, min: 0.2, max: 2.0, step: 0.01, source: Source::Game, note: "× 800 hu/s²" },
     Spec { name: "jumpHeight", group: "Jump", label: "Jump height", default: 60.0, min: 10.0, max: 200.0, step: 1.0, source: Source::Game, note: "Computed at full gravity, so the real apex is higher" },
+    Spec { name: "doubleJump", group: "Jump", label: "Double jump enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Game, note: "0 also ignores the one a launch pad gives back" },
     Spec { name: "airJumps", group: "Jump", label: "Air jumps", default: 1.0, min: 0.0, max: 3.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "airJumpHeight", group: "Jump", label: "Air jump height", default: 60.0, min: 10.0, max: 200.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "airJumpHorz", group: "Jump", label: "Air jump steer speed", default: 180.0, min: 0.0, max: 500.0, step: 5.0, source: Source::Game, note: "" },
@@ -285,10 +298,12 @@ pub const SPECS: [Spec; 125] = [
     Spec { name: "airAccel", group: "Air", label: "Air acceleration", default: 500.0, min: 0.0, max: 3000.0, step: 10.0, source: Source::Recon, note: "Inactive Titanfall 2 setting is 540" },
     Spec { name: "airSpeedCap", group: "Air", label: "Air speed cap", default: 60.0, min: 5.0, max: 300.0, step: 1.0, source: Source::Recon, note: "Higher = stronger air strafing. Inactive Titanfall 2 setting is 70" },
     Spec { name: "airRedirect", group: "Air", label: "Passive redirect", default: 2.0, min: 0.0, max: 500.0, step: 1.0, source: Source::Recon, note: "" },
+    Spec { name: "lurch", group: "Lurch", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Tap-strafing too" },
     Spec { name: "lurchStrength", group: "Lurch", label: "Strength", default: 0.7, min: 0.0, max: 1.0, step: 0.05, source: Source::Recon, note: "Key taps after a jump bend momentum. Tap-strafing is this, stacked" },
     Spec { name: "lurchMax", group: "Lurch", label: "Max change (× sprint)", default: 0.7, min: 0.0, max: 3.0, step: 0.05, source: Source::Recon, note: "" },
     Spec { name: "lurchFullUntil", group: "Lurch", label: "Full strength until", default: 0.2, min: 0.0, max: 2.0, step: 0.05, source: Source::Recon, note: "" },
     Spec { name: "lurchZeroAt", group: "Lurch", label: "Fades out by", default: 0.5, min: 0.05, max: 3.0, step: 0.05, source: Source::Recon, note: "" },
+    Spec { name: "slide", group: "Slide", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "0 = crouching just slows you to a crouch. Superglides keep their own switch" },
     Spec { name: "slideStartSpeed", group: "Slide", label: "Min start speed", default: 200.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Recon, note: "" },
     Spec { name: "slideAirSpeed", group: "Slide", label: "Min start speed, landing", default: 90.0, min: 0.0, max: 600.0, step: 5.0, source: Source::Recon, note: "Hold crouch before you land from a jump" },
     Spec { name: "slideAirFall", group: "Slide", label: "Fall speed that counts as landing", default: 200.0, min: 0.0, max: 800.0, step: 10.0, source: Source::Recon, note: "" },
@@ -334,6 +349,7 @@ pub const SPECS: [Spec; 125] = [
     Spec { name: "climbHang", group: "Climb", label: "Time limit when not rising", default: 1.0, min: 0.1, max: 10.0, step: 0.1, source: Source::Recon, note: "" },
     Spec { name: "climbEndBoost", group: "Climb", label: "Pop at the top", default: 28.0, min: 0.0, max: 200.0, step: 1.0, source: Source::Recon, note: "hu of height" },
     Spec { name: "climbPenalty", group: "Climb", label: "Height lost per detach", default: 128.0, min: 0.0, max: 400.0, step: 1.0, source: Source::Recon, note: "Doubled by wall bounces and pushes. Resets on landing" },
+    Spec { name: "wallBounce", group: "Wall bounce", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "0 = a jump off a climb is a plain push, with no height of its own" },
     Spec { name: "bounceLow", group: "Wall bounce", label: "Green zone starts", default: 19.0, min: 0.0, max: 200.0, step: 1.0, source: Source::Recon, note: "Feet height above the last ground you touched" },
     Spec { name: "bounceHigh", group: "Wall bounce", label: "Green zone ends", default: 47.0, min: 0.0, max: 300.0, step: 1.0, source: Source::Recon, note: "" },
     Spec { name: "bounceRise", group: "Wall bounce", label: "Rise at zone bottom", default: 110.0, min: 0.0, max: 500.0, step: 1.0, source: Source::Recon, note: "Derived from measured bounce speeds of 350 to 484" },
@@ -342,6 +358,7 @@ pub const SPECS: [Spec; 125] = [
     Spec { name: "bounceMiniRise", group: "Wall bounce", label: "Mini-bounce rise", default: 28.0, min: 0.0, max: 300.0, step: 1.0, source: Source::Recon, note: "Below the green zone" },
     Spec { name: "bounceMiniOut", group: "Wall bounce", label: "Mini-bounce outward", default: 188.0, min: 0.0, max: 800.0, step: 1.0, source: Source::Recon, note: "" },
     Spec { name: "bounceInput", group: "Wall bounce", label: "Side input push", default: 80.0, min: 0.0, max: 400.0, step: 5.0, source: Source::Guess, note: "" },
+    Spec { name: "grapple", group: "Grapple", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Game, note: "0 ignores the button, and lets go if the hook is out" },
     Spec { name: "grappleRange", group: "Grapple", label: "Range", default: 1100.0, min: 200.0, max: 5000.0, step: 50.0, source: Source::Game, note: "" },
     Spec { name: "grapplePull", group: "Grapple", label: "Pull speed added", default: 900.0, min: 100.0, max: 3000.0, step: 25.0, source: Source::Guess, note: "Reached at the end of the ramp" },
     Spec { name: "grappleRampMin", group: "Grapple", label: "Pull speed at start", default: 50.0, min: 0.0, max: 1000.0, step: 10.0, source: Source::Game, note: "" },
@@ -365,6 +382,7 @@ pub const SPECS: [Spec; 125] = [
     Spec { name: "mantle", group: "Mantle", label: "Enabled", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Game, note: "" },
     Spec { name: "mantleReach", group: "Mantle", label: "Ledge reach", default: 60.0, min: 20.0, max: 120.0, step: 1.0, source: Source::Guess, note: "" },
     Spec { name: "mantleTime", group: "Mantle", label: "Duration", default: 0.3, min: 0.05, max: 1.0, step: 0.05, source: Source::Recon, note: "" },
+    Spec { name: "mantleJump", group: "Mantle", label: "Mantle jump", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Late in a mantle, jump to leave the ledge early. 0 also turns off Mantle Boost. Superglides keep their own switch" },
     Spec { name: "mantleBoost", group: "Mantle", label: "Mantle Boost", default: 1.0, min: 0.0, max: 1.0, step: 1.0, source: Source::Recon, note: "Late in a mantle, jump to launch off the ledge. 0 is a plain jump. Uses the superglide window" },
     Spec { name: "mantleBoostSpeed", group: "Mantle", label: "Boost speed", default: 430.0, min: 200.0, max: 800.0, step: 5.0, source: Source::Guess, note: "Said to go a bit further than a superglide. No number published" },
     Spec { name: "mantleBoostHeight", group: "Mantle", label: "Boost height setting", default: 75.0, min: 20.0, max: 200.0, step: 1.0, source: Source::Guess, note: "Said to go a bit higher than a superglide. No number published" },
@@ -401,6 +419,7 @@ impl Default for Params {
             sprint_any_way: 0.0,
             gravity_scale: 0.8,
             jump_height: 60.0,
+            double_jump: 1.0,
             air_jumps: 1.0,
             air_jump_height: 60.0,
             air_jump_horz: 180.0,
@@ -415,10 +434,12 @@ impl Default for Params {
             air_accel: 500.0,
             air_speed_cap: 60.0,
             air_redirect: 2.0,
+            lurch: 1.0,
             lurch_strength: 0.7,
             lurch_max: 0.7,
             lurch_full_until: 0.2,
             lurch_zero_at: 0.5,
+            slide: 1.0,
             slide_start_speed: 200.0,
             slide_air_speed: 90.0,
             slide_air_fall: 200.0,
@@ -464,6 +485,7 @@ impl Default for Params {
             climb_hang: 1.0,
             climb_end_boost: 28.0,
             climb_penalty: 128.0,
+            wall_bounce: 1.0,
             bounce_low: 19.0,
             bounce_high: 47.0,
             bounce_rise: 110.0,
@@ -472,6 +494,7 @@ impl Default for Params {
             bounce_mini_rise: 28.0,
             bounce_mini_out: 188.0,
             bounce_input: 80.0,
+            grapple: 1.0,
             grapple_range: 1100.0,
             grapple_pull: 900.0,
             grapple_ramp_min: 50.0,
@@ -495,6 +518,7 @@ impl Default for Params {
             mantle: 1.0,
             mantle_reach: 60.0,
             mantle_time: 0.3,
+            mantle_jump: 1.0,
             mantle_boost: 1.0,
             mantle_boost_speed: 430.0,
             mantle_boost_height: 75.0,
@@ -547,6 +571,7 @@ impl Params {
             "sprintAnyWay" => self.sprint_any_way,
             "gravityScale" => self.gravity_scale,
             "jumpHeight" => self.jump_height,
+            "doubleJump" => self.double_jump,
             "airJumps" => self.air_jumps,
             "airJumpHeight" => self.air_jump_height,
             "airJumpHorz" => self.air_jump_horz,
@@ -561,10 +586,12 @@ impl Params {
             "airAccel" => self.air_accel,
             "airSpeedCap" => self.air_speed_cap,
             "airRedirect" => self.air_redirect,
+            "lurch" => self.lurch,
             "lurchStrength" => self.lurch_strength,
             "lurchMax" => self.lurch_max,
             "lurchFullUntil" => self.lurch_full_until,
             "lurchZeroAt" => self.lurch_zero_at,
+            "slide" => self.slide,
             "slideStartSpeed" => self.slide_start_speed,
             "slideAirSpeed" => self.slide_air_speed,
             "slideAirFall" => self.slide_air_fall,
@@ -610,6 +637,7 @@ impl Params {
             "climbHang" => self.climb_hang,
             "climbEndBoost" => self.climb_end_boost,
             "climbPenalty" => self.climb_penalty,
+            "wallBounce" => self.wall_bounce,
             "bounceLow" => self.bounce_low,
             "bounceHigh" => self.bounce_high,
             "bounceRise" => self.bounce_rise,
@@ -618,6 +646,7 @@ impl Params {
             "bounceMiniRise" => self.bounce_mini_rise,
             "bounceMiniOut" => self.bounce_mini_out,
             "bounceInput" => self.bounce_input,
+            "grapple" => self.grapple,
             "grappleRange" => self.grapple_range,
             "grapplePull" => self.grapple_pull,
             "grappleRampMin" => self.grapple_ramp_min,
@@ -641,6 +670,7 @@ impl Params {
             "mantle" => self.mantle,
             "mantleReach" => self.mantle_reach,
             "mantleTime" => self.mantle_time,
+            "mantleJump" => self.mantle_jump,
             "mantleBoost" => self.mantle_boost,
             "mantleBoostSpeed" => self.mantle_boost_speed,
             "mantleBoostHeight" => self.mantle_boost_height,
@@ -679,6 +709,7 @@ impl Params {
             "sprintAnyWay" => &mut self.sprint_any_way,
             "gravityScale" => &mut self.gravity_scale,
             "jumpHeight" => &mut self.jump_height,
+            "doubleJump" => &mut self.double_jump,
             "airJumps" => &mut self.air_jumps,
             "airJumpHeight" => &mut self.air_jump_height,
             "airJumpHorz" => &mut self.air_jump_horz,
@@ -693,10 +724,12 @@ impl Params {
             "airAccel" => &mut self.air_accel,
             "airSpeedCap" => &mut self.air_speed_cap,
             "airRedirect" => &mut self.air_redirect,
+            "lurch" => &mut self.lurch,
             "lurchStrength" => &mut self.lurch_strength,
             "lurchMax" => &mut self.lurch_max,
             "lurchFullUntil" => &mut self.lurch_full_until,
             "lurchZeroAt" => &mut self.lurch_zero_at,
+            "slide" => &mut self.slide,
             "slideStartSpeed" => &mut self.slide_start_speed,
             "slideAirSpeed" => &mut self.slide_air_speed,
             "slideAirFall" => &mut self.slide_air_fall,
@@ -742,6 +775,7 @@ impl Params {
             "climbHang" => &mut self.climb_hang,
             "climbEndBoost" => &mut self.climb_end_boost,
             "climbPenalty" => &mut self.climb_penalty,
+            "wallBounce" => &mut self.wall_bounce,
             "bounceLow" => &mut self.bounce_low,
             "bounceHigh" => &mut self.bounce_high,
             "bounceRise" => &mut self.bounce_rise,
@@ -750,6 +784,7 @@ impl Params {
             "bounceMiniRise" => &mut self.bounce_mini_rise,
             "bounceMiniOut" => &mut self.bounce_mini_out,
             "bounceInput" => &mut self.bounce_input,
+            "grapple" => &mut self.grapple,
             "grappleRange" => &mut self.grapple_range,
             "grapplePull" => &mut self.grapple_pull,
             "grappleRampMin" => &mut self.grapple_ramp_min,
@@ -773,6 +808,7 @@ impl Params {
             "mantle" => &mut self.mantle,
             "mantleReach" => &mut self.mantle_reach,
             "mantleTime" => &mut self.mantle_time,
+            "mantleJump" => &mut self.mantle_jump,
             "mantleBoost" => &mut self.mantle_boost,
             "mantleBoostSpeed" => &mut self.mantle_boost_speed,
             "mantleBoostHeight" => &mut self.mantle_boost_height,

@@ -21,6 +21,7 @@ export const SPEC = {
 
   gravityScale:     p('Jump', 'Gravity scale', 0.8, 0.2, 2, 0.01, 'game', '× 800 hu/s²'),
   jumpHeight:       p('Jump', 'Jump height', 60, 10, 200, 1, 'game', 'Computed at full gravity, so the real apex is higher'),
+  doubleJump:       p('Jump', 'Double jump enabled', 1, 0, 1, 1, 'game', '0 also ignores the one a launch pad gives back'),
   airJumps:         p('Jump', 'Air jumps', 1, 0, 3, 1, 'game'),
   airJumpHeight:    p('Jump', 'Air jump height', 60, 10, 200, 1, 'game'),
   airJumpHorz:      p('Jump', 'Air jump steer speed', 180, 0, 500, 5, 'game'),
@@ -38,11 +39,13 @@ export const SPEC = {
   airSpeedCap:      p('Air', 'Air speed cap', 60, 5, 300, 1, 'recon', 'Higher = stronger air strafing. Inactive Titanfall 2 setting is 70'),
   airRedirect:      p('Air', 'Passive redirect', 2, 0, 500, 1, 'recon'),
 
+  lurch:            p('Lurch', 'Enabled', 1, 0, 1, 1, 'recon', 'Tap-strafing too'),
   lurchStrength:    p('Lurch', 'Strength', 0.7, 0, 1, 0.05, 'recon', 'Key taps after a jump bend momentum. Tap-strafing is this, stacked'),
   lurchMax:         p('Lurch', 'Max change (× sprint)', 0.7, 0, 3, 0.05, 'recon'),
   lurchFullUntil:   p('Lurch', 'Full strength until', 0.2, 0, 2, 0.05, 'recon'),
   lurchZeroAt:      p('Lurch', 'Fades out by', 0.5, 0.05, 3, 0.05, 'recon'),
 
+  slide:            p('Slide', 'Enabled', 1, 0, 1, 1, 'recon', '0 = crouching just slows you to a crouch. Superglides keep their own switch'),
   slideStartSpeed:  p('Slide', 'Min start speed', 200, 0, 600, 5, 'recon'),
   slideAirSpeed:    p('Slide', 'Min start speed, landing', 90, 0, 600, 5, 'recon', 'Hold crouch before you land from a jump'),
   slideAirFall:     p('Slide', 'Fall speed that counts as landing', 200, 0, 800, 10, 'recon'),
@@ -90,6 +93,7 @@ export const SPEC = {
   climbHang:        p('Climb', 'Time limit when not rising', 1, 0.1, 10, 0.1, 'recon'),
   climbEndBoost:    p('Climb', 'Pop at the top', 28, 0, 200, 1, 'recon', 'hu of height'),
   climbPenalty:     p('Climb', 'Height lost per detach', 128, 0, 400, 1, 'recon', 'Doubled by wall bounces and pushes. Resets on landing'),
+  wallBounce:       p('Wall bounce', 'Enabled', 1, 0, 1, 1, 'recon', '0 = a jump off a climb is a plain push, with no height of its own'),
   bounceLow:        p('Wall bounce', 'Green zone starts', 19, 0, 200, 1, 'recon', 'Feet height above the last ground you touched'),
   bounceHigh:       p('Wall bounce', 'Green zone ends', 47, 0, 300, 1, 'recon'),
   bounceRise:       p('Wall bounce', 'Rise at zone bottom', 110, 0, 500, 1, 'recon', 'Derived from measured bounce speeds of 350 to 484'),
@@ -99,6 +103,7 @@ export const SPEC = {
   bounceMiniOut:    p('Wall bounce', 'Mini-bounce outward', 188, 0, 800, 1, 'recon'),
   bounceInput:      p('Wall bounce', 'Side input push', 80, 0, 400, 5, 'guess'),
 
+  grapple:          p('Grapple', 'Enabled', 1, 0, 1, 1, 'game', '0 ignores the button, and lets go if the hook is out'),
   grappleRange:     p('Grapple', 'Range', 1100, 200, 5000, 50, 'game'),
   grapplePull:      p('Grapple', 'Pull speed added', 900, 100, 3000, 25, 'guess', 'Reached at the end of the ramp'),
   grappleRampMin:   p('Grapple', 'Pull speed at start', 50, 0, 1000, 10, 'game'),
@@ -123,6 +128,7 @@ export const SPEC = {
   mantle:           p('Mantle', 'Enabled', 1, 0, 1, 1, 'game'),
   mantleReach:      p('Mantle', 'Ledge reach', 60, 20, 120, 1, 'guess'),
   mantleTime:       p('Mantle', 'Duration', 0.3, 0.05, 1, 0.05, 'recon'),
+  mantleJump:       p('Mantle', 'Mantle jump', 1, 0, 1, 1, 'recon', 'Late in a mantle, jump to leave the ledge early. 0 also turns off Mantle Boost. Superglides keep their own switch'),
   mantleBoost:      p('Mantle', 'Mantle Boost', 1, 0, 1, 1, 'recon', 'Late in a mantle, jump to launch off the ledge. 0 is a plain jump. Uses the superglide window'),
   mantleBoostSpeed: p('Mantle', 'Boost speed', 430, 200, 800, 5, 'guess', 'Said to go a bit further than a superglide. No number published'),
   mantleBoostHeight: p('Mantle', 'Boost height setting', 75, 20, 200, 1, 'guess', 'Said to go a bit higher than a superglide. No number published'),

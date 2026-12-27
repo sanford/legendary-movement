@@ -456,6 +456,35 @@ For the web, copy `src/movement.js`, `movement.wasm`, `params.js` and `world.js`
 only there to get you started: `step` takes any object with the same `trace()`, so you can use your own collision. If you do use
 `World`, make a new one when the level changes.
 
+### Turn moves on and off
+
+Every move has a switch: 1 is on, 0 is off. All of them are on by default, and presets turn some off.
+
+| Switch | Off means |
+|---|---|
+| `slide` | Crouching only slows you to a crouch. For a slide with no push, leave it on and set `slideBoost` to 0 |
+| `doubleJump` | One jump until you land, even after a launch pad |
+| `lurch` | Key taps don't bend a jump, so no tap-strafing either |
+| `wallRun` | No wall runs, wall jumps or wall kicks |
+| `climb` | No climbing, so no wall bounce. With `wallRun` on, a jump straight at a wall still grabs it |
+| `wallBounce` | A jump off a climb only pushes you away |
+| `mantle` | No pulling up onto ledges, and none of the moves below that start there |
+| `mantleJump` | Pressing jump during a mantle does nothing. Turns off Mantle Boost too |
+| `mantleBoost` | A jump late in a mantle is a normal one |
+| `superglide` | Jump then crouch isn't special |
+| `grapple` | The button does nothing, and `aimGrapple` finds no target |
+
+Slidehops and air strafing have no switch of their own: slidehops go with `slide`, and air strafing is how all air movement works. You can flip a switch while the game is
+running, to unlock a move for example.
+
+| You use | Turn off wall running |
+|---|---|
+| JavaScript | `const params = { ...applyPreset('All moves'), wallRun: 0 }` |
+| Rust, Bevy | `params.wall_run = 0.0` |
+| Unreal | `SetParameter("wallRun", 0)` |
+| Godot | `set_param("wallRun", 0.0)` |
+| C | `sm_params_set(params, "wallRun", 0)` |
+
 The same inputs always give the same result, which suits replays, ghosts, bots and netcode.
 
 | File | Job |

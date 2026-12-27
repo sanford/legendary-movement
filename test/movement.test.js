@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer, launch, moveTo, emptyInput, step } from '../src/movement.js';
+import { aimGrapple, createPlayer, launch, moveTo, emptyInput, restoreAir, step } from '../src/movement.js';
 import { applyPreset, defaults, PRESETS } from '../src/params.js';
 import { World, add, box, hood, ramp, len, len2 } from '../src/world.js';
 import { buildLevel } from '../src/level.js';
@@ -21,7 +21,7 @@ function sim({ brushes = [floor()], world, P = defaults(), pos = [0, 0.1, 0] } =
     return s;
   };
   run(12); // long enough that the spawn landing isn't treated as a hop
-  return { s, run, log, P, last: (t) => log.filter((e) => e.type === t).at(-1) };
+  return { s, run, log, P, world: w, last: (t) => log.filter((e) => e.type === t).at(-1) };
 }
 
 test('sprint, walk and crouch reach their set speeds', () => {
@@ -526,6 +526,56 @@ test('sprint any way: every direction is as fast as forward, and circling stays 
   assert.deepEqual([...new Set(run(1).speeds)], [260]);
   near(run(1).drift, 0, 0.5);
   assert.ok(run(0).drift > 30, 'forward only, as in the games, creeps forward');
+});
+
+test('every move has a switch, and a move that is off stays off', () => {
+  const ledge = [floor(), box(0, 0, -300, 600, 50, 400)], wall = [floor(), box(0, 0, -300, 600, 600, 40)];
+  const mantle = (late) => ({ brushes: ledge, play: (a) => { a.run(120, (s, i) => ({ forward: 1, jumpPressed: i === 40, ...(s.mantle ? late(s) : {}), ...(pressed && !s.mantle ? { crouch: true } : {}) })); } });
+  let pressed;
+  const jumpLate = (s) => ({ jumpPressed: !!s.mantle && s.mantle.t > 0.6 && s.mantle.jumpTick == null });
+  const glide = (s) => { const go = s.mantle?.t > 0.6; const i = { jumpPressed: !!go && !pressed, crouch: !!pressed }; pressed = go; return i; };
+  const MOVES = {
+    slide: { seen: 'slide', play: (a) => { a.run(60, fwd()); a.run(40, fwd({ crouch: true })); } },
+    doubleJump: { seen: 'double jump', play: (a) => { a.run(1, { jumpPressed: true }); a.run(20); restoreAir(a.s); a.run(1, { jumpPressed: true }); } },
+    lurch: { seen: 'lurch', play: (a) => { a.run(60, fwd()); a.run(1, fwd({ jumpPressed: true })); a.run(4); a.run(1, { side: 1, lurch: true }); } },
+    grapple: { seen: 'grapple', brushes: wall, play: (a) => { a.run(1, { pitch: 0.3, grapplePressed: true }); a.run(30); } },
+    wallRun: { seen: 'wall', brushes: [floor(), box(60, 0, -1500, 24, 600, 3000)], play: (a) => a.run(60, (s, i) => ({ forward: 1, side: 0.5, yaw: -0.3, jumpPressed: i === 8 })) },
+    climb: { seen: 'climb', brushes: wall, play: (a) => a.run(80, (s, i) => ({ forward: 1, jumpPressed: i === 40 })) },
+    wallBounce: { seen: 'wall bounce', brushes: wall, play: (a) => { let n = 0; a.run(100, (s, i) => ({ forward: 1, jumpPressed: i === 57 || !!s.climb && ++n === 3 })); } },
+    mantle: { seen: 'mantle', ...mantle(() => ({})) },
+    mantleJump: { seen: 'jump', times: 2, extra: { mantleBoost: 0, superglide: 0 }, ...mantle(jumpLate) },
+    mantleBoost: { seen: 'mantle boost', ...mantle(jumpLate) },
+    superglide: { seen: 'superglide', ...mantle(glide) },
+  };
+  for (const [k, m] of Object.entries(MOVES)) {
+    for (const value of [1, 0, false, undefined]) {
+      pressed = false;
+      const P = { ...defaults(), ...m.extra, [k]: value }, a = sim({ brushes: m.brushes, P });
+      m.play(a);
+      assert.equal(a.log.filter((e) => e.type === m.seen).length >= (m.times ?? 1), value !== 0 && value !== false, `${k}: ${value} gave ${a.log.map((e) => e.type)}`);
+      assert.ok(a.s.pos.every(Number.isFinite));
+    }
+  }
+});
+
+test('switching a move off in the middle of it ends it', () => {
+  const a = sim(); a.run(60, fwd()); a.run(5, fwd({ crouch: true })); assert.ok(a.s.sliding);
+  a.P.slide = 0; a.run(1, fwd({ crouch: true })); assert.ok(!a.s.sliding);
+  const b = sim({ brushes: [floor(), box(0, 0, -900, 600, 900, 40)] }); b.run(1, { pitch: 0.4, grapplePressed: true }); b.run(25); assert.ok(b.s.grapple);
+  assert.ok(aimGrapple(b.s, 0, 0.4, b.P, b.world));
+  b.P.grapple = 0; b.run(1); assert.ok(!b.s.grapple && !aimGrapple(b.s, 0, 0.4, b.P, b.world));
+});
+
+test('no mantle jump: no boost either, the mantle still finishes, and a superglide still works', () => {
+  for (const extra of [{}, { superglide: 0 }, { mantleBoost: 0 }]) {
+    const a = sim({ brushes: [floor(), box(0, 0, -300, 600, 50, 400)], P: { ...defaults(), ...extra, mantleJump: 0 } });
+    a.run(120, (s, i) => ({ forward: 1, jumpPressed: i === 40 || s.mantle?.t > 0.6 }));
+    assert.ok(a.last('mantle') && a.log.filter((e) => e.type === 'jump').length === 1 && !a.last('mantle boost'), a.log.map((e) => e.type).join());
+    assert.ok(a.s.grounded && a.s.pos[1] > 49);
+  }
+  let pressed; const a = sim({ brushes: [floor(), box(0, 0, -300, 600, 50, 400)], P: { ...defaults(), mantleJump: 0 } });
+  a.run(120, (s, n) => { const go = s.mantle?.t > 0.6, i = { forward: 1, jumpPressed: n === 40 || go && !pressed, crouch: !!pressed }; pressed = go; return i; });
+  assert.ok(a.last('superglide'));
 });
 
 test('src/movement.wasm was built from the Rust that is here (npm run wasm)', async () => {

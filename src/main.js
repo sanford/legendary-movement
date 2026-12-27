@@ -235,10 +235,10 @@ const TEXT = {
   'wall jump': (e) => `Wall jump after ${(e.ticks * TICK).toFixed(2)} s: ${e.gain >= 0 ? '+' : ''}${e.gain.toFixed(0)}`,
   'wall bounce': (e) => `Wall bounce at ${e.height.toFixed(0)}: rises ${e.rise.toFixed(0)}`,
   'mini-bounce': (e) => (e.kick ? 'Crouch kick' : `Mini-bounce at ${e.height.toFixed(0)}. Green zone starts at ${P.bounceLow}`),
-  'wall push': (e) => `Wall push at ${e.height.toFixed(0)}. Green zone ends at ${P.bounceHigh}`,
+  'wall push': (e) => (P.wallBounce ? `Wall push at ${e.height.toFixed(0)}. Green zone ends at ${P.bounceHigh}` : 'Wall push'),
   'mantle boost': (e) => `Mantle boost! ${e.speed.toFixed(0)} hu/s`,
   superglide: (e) => `Superglide! ${e.speed.toFixed(0)} hu/s`,
-  'superglide miss': (e) => (P.mantleBoost && /early/.test(e.why) ? 'Too early to boost. Jump in the green' : `No superglide: ${e.why}`),
+  'superglide miss': (e) => (P.mantleJump && P.mantleBoost && /early/.test(e.why) ? 'Too early to boost. Jump in the green' : `No superglide: ${e.why}`),
   climb: () => 'Climb',
   lurch: (e) => `Lurch ${e.turn.toFixed(0)}°`,
   hop: () => 'Hop', 'slide jump': () => 'Slide jump', 'double jump': () => 'Double jump', mantle: () => 'Mantle',
@@ -428,7 +428,7 @@ function hud() {
   $('state').textContent = stateName(player);
   // Height gauge for wall bounces: shown on a wall, or in the air about to meet one.
   const near = player.climb || (!player.grounded && P.climb && predictWall(player, P, world, 0.4, true));
-  $('gauge').hidden = !near;
+  $('gauge').hidden = !near || !P.wallBounce;
   if (near) {
     const pct = (h) => `${Math.max(0, Math.min(100, h / P.climbCutoff * 100))}%`;
     $('green').style.bottom = pct(P.bounceLow); $('green').style.height = pct(P.bounceHigh - P.bounceLow);
@@ -436,7 +436,7 @@ function hud() {
     $('gauge').classList.toggle('go', !!player.climb && climbZone(player, P) === 'green');
   }
   // Mantle Boost prompt: a bar that fills as you come over the ledge. Jump while the marker is in the green.
-  const m = P.mantleBoost && player.mantle;
+  const m = P.mantleJump && P.mantleBoost && player.mantle;
   $('boost').hidden = !m;
   if (m) {
     const from = Math.max(0.5, 1 - P.glideWindow / P.mantleTime), go = m.t >= from && m.jumpTick == null;
