@@ -182,6 +182,17 @@ bool ULegendaryMovementComponent::PredictWall(FVector& Normal, float& Closeness,
 	return true;
 }
 
+bool ULegendaryMovementComponent::ClimbGauge(double& Height, bool& bGreen) const
+{
+	FSweep Sweep = { GetWorld(), Channel, RopeChannel, FCollisionQueryParams(SCENE_QUERY_STAT(LegendaryMovement), false, GetOwner()) };
+	int32_t Zone = 0;
+	Height = 0;
+	const bool bShow = sm_player_climb_gauge(Player, Params, Trace, &Sweep, &Height, &Zone) == 1;
+	bGreen = bShow && Zone == 1 && State() == ELegendaryState::Climb;
+	return bShow;
+}
+
+float ULegendaryMovementComponent::SlideCooldown() const { return Read(Player).slide_cooldown; }
 bool ULegendaryMovementComponent::SetParameter(FString Name, double Value) { Ensure(); return sm_params_set(Params, TCHAR_TO_UTF8(*Name), Value) == 1; }
 double ULegendaryMovementComponent::GetParameter(FString Name) const { return Params ? sm_params_get(Params, TCHAR_TO_UTF8(*Name)) : NAN; }
 ELegendaryState ULegendaryMovementComponent::State() const { return ELegendaryState(Read(Player).state); }

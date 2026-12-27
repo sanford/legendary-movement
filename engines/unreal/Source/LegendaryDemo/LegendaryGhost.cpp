@@ -117,3 +117,14 @@ void ULegendaryRecords::Add(double Time, const TArray<double>& Sections, const F
 	Times.SetNum(FMath::Min(10, Times.Num()));
 	if (!UGameplayStatics::SaveGameToSlot(this, Slot, 0)) UE_LOG(LogTemp, Warning, TEXT("Couldn't save the lap"));
 }
+
+ULegendaryChoices* ULegendaryChoices::Open()
+{
+	ULegendaryChoices* Choices = Cast<ULegendaryChoices>(UGameplayStatics::LoadGameFromSlot(TEXT("choices"), 0));
+	return Choices ? Choices : NewObject<ULegendaryChoices>();
+}
+
+void ULegendaryChoices::Save()
+{
+	if (!UGameplayStatics::SaveGameToSlot(this, TEXT("choices"), 0)) UE_LOG(LogTemp, Warning, TEXT("Couldn't save the controller layout"));
+}

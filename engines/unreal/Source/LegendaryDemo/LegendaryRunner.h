@@ -27,6 +27,26 @@ public:
 	virtual bool InputKey(const FInputKeyEventArgs& Args) override;
 	FVector2D Left = FVector2D::ZeroVector, Right = FVector2D::ZeroVector; // up and right are positive
 	bool bPad = false; // whether a controller was used last
+	bool bPlayStation = false;
+
+	virtual void BeginPlay() override;
+	/** Looks at which controller is there, a few times a second. True if the one you were playing on has just gone. */
+	bool LostPad(double DeltaTime);
+
+private:
+	bool bGone = false;
+	double Checked = 0;
+};
+
+/** What the buttons do. The same three layouts as src/input.js. */
+struct FPadLayout
+{
+	const TCHAR* Name;
+	FKey Jump, Crouch, Grapple;
+
+	static const TArray<FPadLayout>& All();
+	/** What's printed on a button. */
+	static FString Label(const FKey& Key, bool bPlayStation);
 };
 
 /** A first-person player on the speed course. WASD, mouse, Space, Ctrl or C, Q or right click, R to restart. A gamepad works too. */
@@ -45,6 +65,14 @@ public:
 	FString Message;
 	double MessageLeft = 0;
 	bool bPaused = false, bInReach = false;
+	FString PauseNote; // why it paused, if you didn't ask it to
+	UPROPERTY() TObjectPtr<ULegendaryChoices> Choices;
+	const FPadLayout& Pad() const { return FPadLayout::All()[Choices ? FMath::Clamp(Choices->PadLayout, 0, FPadLayout::All().Num() - 1) : 0]; }
+	/** The last eight seconds, for the graph: speed in inches a second, and the colour of a move if there was one. */
+	struct FMoment { float Speed; FColor Mark; };
+	TArray<FMoment> History;
+	static constexpr int32 HistoryLength = 480;
+	float Peak = 0;
 	UPROPERTY() TObjectPtr<ULegendaryRecords> Records;
 	/** How far through pulling up a ledge, 0 to 1, or -1. The boost comes from jumping late in it. */
 	double Mantling() const;
@@ -81,6 +109,7 @@ private:
 	bool bStickCrouch = false, bGrapple = false, bCrouchTap = false, bWheel = false, bWheelWas = false;
 	int32 TapX = 0, TapY = 0; // keys tapped since the last step, so a press shorter than a step still counts
 	double KeyX = 0, KeyY = 0;
+	FColor Mark = FColor(0, 0, 0, 0); // of the step being taken
 	int64 MantleAt = -1000;
 	double TurnTime = 0;    // how long the stick has been held right over
 	double MouseScale = 1;  // screen pixels in each of the browser's

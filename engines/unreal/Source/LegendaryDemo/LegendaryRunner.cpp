@@ -6,7 +6,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Dom/JsonObject.h"
+#include "GameFramework/InputDeviceSubsystem.h"
 #include "GameFramework/PlayerController.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 #include "InputCoreTypes.h"
 #include "LegendarySound.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -33,6 +35,65 @@ bool ALegendaryControls::InputKey(const FInputKeyEventArgs& Args)
 	if (!Args.Key.IsGamepadKey()) { if (!Args.Key.IsAnalog()) bPad = false; }
 	else if (!Args.Key.IsAnalog() || FMath::Abs(V) > 0.5) bPad = true;
 	return Super::InputKey(Args);
+}
+
+void ALegendaryControls::BeginPlay()
+{
+	Super::BeginPlay();
+	IPlatformInputDeviceMapper::Get().GetOnInputDeviceConnectionChange().AddWeakLambda(this, [this](EInputDeviceConnectionState Now, FPlatformUserId, FInputDeviceId)
+	{
+		if (Now == EInputDeviceConnectionState::Disconnected && bPad) bGone = true;
+	});
+}
+
+bool ALegendaryControls::LostPad(double DeltaTime)
+{
+	Checked += DeltaTime;
+	if (bPad && Checked > 0.25)
+	{
+		Checked = 0;
+#if PLATFORM_WASM
+		// Unreal's web version doesn't say which controller it is, so ask the browser. 0 none, 1 any, 2 PlayStation.
+		const int32 Kind = MAIN_THREAD_EM_ASM_INT({
+			var kind = 0;
+			Array.from(navigator.getGamepads()).forEach(function(pad) {
+				if (pad && pad.connected) kind = Math.max(kind, (new RegExp("054c|playstation|dualsense|dualshock", "i")).test(pad.id) ? 2 : 1);
+			});
+			return kind;
+		});
+		bPlayStation = Kind == 2;
+		if (!Kind) bGone = true;
+#else
+		const FString Name = UInputDeviceSubsystem::Get()->GetMostRecentlyUsedHardwareDevice(GetPlatformUserId()).HardwareDeviceIdentifier.ToString();
+		bPlayStation = Name.Contains(TEXT("PS4")) || Name.Contains(TEXT("PS5")) || Name.Contains(TEXT("DualS")) || Name.Contains(TEXT("PlayStation"));
+#endif
+	}
+	if (!bGone) return false;
+	bGone = bPad = false;
+	Left = Right = FVector2D::ZeroVector; // it can't say it let go
+	return true;
+}
+
+const TArray<FPadLayout>& FPadLayout::All()
+{
+	static const TArray<FPadLayout> Layouts = {
+		{ TEXT("Default"), EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_LeftShoulder },
+		{ TEXT("Bumper Jumper"), EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Bottom },
+		{ TEXT("Bumpers"), EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_FaceButton_Bottom },
+	};
+	return Layouts;
+}
+
+FString FPadLayout::Label(const FKey& Key, bool bPlayStation)
+{
+	static const TArray<TTuple<FKey, const TCHAR*, const TCHAR*>> Names = {
+		{ EKeys::Gamepad_FaceButton_Bottom, TEXT("A"), TEXT("Cross") }, { EKeys::Gamepad_FaceButton_Right, TEXT("B"), TEXT("Circle") },
+		{ EKeys::Gamepad_LeftShoulder, TEXT("LB"), TEXT("L1") }, { EKeys::Gamepad_RightShoulder, TEXT("RB"), TEXT("R1") },
+		{ EKeys::Gamepad_LeftTrigger, TEXT("LT"), TEXT("L2") }, { EKeys::Gamepad_Special_Right, TEXT("Menu"), TEXT("Options") },
+		{ EKeys::Gamepad_Special_Left, TEXT("View"), TEXT("Create") },
+	};
+	for (const auto& [Button, Xbox, PlayStation] : Names) if (Button == Key) return bPlayStation ? PlayStation : Xbox;
+	return Key.GetDisplayName().ToString();
 }
 
 ALegendaryRunner::ALegendaryRunner()
@@ -80,6 +141,7 @@ void ALegendaryRunner::BeginPlay()
 	Course.Build(GetWorld()->SpawnActor<AActor>(), true);
 	Move->OnMoved.AddDynamic(this, &ALegendaryRunner::Moved);
 	Records = ULegendaryRecords::Open(Course.Version);
+	Choices = ULegendaryChoices::Open();
 	if (Records->Times.Num()) { Course.Best = Records->Times[0]; Course.BestSplits = Records->Splits; Rival = Records->Ghost; }
 	Sound->Start();
 	SkyPaint = Sky->CreateDynamicMaterialInstance(0);
@@ -105,6 +167,11 @@ void ALegendaryRunner::BeginPlay()
 	Move->AfterStep = [this]
 	{
 		Ticks++;
+		const float Speed = Move->Velocity().Size2D() / Cm;
+		if (History.Num() >= HistoryLength) History.RemoveAt(0, 1, EAllowShrinking::No);
+		History.Add({ Speed, Mark });
+		Mark = FColor(0, 0, 0, 0);
+		Peak = FMath::Max(Peak, Speed);
 		TapX = TapY = 0; bCrouchTap = false;
 		const FVector Feet = FLegendaryCourse::FromUnreal(Move->Feet());
 		Trail.Add(Feet + FVector(0, 2, 0));
@@ -154,6 +221,7 @@ void ALegendaryRunner::BeginPlay()
 void ALegendaryRunner::StartOver()
 {
 	Course.Begin(Move);
+	History.Reset(); Peak = 0;
 	Settle(Course.StartYaw);
 }
 
@@ -236,10 +304,10 @@ void ALegendaryRunner::ReadInputs(const ALegendaryControls* Keys, double DeltaTi
 	if (Went({ EKeys::D, EKeys::Right }) && !Held({ EKeys::D, EKeys::Right })) TapX = 1;
 	if (Went({ EKeys::A, EKeys::Left }) && !Held({ EKeys::A, EKeys::Left })) TapX = -1;
 	if (Went({ EKeys::MouseScrollUp })) bWheel = true;
-	if (Went({ EKeys::Gamepad_FaceButton_Right })) bStickCrouch = !bStickCrouch;
+	if (Went({ Pad().Crouch })) bStickCrouch = !bStickCrouch;
 	if (Went({ EKeys::Gamepad_LeftTrigger, EKeys::LeftControl, EKeys::C, EKeys::LeftShift, EKeys::RightShift })) { bCrouchTap = true; bStickCrouch = false; } // so letting go always stands you up
-	if (Went({ EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom })) Move->PressJump();
-	if (Went({ EKeys::Q, EKeys::E, EKeys::RightMouseButton, EKeys::Gamepad_LeftShoulder })) bGrapple = true;
+	if (Went({ EKeys::SpaceBar, Pad().Jump })) Move->PressJump();
+	if (Went({ EKeys::Q, EKeys::E, EKeys::RightMouseButton, Pad().Grapple })) bGrapple = true;
 	if (Went({ EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Up, EKeys::Left, EKeys::Down, EKeys::Right })) Move->PressMoveKey();
 	Move->bCrouch = bStickCrouch || Held({ EKeys::LeftControl, EKeys::C, EKeys::LeftShift, EKeys::RightShift, EKeys::Gamepad_LeftTrigger });
 }
@@ -283,15 +351,24 @@ void ALegendaryRunner::Tick(float DeltaTime)
 	FrameTime += DeltaTime; Frames++;
 	if (FrameTime >= 10) { UE_LOG(LogTemp, Display, TEXT("Frames a second: %.1f"), Frames / FrameTime); FrameTime = 0; Frames = 0; }
 	DeltaTime = FMath::Min(DeltaTime, 0.1f); // a hitch mustn't swing the view
-	const ALegendaryControls* Keys = Cast<ALegendaryControls>(GetController());
+	ALegendaryControls* Keys = Cast<ALegendaryControls>(GetController());
 	if (Keys)
 	{
+		if (Keys->LostPad(DeltaTime) && !bPaused) { bPaused = true; PauseNote = TEXT("Your controller disconnected, so the game is paused"); }
+		if (bPaused)
+		{
+			const int32 Turn = Keys->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Right) || Keys->WasInputKeyJustPressed(EKeys::Right) ? 1
+				: Keys->WasInputKeyJustPressed(EKeys::Gamepad_DPad_Left) || Keys->WasInputKeyJustPressed(EKeys::Left) ? -1 : 0;
+			const int32 Count = FPadLayout::All().Num();
+			if (Turn) { Choices->PadLayout = (FMath::Clamp(Choices->PadLayout, 0, Count - 1) + Turn + Count) % Count; Choices->Save(); }
+		}
 		// Esc only ever pauses: the browser lets go of the mouse by itself then, and takes it back on a click.
 		if (Keys->WasInputKeyJustPressed(EKeys::Escape)) bPaused = true;
 		else if (Keys->WasInputKeyJustPressed(EKeys::Gamepad_Special_Right)) bPaused = !bPaused;
 		else if (bPaused && Keys->WasInputKeyJustPressed(EKeys::LeftMouseButton)) bPaused = false;
 		if (Keys->WasInputKeyJustPressed(EKeys::R) || Keys->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left)) { bPaused = false; Watch.Reset(); StartOver(); } // after watching a lap, you race it
 		if (Keys->WasInputKeyJustPressed(EKeys::G)) bGhost = !bGhost;
+		if (!bPaused) PauseNote.Empty();
 		if (bPaused) { bStickCrouch = bGrapple = false; TurnTime = 0; Sound->Update(0, 0, false); DrawLights(FLegendaryCourse::FromUnreal(Camera->GetComponentLocation())); return; }
 		ReadInputs(Keys, DeltaTime);
 	}
@@ -375,6 +452,14 @@ void ALegendaryRunner::DrawLights(const FVector& From)
 
 void ALegendaryRunner::Moved(ELegendaryEvent Event, float Speed, float Value)
 {
+	switch (Event) // the dots on the speed graph
+	{
+		case ELegendaryEvent::Slide: Mark = FColor(0xf2, 0xc1, 0x4e); break;
+		case ELegendaryEvent::WallKick: case ELegendaryEvent::WallJump: Mark = FColor(0x5f, 0xd3, 0xc6); break;
+		case ELegendaryEvent::Lurch: Mark = FColor(0xff, 0x8f, 0x6b); break;
+		case ELegendaryEvent::WallBounce: case ELegendaryEvent::Superglide: case ELegendaryEvent::MantleBoost: Mark = FColor(0x8f, 0xdc, 0x7a); break;
+		default: break;
+	}
 	switch (Event)
 	{
 		case ELegendaryEvent::Jump: case ELegendaryEvent::Hop: case ELegendaryEvent::SlideJump: case ELegendaryEvent::DoubleJump: case ELegendaryEvent::WallKick:
@@ -416,21 +501,55 @@ void ALegendaryHUD::DrawHUD()
 	const FLinearColor White(1, 1, 1), Soft(0.75f, 0.85f, 0.9f);
 	const ALegendaryControls* Keys = Cast<ALegendaryControls>(PlayerOwner);
 	const bool bPad = Keys && Keys->bPad;
+	auto Button = [&](const FKey& Key) { return FPadLayout::Label(Key, Keys && Keys->bPlayStation); };
+	const FPadLayout& Pad = Runner->Pad();
 	const bool bRunning = Course.Sections.IsValidIndex(Course.Section);
 	Centre(bRunning ? FString::Printf(TEXT("%.2f"), Course.Time) : TEXT("Speed course: the clock starts at the line"), 20 * Size, bRunning ? 2.2f : 1.2f, White);
 	if (bRunning)
 	{
 		Centre(FString::Printf(TEXT("%d/%d  %s"), Course.Section + 1, Course.Sections.Num(), *Course.Sections[Course.Section].Name), 70 * Size, 1.1f, Soft);
-		if (!Course.Cleared.Contains(Course.Section)) Centre(bPad ? Course.Sections[Course.Section].Tip.Replace(TEXT("(Q)"), TEXT("(LB)")) : Course.Sections[Course.Section].Tip, H - 90 * Size, 1, Soft);
+		if (!Course.Cleared.Contains(Course.Section)) Centre(bPad ? Course.Sections[Course.Section].Tip.Replace(TEXT("(Q)"), *(TEXT("(") + Button(Pad.Grapple) + TEXT(")"))) : Course.Sections[Course.Section].Tip, H - 90 * Size, 1, Soft);
 	}
 	if (Course.Best > 0) DrawText(FString::Printf(TEXT("Best %.2f  %s"), Course.Best, *FLegendaryCourse::Medal(Course.Best)), White, 20 * Size, 20 * Size, Font, 1.2f * Size);
 	Centre(FString::Printf(TEXT("%.0f km/h"), Runner->Move->Velocity().Size2D() * 0.036), H - 60 * Size, 1.5f, White);
-	DrawText(bPad ? TEXT("A jump  LT slide  B crouch on, off  LB grapple  Menu pause  View restart") : TEXT("WASD  Space jump  Ctrl or C slide  Q grapple  G ghost  Esc pause  R restart"), Soft, 20 * Size, H - 30 * Size, Font, 0.8f * Size);
+	DrawText(bPad ? FString::Printf(TEXT("%s jump  %s slide  %s crouch on, off  %s grapple  %s pause  %s restart"), *Button(Pad.Jump), *Button(EKeys::Gamepad_LeftTrigger), *Button(Pad.Crouch),
+		*Button(Pad.Grapple), *Button(EKeys::Gamepad_Special_Right), *Button(EKeys::Gamepad_Special_Left)) : FString(TEXT("WASD  Space jump  Ctrl or C slide  Q grapple  G ghost  Esc pause  R restart")), Soft, 20 * Size, H - 30 * Size, Font, 0.8f * Size);
+	// The last eight seconds of speed, with a dot for each move that changed it. Dashes mark a sprint.
+	{
+		const float GW = 250 * Size, GH = 56 * Size, X = 20 * Size, Y = H - 104 * Size, Top = FMath::Max(600.f, Runner->Peak * 1.1f);
+		auto AtX = [&](int32 I) { return X + GW * I / Runner->HistoryLength; };
+		auto AtY = [&](float Speed) { return Y + GH - 2 * Size - Speed / Top * (GH - 4 * Size); };
+		const ELegendaryState State = Runner->Move->State();
+		static const TCHAR* Names[] = { TEXT("ground"), TEXT("crouch"), TEXT("slide"), TEXT("air"), TEXT("wall run"), TEXT("climb"), TEXT("mantle"), TEXT("grapple") };
+		const float Wait = Runner->Move->SlideCooldown();
+		DrawRect(FLinearColor(0.004f, 0.006f, 0.02f, 0.6f), X - 8 * Size, Y - 26 * Size, GW + 16 * Size, GH + 32 * Size);
+		DrawText(FString::Printf(TEXT("%s   peak %.0f km/h   %s"), Names[int32(State)], Runner->Peak * 0.09144, Wait > 0 ? *FString::Printf(TEXT("slide boost in %.1f s"), Wait) : TEXT("slide boost ready")), Soft, X, Y - 22 * Size, Font, 0.7f * Size);
+		const float Sprint = AtY(Runner->Move->GetParameter(TEXT("sprintSpeed")));
+		for (float At = 0; At < GW; At += 10 * Size) DrawLine(X + At, Sprint, X + At + 5 * Size, Sprint, FLinearColor(1, 1, 1, 0.33f));
+		const TArray<ALegendaryRunner::FMoment>& Past = Runner->History;
+		for (int32 I = 2; I < Past.Num(); I += 2) DrawLine(AtX(I - 2), AtY(Past[I - 2].Speed), AtX(I), AtY(Past[I].Speed), White, 1.5f * Size);
+		for (int32 I = 0; I < Past.Num(); I++) if (Past[I].Mark.A) DrawRect(FLinearColor(Past[I].Mark), AtX(I) - 2.5f * Size, AtY(Past[I].Speed) - 2.5f * Size, 5 * Size, 5 * Size);
+	}
+	// How high your feet are on a wall. Jump off while the mark is in the green for a wall bounce.
+	double Height = 0;
+	bool bGreen = false;
+	if (!Runner->bPaused && Runner->Move->ClimbGauge(Height, bGreen))
+	{
+		auto Value = [&](const TCHAR* Name) { return Runner->Move->GetParameter(Name); };
+		const float GW = 10 * Size, GH = 120 * Size, X = W / 2 - 60 * Size, Y = H / 2 - 60 * Size;
+		auto Up = [&](double Inches) { return GH * float(FMath::Clamp(Inches / Value(TEXT("climbCutoff")), 0.0, 1.0)); };
+		const float Low = Up(Value(TEXT("bounceLow"))), High = Up(Value(TEXT("bounceHigh")));
+		DrawRect(FLinearColor(0.01f, 0.02f, 0.05f, 0.8f), X, Y, GW, GH);
+		DrawRect(bGreen ? FLinearColor(0.3f, 1, 0.45f) : FLinearColor(0.1f, 0.45f, 0.2f), X, Y + GH - High, GW, High - Low);
+		DrawRect(White, X - 5 * Size, Y + GH - Up(Height) - 1.5f * Size, GW + 10 * Size, 3 * Size);
+	}
 	if (Runner->bPaused)
 	{
 		DrawRect(FLinearColor(0.004f, 0.006f, 0.02f, 0.75f), 0, 0, W, H);
 		Centre(TEXT("Paused"), H * 0.38f, 2.4f, White);
-		Centre(bPad ? TEXT("Menu to keep going, View to start over") : TEXT("Click to keep going, R to start over"), H * 0.5f, 1.2f, Soft);
+		if (!Runner->PauseNote.IsEmpty()) Centre(Runner->PauseNote, H * 0.32f, 1.1f, FLinearColor(1, 0.85f, 0.3f));
+		Centre(bPad ? Button(EKeys::Gamepad_Special_Right) + TEXT(" to keep going, ") + Button(EKeys::Gamepad_Special_Left) + TEXT(" to start over") : FString(TEXT("Click to keep going, R to start over")), H * 0.48f, 1.2f, Soft);
+		Centre(FString::Printf(TEXT("Controller buttons: <  %s  >   %s jump, %s crouch, %s grapple"), Pad.Name, *Button(Pad.Jump), *Button(Pad.Crouch), *Button(Pad.Grapple)), H * 0.54f, 0.9f, Soft);
 		for (int32 I = 0; I < FMath::Min(5, Runner->Records->Times.Num()); I++)
 			Centre(FString::Printf(TEXT("%d.  %.3f  %s"), I + 1, Runner->Records->Times[I], *FLegendaryCourse::Medal(Runner->Records->Times[I])), H * 0.6f + I * 28 * Size, 1.1f, White);
 	}
@@ -445,7 +564,7 @@ void ALegendaryHUD::DrawHUD()
 		DrawRect(FLinearColor(0.01f, 0.02f, 0.05f, 0.8f), X, Y, BW, 12 * Size);
 		DrawRect(At >= From ? FLinearColor(0.3f, 1, 0.45f) : FLinearColor(0.1f, 0.45f, 0.2f), X + BW * From, Y, BW * (1 - From), 12 * Size);
 		DrawRect(White, X + BW * At - 2 * Size, Y - 4 * Size, 4 * Size, 20 * Size);
-		Centre(bPad ? TEXT("A: boost") : TEXT("Space: boost"), Y + 18 * Size, 0.9f, Soft);
+		Centre((bPad ? Button(Pad.Jump) : FString(TEXT("Space"))) + TEXT(": boost"), Y + 18 * Size, 0.9f, Soft);
 	}
 }
 

@@ -72,7 +72,9 @@ int32 ULegendaryReplayCommandlet::Lap(const FString& Path)
 int32 ULegendaryReplayCommandlet::Main(const FString& Arguments)
 {
 	if (FParse::Param(*Arguments, TEXT("lap"))) return Lap(FPaths::ProjectContentDir() / TEXT("Course/lap.json"));
-	FString Path = FPaths::ProjectDir() / TEXT("../../conformance/runs.json"), Text, Only;
+	FString Path = FPaths::ProjectDir() / TEXT("../../conformance/runs.json"), Text, Only, Off; // -off=slide plays them with a move switched off, and lists what still happened
+	TMap<FString, int32> Happened;
+	FParse::Value(*Arguments, TEXT("off="), Off);
 	FParse::Value(*Arguments, TEXT("runs="), Path);
 	FParse::Value(*Arguments, TEXT("only="), Only);
 	TSharedPtr<FJsonObject> Data;
@@ -113,6 +115,7 @@ int32 ULegendaryReplayCommandlet::Main(const FString& Arguments)
 
 		auto Vec = [](const TArray<TSharedPtr<FJsonValue>>& A, int32 I) { return FVector(-A[I + 2]->AsNumber(), A[I]->AsNumber(), A[I + 1]->AsNumber()) * 2.54; };
 		Move->Place(Vec(Run->GetArrayField(TEXT("pos")), 0), Vec(Run->GetArrayField(TEXT("vel")), 0));
+		if (!Off.IsEmpty() && !Move->SetParameter(Off, 0)) { UE_LOG(LogReplay, Error, TEXT("There is no switch called %s"), *Off); return 1; }
 		Seen.Reset();
 		const TArray<TSharedPtr<FJsonValue>>& States = Run->GetArrayField(TEXT("states"));
 		int32 Tick = 0, State = 0, FirstOff = -1;
@@ -135,24 +138,32 @@ int32 ULegendaryReplayCommandlet::Main(const FString& Arguments)
 				Tick++;
 				if (State < States.Num() && int32(States[State]->AsArray()[0]->AsNumber()) == Tick)
 				{
-					const double Off = FVector::Dist(Move->Feet(), Vec(States[State++]->AsArray(), 1)) / 2.54;
-					Worst = FMath::Max(Worst, Off);
-					if (Off > 1 && FirstOff < 0) FirstOff = Tick;
+					const double Miss = FVector::Dist(Move->Feet(), Vec(States[State++]->AsArray(), 1)) / 2.54;
+					Worst = FMath::Max(Worst, Miss);
+					if (Miss > 1 && FirstOff < 0) FirstOff = Tick;
 				}
 			}
 		}
+		if (!Off.IsEmpty()) for (const FString& One : Seen) Happened.FindOrAdd(One)++;
 		TArray<FString> Want;
 		for (const TSharedPtr<FJsonValue>& Event : Run->GetArrayField(TEXT("events"))) Want.Add(Event->AsArray()[1]->AsString());
 		const bool bEvents = Seen == Want, bOk = bEvents && Worst < 1, bKnown = !bOk && bEvents && Worst < 2 && Name == Known;
 		Failed += !bOk && !bKnown;
 		int32 Same = 0;
 		while (Same < Seen.Num() && Same < Want.Num() && Seen[Same] == Want[Same]) Same++;
-		UE_LOG(LogReplay, Display, TEXT("%s %s: worst %.3f hu%s"), bOk ? TEXT("ok   ") : bKnown ? TEXT("known") : TEXT("DIFF "), *Name, Worst, bOk ? TEXT("") : *FString::Printf(TEXT(", first off at tick %d of %d, events %s"), FirstOff, Tick,
+		if (Off.IsEmpty()) UE_LOG(LogReplay, Display, TEXT("%s %s: worst %.3f hu%s"), bOk ? TEXT("ok   ") : bKnown ? TEXT("known") : TEXT("DIFF "), *Name, Worst, bOk ? TEXT("") : *FString::Printf(TEXT(", first off at tick %d of %d, events %s"), FirstOff, Tick,
 			bEvents ? TEXT("match") : *FString::Printf(TEXT("part at %d of %d: got %s, want %s"), Same, Want.Num(), Same < Seen.Num() ? *Seen[Same] : TEXT("nothing"), Same < Want.Num() ? *Want[Same] : TEXT("nothing"))));
 		Matched += bOk; Total++; Ticks += Tick;
 		GEngine->DestroyWorldContext(World);
 		World->DestroyWorld(false);
 		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
+	}
+	if (!Off.IsEmpty())
+	{
+		FString All;
+		for (const auto& [What, Times] : Happened) All += FString::Printf(TEXT("%s %d, "), *What, Times);
+		UE_LOG(LogReplay, Display, TEXT("Without %s: %s"), *Off, *All);
+		return 0;
 	}
 	UE_LOG(LogReplay, Display, TEXT("%d of %d runs match, %.0f us per tick"), Matched, Total, Spent / FMath::Max(1, Ticks) * 1e6);
 	return Failed || !Total ? 1 : 0;

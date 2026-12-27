@@ -1,6 +1,6 @@
 //! C interface. `include/legendary_movement.h` is the documentation; keep the two in step.
 #![allow(clippy::missing_safety_doc)] // the rules are in the header
-use movement::{EventKind, Hull, Input, Params, Player, State, Trace, World, SPECS};
+use movement::{ClimbZone, EventKind, Hull, Input, Params, Player, State, Trace, World, SPECS};
 use std::ffi::{c_char, c_void, CStr};
 
 /// On the web, this library shares its memory with the C or C++ program it's linked into. Rust's own allocator would
@@ -134,6 +134,18 @@ pub unsafe extern "C" fn sm_player_predict_wall(
     let Some(wall) = player.predict_wall(params, &Callback { call, user }, seconds, false) else { return 0 };
     if !normal.is_null() { normal.write(wall.normal.into()); }
     if !closeness.is_null() { closeness.write(wall.closeness); }
+    1
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn sm_player_climb_gauge(
+    player: *const Player, params: *const Params, trace: Option<TraceFn>, user: *mut c_void, height: *mut f64, zone: *mut i32,
+) -> i32 {
+    let (Some(player), Some(params), Some(call)) = (player.as_ref(), params.as_ref(), trace) else { return 0 };
+    if params.climb == 0.0 || params.wall_bounce == 0.0 { return 0; }
+    if player.state() != State::Climb && player.predict_wall(params, &Callback { call, user }, 0.4, true).is_none() { return 0; }
+    if !height.is_null() { height.write(player.climb_height()); }
+    if !zone.is_null() { zone.write(match player.climb_zone(params) { ClimbZone::Mini => 0, ClimbZone::Green => 1, ClimbZone::Neutral => 2 }); }
     1
 }
 

@@ -91,6 +91,10 @@ public:
 
 	/** The wall you're about to touch, and how close it is from 0 to 1, to lean the camera before contact. False if there is none. */
 	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") bool PredictWall(FVector& Normal, float& Closeness, float Seconds = 0.25f) const;
+	/** For showing wall bounces: true while climbing or about to reach a wall. Height is the feet's, in inches above the last footing. bGreen means a jump now is a wall bounce. */
+	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") bool ClimbGauge(double& Height, bool& bGreen) const;
+	/** Seconds until a slide boosts again. */
+	UFUNCTION(BlueprintPure, Category = "Legendary Movement") float SlideCooldown() const;
 	/** How far stairs have lifted you since you last asked. Take it off the camera's height and ease it back, for smooth stairs. */
 	UFUNCTION(BlueprintCallable, Category = "Legendary Movement") float TakeStairs() { const float Out = Stairs; Stairs = 0; return Out; }
 

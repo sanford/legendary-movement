@@ -76,6 +76,8 @@ to any actor, in C++ or a Blueprint. The actor's location is the player's feet. 
 and call `PressJump()` and friends. Put the camera at `SmoothFeet()` plus `EyeHeight()`. `OnMoved` reports slides, wall kicks,
 superglides and the rest. It replaces `CharacterMovementComponent`, so don't use both. It isn't networked.
 
+`ClimbGauge` and `SlideCooldown` are for a HUD, and `SetParameter("grapple", 0)` turns a move off, or on again as an unlock.
+
 The project is also a playable speed course, the same one as in the browser. `npm run unreal-course` exports it again after a change.
 
 It also runs in a browser, using Unreal 5.9's web preview. Install Emscripten 6.0.10 and `rustup component add rust-src`, then:
@@ -101,7 +103,7 @@ If it feels wrong but the replay passes, look at what's around the movement. The
 To check it against the recorded runs, build the project's editor target, then:
 
 ```sh
-UnrealEditor-Cmd "$PWD/LegendaryDemo.uproject" -run=LegendaryReplay -nullrhi -unattended -stdout     # add -merged, -triangles, or -lap for a scripted lap
+UnrealEditor-Cmd "$PWD/LegendaryDemo.uproject" -run=LegendaryReplay -nullrhi -unattended -stdout     # add -merged, -triangles, -lap for a scripted lap, or -off=slide to try them with a move switched off
 ```
 
 ## Writing one for another engine

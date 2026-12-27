@@ -30,6 +30,19 @@ private:
 	TArray<double> Far; // how far it had gone by each position, so its legs keep pace
 };
 
+/** Choices that outlive the course. */
+UCLASS()
+class ULegendaryChoices : public USaveGame
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY() int32 PadLayout = 0;
+
+	static ULegendaryChoices* Open();
+	void Save();
+};
+
 /** Your best laps on one version of the course. */
 UCLASS()
 class ULegendaryRecords : public USaveGame

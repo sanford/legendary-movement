@@ -121,6 +121,10 @@ void sm_player_state(const SmPlayer *player, SmState *out);
 /* The wall you'll touch within `seconds` (0.25 is good), to lean the camera before contact. Returns 1 and fills in its normal
  * and how close it is, 0 to 1. Returns 0 if there is none, or it can't be run on, or you're on the ground, a wall or a rope. */
 int32_t sm_player_predict_wall(const SmPlayer *player, const SmParams *params, double seconds, SmTraceFn trace, void *user, SmVec3 *normal, double *closeness);
+/* For showing wall bounces: returns 1 while climbing, or in the air about to reach a wall. Fills in the feet's height above the
+ * last footing, and what a jump there does: 0 mini-bounce, 1 wall bounce (the "green zone"), 2 only a push. The green zone runs
+ * from "bounceLow" to "bounceHigh". Returns 0 otherwise, or with "climb" or "wallBounce" off. */
+int32_t sm_player_climb_gauge(const SmPlayer *player, const SmParams *params, SmTraceFn trace, void *user, double *height, int32_t *zone);
 /* Returns 1, or 0 if there is no such event. */
 int32_t sm_player_event(const SmPlayer *player, int32_t index, SmEvent *out);
 
