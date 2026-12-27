@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Wild Goose Chase</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥧</text></svg>">
+<style>
+  :root { --cream: #fff3dc; --ink: #2a1c3a; --jam: #d8344f; --gold: #ffc247; --heavy: 'Cooper Black', 'Bookman Old Style', Rockwell, 'Roboto Slab', Georgia, serif; }
+  * { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: #1a1430; color: var(--cream); font: 600 17px/1.4 ui-rounded, 'SF Pro Rounded', 'Trebuchet MS', system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .hud { position: fixed; pointer-events: none; text-shadow: 0 2px 0 #0007; }
+  body:not(.playing) .hud { opacity: .0; }
+  #score { top: 18px; left: 24px; } #score b { font: 900 54px/1 var(--heavy); } #score small { font-size: 17px; opacity: .9; }
+  #hearts { font-size: 26px; letter-spacing: 3px; margin-top: 4px; } #hearts i { font-style: normal; } #hearts .lost { opacity: .28; filter: grayscale(1); }
+  #night { top: 22px; left: 50%; width: min(360px, 32vw); margin-left: calc(min(360px, 32vw) / -2); height: 14px; border-radius: 9px; background: linear-gradient(90deg, #35306b, #9a4d8b 60%, #ff9d5c 88%, #ffe09a); box-shadow: 0 0 0 3px #fff3dcdd, 0 3px 0 3px #0005; }
+  #sun { position: absolute; top: 50%; width: 30px; height: 30px; margin: -15px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--cream), 0 0 18px var(--gold); }
+  #clock { top: 46px; left: 0; right: 0; text-align: center; font-size: 16px; } #clock.late { font: 900 26px var(--heavy); text-shadow: 0 0 10px #2a1c3a, 0 2px 0 #2a1c3a; }
+  #carry { right: 18px; top: 14px; text-align: right; padding: 6px 12px 8px; border-radius: 12px; background: #1a103599; } #carry b { font: 900 38px/1 var(--heavy); color: var(--gold); }
+  #pace { left: 50%; bottom: 30px; width: 300px; margin-left: -150px; text-align: center; font-size: 15px; }
+  #bar { position: relative; height: 13px; border-radius: 8px; background: #0006; box-shadow: 0 0 0 3px #fff3dccc; overflow: hidden; margin-top: 5px; } #fill { height: 100%; width: 0; background: #8fb8d8; border-radius: 8px; } #mark { position: absolute; top: 0; bottom: 0; width: 4px; background: var(--cream); }
+  .hot #fill { background: linear-gradient(90deg, var(--jam), var(--gold)); } .hot #word { color: var(--gold); }
+  #word { font: 900 20px/1.2 var(--heavy); }
+  #cross { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border: 2.5px solid #fff8; border-radius: 50%; } #cross::after { content: ''; position: absolute; inset: 8.5px; border-radius: 50%; background: #fffc; } #cross.near { border-color: #ff8fa6; } #cross.wait { border-style: dotted; opacity: .5; }
+  #call { left: 0; right: 0; top: 23%; text-align: center; font: 900 42px/1.1 var(--heavy); opacity: 0; } #call.show { animation: pop 1.7s both; } @keyframes pop { 0% { opacity: 0; transform: scale(.5) rotate(-3deg); } 12% { opacity: 1; transform: scale(1.1) rotate(-2deg); } 20%, 75% { opacity: 1; transform: rotate(-2deg); } 100% { opacity: 0; transform: translateY(-24px) rotate(-2deg); } }
+  #tip { left: 0; right: 0; bottom: 104px; text-align: center; font-size: 20px; }
+  #arrows span { position: fixed; left: 50%; top: 50%; width: 0; height: 0; border: 0 solid transparent; border-width: 0 13px 42px; border-bottom-color: var(--jam); filter: drop-shadow(0 0 3px #fff); margin: -21px -13px; }
+  #hurt { inset: 0; box-shadow: inset 0 0 170px #e01b3c; opacity: 0; } #rush { inset: 0; box-shadow: inset 0 0 150px #ffb84766; opacity: 0; transition: opacity .15s; } .hot #rush { opacity: 1; }
+  #menu { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; gap: clamp(7px, 2vh, 16px); padding: 3vh 7vw; background: linear-gradient(90deg, #1a1035e8 0, #1a1035b0 45%, transparent 78%); cursor: pointer; } .playing #menu { display: none; }
+  h1 { font: 900 clamp(40px, min(8vw, 13vh), 118px)/.86 var(--heavy); color: var(--gold); text-shadow: 0 5px 0 #a8324a, 0 11px 0 #0005; transform: rotate(-3deg); margin-bottom: 14px; max-width: 8em; }
+  #menu p { max-width: 34em; font-size: clamp(16px, 1.5vw, 20px); } #menu em { font-style: normal; color: var(--gold); }
+  #keys { display: grid; grid-template-columns: auto auto; gap: 6px 16px; font-size: 16px; align-items: center; } kbd { display: inline-block; font: inherit; color: var(--ink); background: var(--cream); padding: 1px 9px; border-radius: 6px; box-shadow: 0 3px 0 #b89f86; margin-right: 5px; }
+  button { font: 900 26px var(--heavy); color: var(--cream); background: var(--jam); border: 0; border-radius: 14px; padding: 12px 34px 14px; box-shadow: 0 6px 0 #8a1b34; cursor: pointer; } button:hover { background: #e8455f; } button:active { transform: translateY(4px); box-shadow: 0 2px 0 #8a1b34; } button:focus-visible { outline: 4px solid var(--gold); outline-offset: 4px; }
+  #stars { font-size: 48px; letter-spacing: 8px; line-height: 1; } #stars .no { opacity: .22; filter: grayscale(1); }
+  #foot { font-size: 14px !important; max-width: none !important; opacity: .75; }
+  @media (max-height: 640px) { #menu p, #keys { font-size: 14px; } button { font-size: 20px; padding: 8px 26px 10px; } }
+  @media (prefers-reduced-motion: reduce) { #call.show { animation: none; opacity: 1; } }
+</style>
+<body>
+<canvas id="view"></canvas>
+<div class="hud" id="rush"></div><div class="hud" id="hurt"></div>
+<div class="hud" id="score"><b id="points">0</b> <small id="goal"></small><div id="hearts"></div></div>
+<div class="hud" id="night"><div id="sun"></div></div><div class="hud" id="clock"></div>
+<div class="hud" id="carry"></div>
+<div class="hud" id="cross"></div><div class="hud" id="arrows"></div>
+<div class="hud" id="call" role="status"></div><div class="hud" id="tip"></div>
+<div class="hud" id="pace"><span id="word"></span><div id="bar"><div id="fill"></div><div id="mark"></div></div></div>
+<main id="menu">
+  <h1 id="title">Wild Goose Chase</h1>
+  <div id="stars" hidden></div>
+  <p id="story">The geese have pinched Nan’s pies and left them all over town. <em>Grab pies, bring them back to Nan’s bandstand</em>, and make 30 points before sunrise. A tall stack is worth far more than the same pies one at a time.</p>
+  <p id="rule">Geese dive at you. <em>Go fast and they bounce off.</em> Go slow and a peck costs you half your stack, or a heart if your hands are empty.</p>
+  <div id="keys">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Run. Hold <kbd>W</kbd> into a wall to climb it, or along it to run on it</span>
+    <span><kbd>Space</kbd></span><span>Jump, and again in the air</span>
+    <span><kbd>Shift</kbd> or <kbd>C</kbd></span><span>Slide. The quickest way to be goose-proof</span>
+    <span><kbd>Click</kbd> or <kbd>E</kbd></span><span>Throw Nan’s wool and swing. <kbd>Space</kbd> lets go</span>
+    <span><kbd>R</kbd> <kbd>M</kbd> <kbd>N</kbd></span><span>Restart, mute, music. <kbd>[</kbd><kbd>]</kbd> mouse speed</span>
+  </div>
+  <button id="go">Play</button>
+  <p id="foot">Movement by Legendary Movement (MIT), inspired by Titanfall and Apex Legends.</p>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

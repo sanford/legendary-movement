@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vermilion</title>
+<meta name="description" content="You are the brush. Run circles round things before the ink runs dry.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f2ead4'/%3E%3Cpath d='M23 7a11 11 0 1 0 4 9' fill='none' stroke='%23d42a14' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="menu">
+<canvas id="view" tabindex="0" aria-label="The game"></canvas>
+<div id="dry" aria-hidden="true"></div>
+<div id="hud" aria-hidden="true">
+  <div id="left"><div id="score">0</div><div id="chain"><b></b><i><s></s></i></div></div>
+  <div id="ink"><div id="ink-bar"><i></i></div><span id="ink-text"></span></div>
+  <div id="right"><div id="page"></div><div id="need"><i></i></div><ul id="kit"></ul></div>
+  <canvas id="near" width="300" height="300"></canvas>
+  <div id="cross"><i></i><b id="hold"></b></div>
+  <div id="pop"></div>
+  <div id="hint"></div>
+  <div id="corner"><canvas id="map" width="380" height="380"></canvas><div id="speed"><b>0</b><span id="tempo">speed ×1</span></div></div>
+</div>
+<main id="menu">
+  <section id="title">
+    <h1>Vermilion</h1>
+    <p class="lead">You are the brush. Everywhere you run, you leave a red line. Close it into a circle and whatever is inside is yours.</p>
+    <ul class="rules">
+      <li><b>Faster is bigger.</b> The line fades after a few seconds, so speed is how you draw a big circle. Fast circles also multiply your points.</li>
+      <li><b>Bunch them up.</b> Blots follow you. Six in one circle pays far more than six circles.</li>
+      <li><b>Ink is your clock.</b> It always drains. Every catch tops it up. Getting hit spills it.</li>
+    </ul>
+    <button id="go" type="button">Start</button> <span id="best"></span>
+    <p id="note" role="status"></p>
+    <dl class="keys"><div><dt>Run, look</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> mouse</dd></div><div><dt>Jump, twice</dt><dd><kbd>Space</kbd></dd></div><div><dt>Slide</dt><dd>hold <kbd>Shift</kbd></dd></div><div><dt>New run</dt><dd><kbd>R</kbd></dd></div><div><dt>Mute</dt><dd><kbd>M</kbd></dd></div><div><dt>Pause</dt><dd><kbd>Esc</kbd></dd></div></dl>
+  </section>
+  <section id="over" hidden>
+    <canvas id="sheet" width="1024" height="1024" aria-label="The page you painted this run, from above"></canvas>
+    <div>
+      <p id="rank"></p>
+      <h2 id="final"></h2>
+      <p id="verdict"></p>
+      <dl id="facts"></dl>
+      <button id="again" type="button">Again</button> <button id="save" type="button" class="plain">Save the page</button>
+      <p class="small"><kbd>Space</kbd> or click for another run. <kbd>Esc</kbd> gives you the mouse back.</p>
+    </div>
+  </section>
+  <p class="credit">Movement by <a href="https://github.com/sanford/legendary-movement">Legendary Movement</a>. <label><input type="range" id="sens" min="0.5" max="6" step="0.1"> mouse speed</label> <button id="mute" type="button" class="plain">Sound on</button></p>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

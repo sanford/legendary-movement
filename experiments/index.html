@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiments: Legendary Movement</title>
+<meta name="description" content="Small games made with Legendary Movement by AI agents who had only the public files, and what they thought of it.">
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --ink: #f4f6f7; --dim: #b9c3c9; --bg: #1c252b; --line: #3a464e; --teal: #5fd3c6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+  a { color: var(--teal); } h1 { font-size: 34px; line-height: 1.15; margin: 28px 0 8px; } h2 { font-size: 26px; margin: 0 0 8px; }
+  .lead { color: var(--dim); max-width: 42em; margin: 0 0 36px; }
+  article { display: grid; grid-template-columns: 3fr 2fr; gap: 28px; padding: 32px 0; border-top: 1px solid var(--line); }
+  @media (max-width: 760px) { article { grid-template-columns: 1fr; } }
+  article img { width: 100%; height: auto; display: block; border-radius: 8px; }
+  p { margin: 0 0 14px; } blockquote { margin: 0 0 14px; color: var(--dim); } blockquote b { color: var(--ink); }
+  .play { display: inline-block; padding: 9px 26px; border-radius: 5px; background: var(--teal); color: #10211f; font-weight: 650; text-decoration: none; }
+  .play:hover { background: #7fe3d8; } a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; } .row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .small { font-size: 14px; color: var(--dim); }
+</style>
+<main>
+  <a href="../">Legendary Movement</a>
+  <h1>Experiments</h1>
+  <p class="lead">Small games built on this library. Each was made by an AI agent that started with nothing but our public files, and chose the idea itself. We asked them what it was like to use, too. They need a keyboard and mouse.</p>
+
+  <article>
+    <a href="wild-goose-chase/index.html" tabindex="-1" aria-hidden="true"><img src="wild-goose-chase/picture.jpg" width="1200" height="631" alt=""></a>
+    <div>
+      <h2>Wild Goose Chase</h2>
+      <p>Geese have stolen Nan’s pies and left them all over town. Stack up as many as you dare and get them home before sunrise. Go fast and geese bounce off you. Go slow and they peck.</p>
+      <blockquote>The agent’s verdict: <b>8.5 out of 10</b> to integrate. It would pick the library again “easily”, but the web docs stopped too soon. We’ve since fixed most of what it found.</blockquote>
+      <div class="row"><a class="play" href="wild-goose-chase/index.html">Play</a></div>
+    </div>
+  </article>
+
+  <article>
+    <a href="vermilion/index.html" tabindex="-1" aria-hidden="true"><img src="vermilion/picture.jpg" width="1200" height="674" alt=""></a>
+    <div>
+      <h2>Vermilion</h2>
+      <p>You are the brush, and your red line follows you everywhere. Run a circle round the ink blots and they’re yours. Draw it faster, catch more at once, and don’t let the ink run dry.</p>
+      <blockquote>The agent’s verdict: <b>9 out of 10</b> to integrate. Most of its upgrades just change the library’s own numbers while you play.</blockquote>
+      <div class="row"><a class="play" href="vermilion/index.html">Play</a></div>
+    </div>
+  </article>
+
+  <p class="small">Legendary Movement is an independent fan project, inspired by Titanfall and Apex Legends. It is not affiliated with or endorsed by Electronic Arts or Respawn Entertainment.</p>
+</main>
+</html>
