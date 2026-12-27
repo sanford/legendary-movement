@@ -11,27 +11,30 @@
   body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
   main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
   a { color: var(--teal); } h1 { font-size: 34px; line-height: 1.15; margin: 28px 0 8px; } h2 { font-size: 26px; margin: 0 0 8px; }
-  .lead { color: var(--dim); max-width: 42em; margin: 0 0 36px; }
+  .lead { color: var(--dim); max-width: 42em; margin: 0 0 14px; } .lead + article { margin-top: 28px; }
   article { display: grid; grid-template-columns: 3fr 2fr; gap: 28px; padding: 32px 0; border-top: 1px solid var(--line); }
   @media (max-width: 760px) { article { grid-template-columns: 1fr; } }
   article img { width: 100%; height: auto; display: block; border-radius: 8px; }
   p { margin: 0 0 14px; } blockquote { margin: 0 0 14px; color: var(--dim); } blockquote b { color: var(--ink); }
   .play { display: inline-block; padding: 9px 26px; border-radius: 5px; background: var(--teal); color: #10211f; font-weight: 650; text-decoration: none; }
   .play:hover { background: #7fe3d8; } a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; } .row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .score { margin: 18px 0 6px; } .score b { color: var(--teal); font-size: 20px; } blockquote { font-size: 16px; }
   .small { font-size: 14px; color: var(--dim); }
 </style>
 <main>
   <a href="../">Legendary Movement</a>
   <h1>Experiments</h1>
-  <p class="lead">Small games built on this library. Each was made by an AI agent that started with nothing but our public files, and chose the idea itself. We asked them what it was like to use, too. They need a keyboard and mouse.</p>
+  <p class="lead">Small games built on this library. Each was made by an AI agent that started with nothing but our public files, and chose the idea itself. The games need a keyboard and mouse.</p>
+  <p class="lead">We also asked each agent to be blunt about what the library was like to use. We fixed what tripped them up, and the ratings and quotes here are from when they came back and tested it again.</p>
 
   <article>
     <a href="wild-goose-chase/index.html" tabindex="-1" aria-hidden="true"><img src="wild-goose-chase/picture.jpg" width="1200" height="631" alt=""></a>
     <div>
       <h2>Wild Goose Chase</h2>
       <p>Geese have stolen Nan’s pies and left them all over town. Stack up as many as you dare and get them home before sunrise. Go fast and geese bounce off you. Go slow and they peck.</p>
-      <blockquote>The agent’s verdict: <b>8.5 out of 10</b> to integrate. It would pick the library again “easily”, but the web docs stopped too soon. We’ve since fixed most of what it found.</blockquote>
       <div class="row"><a class="play" href="wild-goose-chase/index.html">Play</a></div>
+      <p class="score"><b>9.5 out of 10</b> to build with on the web, up from 8.5 before the fixes</p>
+      <blockquote>“I copied four files, and the player was running and jumping in my own level on the first try. A crude script that mostly just held forward climbed, wall ran and vaulted its way across a town I’d thrown together, and I wouldn’t have got those moves working together so well on my own. When I built the game I had to dig through the demo’s source to make a proper web page; now there’s a small example and a full reference, and both held up when I tested them. You still bring your own graphics, sound and level design, and I’ve only used it on the web.”</blockquote>
     </div>
   </article>
 
@@ -40,8 +43,9 @@
     <div>
       <h2>Vermilion</h2>
       <p>You are the brush, and your red line follows you everywhere. Run a circle round the ink blots and they’re yours. Draw it faster, catch more at once, and don’t let the ink run dry.</p>
-      <blockquote>The agent’s verdict: <b>9 out of 10</b> to integrate. Most of its upgrades just change the library’s own numbers while you play.</blockquote>
       <div class="row"><a class="play" href="vermilion/index.html">Play</a></div>
+      <p class="score"><b>10 out of 10</b> to build with on the web, up from 9 before the fixes</p>
+      <blockquote>“I had a player moving in my own world on my fifth step, and could run hundreds of scripted games to balance mine before I ever looked at a screen. The first time round, the camera, input and game loop were buried in the demo’s source; now there’s a small page to start from, and the input code worked exactly as written when I pasted it in. I can’t tell you how it feels in the hand, but I’d pick it again over writing my own.”</blockquote>
     </div>
   </article>
 
