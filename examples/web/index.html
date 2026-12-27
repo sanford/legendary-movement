@@ -43,6 +43,7 @@ requestAnimationFrame(function frame(now) {
   for (spare += dt; spare >= TICK; spare -= TICK) {
     before = [...player.pos];
     step(player, takeInput(), params, world);
+    yaw += player.wallTurn; // the view follows a curved wall. src/follow.js does it more smoothly
     bump -= player.stepOffset; // a stair moved the feet at once: hide it from the camera, then ease it away
     for (const e of player.events) says.textContent = e.type; // sounds and effects go here
   }
@@ -73,7 +74,11 @@ function draw(from, roll) {
   g.stroke();
   g.strokeStyle = '#6ff'; g.lineWidth = 2; g.beginPath();
   for (const b of world.brushes.slice(1)) for (const { pts } of b.faces) pts.forEach((p, i) => line(p, pts[(i + 1) % pts.length]));
-  if (player.grapple) line([from[0], from[1] - 12, from[2]], player.grapple.point);
+  if (player.grapple) { // the hook takes a moment to get there
+    const { point, startTick, travel, attachTick } = player.grapple, out = attachTick === null ? Math.min(1, (player.tick - startTick) / Math.max(1, travel)) : 1;
+    const hand = [from[0], from[1] - 12, from[2]];
+    line(hand, hand.map((v, i) => v + (point[i] - v) * out));
+  }
   g.stroke();
 }
 </script>

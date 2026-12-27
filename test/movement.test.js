@@ -161,12 +161,11 @@ test('a page can see when the grapple is ready again, counted from letting go', 
   a.run(1, { pitch: 0.4, grapplePressed: true }); assert.ok(a.s.grapple, 'thrown on the tick it said');
 });
 
-test('a turned ramp is the same ramp, facing another way', () => {
-  const flat = new World([ramp(50, 10, -600, -200, 300, 150)]);
-  for (const yaw of [Math.PI / 2, 0.7, -2]) {
+test('a turned ramp or hood is the same shape, facing another way', () => {
+  for (const make of [ramp, hood]) for (const yaw of [Math.PI / 2, 0.7, -2]) {
     const c = Math.cos(yaw), s = Math.sin(yaw), at = ([x, y, z]) => [50 + (x - 50) * c + (z + 400) * s, y, -400 + (z + 400) * c - (x - 50) * s];
-    const turned = new World([ramp(50, 10, -600, -200, 300, 150, 'ramp', yaw)]);
-    for (const [from, to] of [[[50, 300, -300], [50, 0, -300]], [[-60, 300, -560], [-60, 0, -560]], [[50, 60, 0], [50, 60, -800]], [[400, 40, -500], [-400, 40, -500]], [[50, 60, -900], [50, 60, 0]], [[230, 300, -300], [230, 0, -300]]]) {
+    const flat = new World([make(50, 10, -600, -200, 300, 150)]), turned = new World([make(50, 10, -600, -200, 300, 150, 'prop', yaw)]);
+    for (const [from, to] of [[[50, 300, -300], [50, 0, -300]], [[-60, 300, -560], [-60, 0, -560]], [[50, 60, 0], [50, 60, -800]], [[400, 40, -500], [-400, 40, -500]], [[50, 60, -900], [50, 60, 0]], [[230, 300, -300], [230, 0, -300]], [[50, 0, -500], [50, 300, -500]]]) {
       const a = flat.trace(from, to), b = turned.trace(at(from), at(to));
       near(b.fraction, a.fraction, 1e-3, `turned ${yaw}`); assert.equal(!!b.normal, !!a.normal);
     }

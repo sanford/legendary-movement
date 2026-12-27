@@ -41,32 +41,36 @@ export function box(x, y, z, w, h, d, kind = 'floor', yaw = 0) {
   ], kind, ['box', x, y, z, w, h, d, yaw]);
 }
 
-/** Ramp of width w centred on x, full height h at zHigh falling to y at zLow, optionally turned about Y (radians) around its middle, as a box is. */
+/** Turn faces about Y (radians) around a point, as `box` does. */
+function turned(faces, x, z, yaw) {
+  if (!yaw) return faces;
+  const c = Math.cos(yaw), s = Math.sin(yaw), turn = ([a, b, d]) => [a * c + d * s, b, d * c - a * s];
+  return faces.map((f) => ({ n: turn(f.n), pts: f.pts.map((q) => add(turn([q[0] - x, q[1], q[2] - z]), [x, 0, z])) }));
+}
+
+/** Ramp of width w centred on x, full height h at zHigh falling to y at zLow, optionally turned about its middle (radians). */
 export function ramp(x, y, zHigh, zLow, w, h, kind = 'ramp', yaw = 0) {
   const l = x - w / 2, r = x + w / 2, run = zLow - zHigh, t = y + h, sgn = Math.sign(run);
-  const faces = [
+  return brush(turned([
     { n: norm([0, Math.abs(run), h * sgn]), pts: [[l, y, zLow], [r, y, zLow], [r, t, zHigh], [l, t, zHigh]] },
     { n: [0, -1, 0], pts: [[l, y, zHigh], [r, y, zHigh], [r, y, zLow], [l, y, zLow]] },
     { n: [0, 0, -sgn], pts: [[l, y, zHigh], [r, y, zHigh], [r, t, zHigh], [l, t, zHigh]] },
     { n: [1, 0, 0], pts: [[r, y, zHigh], [r, y, zLow], [r, t, zHigh]] },
     { n: [-1, 0, 0], pts: [[l, y, zHigh], [l, y, zLow], [l, t, zHigh]] },
-  ];
-  if (!yaw) return brush(faces, kind, ['ramp', x, y, zHigh, zLow, w, h]);
-  const c = Math.cos(yaw), s = Math.sin(yaw), mid = (zHigh + zLow) / 2, turn = ([a, b, d]) => [a * c + d * s, b, d * c - a * s];
-  return brush(faces.map((f) => ({ n: turn(f.n), pts: f.pts.map((q) => add(turn([q[0] - x, q[1], q[2] - mid]), [x, 0, mid])) })), kind, ['ramp', x, y, zHigh, zLow, w, h, yaw]);
+  ], x, (zHigh + zLow) / 2, yaw), kind, ['ramp', x, y, zHigh, zLow, w, h, ...(yaw ? [yaw] : [])]);
 }
 
-/** A wedge with a sloped underside: at height y where it meets zLow, rising to y + h at zHigh. The top is flat. */
-export function hood(x, y, zHigh, zLow, w, h, kind = 'prop') {
+/** A wedge with a sloped underside: at height y where it meets zLow, rising to y + h at zHigh. The top is flat. Turns as a ramp does. */
+export function hood(x, y, zHigh, zLow, w, h, kind = 'prop', yaw = 0) {
   const l = x - w / 2, r = x + w / 2, run = zLow - zHigh, t = y + h, sgn = Math.sign(run);
   const turn = (pts) => (sgn > 0 ? pts : [...pts].reverse()); // keep corners in the same order seen from outside
-  return brush([
+  return brush(turned([
     { n: norm([0, -Math.abs(run), -h * sgn]), pts: turn([[l, t, zHigh], [r, t, zHigh], [r, y, zLow], [l, y, zLow]]) },
     { n: [0, 1, 0], pts: turn([[l, t, zLow], [r, t, zLow], [r, t, zHigh], [l, t, zHigh]]) },
     { n: [0, 0, sgn], pts: turn([[l, y, zLow], [r, y, zLow], [r, t, zLow], [l, t, zLow]]) },
     { n: [1, 0, 0], pts: turn([[r, y, zLow], [r, t, zHigh], [r, t, zLow]]) },
     { n: [-1, 0, 0], pts: turn([[l, y, zLow], [l, t, zLow], [l, t, zHigh]]) },
-  ], kind, ['hood', x, y, zHigh, zLow, w, h]);
+  ], x, (zHigh + zLow) / 2, yaw), kind, ['hood', x, y, zHigh, zLow, w, h, ...(yaw ? [yaw] : [])]);
 }
 
 /** An upright three-sided block: a sloped triangle on top, flat at height y underneath. Corners go anticlockwise seen from above. Any curved, banked surface can be tiled with these. */

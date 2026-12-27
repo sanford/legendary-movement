@@ -410,7 +410,7 @@ direction, and wall runs of up to 3.5 s so the long curves don't drop you.
 
 ## Controls
 
-| | Keyboard | Titanfall 2 default pad |
+| | Titanfall 2 keyboard | Titanfall 2 default pad |
 |---|---|---|
 | Move / look | WASD / mouse | Left stick / right stick |
 | Jump | Space | A |
@@ -418,8 +418,8 @@ direction, and wall runs of up to 3.5 s so the long curves don't drop you.
 | Sprint | Left Shift | Left stick click |
 | Grapple (tactical) | Mouse wheel click | LB |
 
-Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle. Shift goes back to
-sprinting if you switch auto-sprint off. Ctrl isn't used, and is best left out of your own web game: Ctrl+W
+Our demo uses the same, except crouch is C or Shift instead of Ctrl, and grapple is E, Q or right click too. On a gamepad you can also hold LT
+to crouch; B is still a toggle. Shift goes back to sprinting if you switch auto-sprint off. Leave Ctrl out of your own web game too: Ctrl+W
 closes the tab on Windows and Linux.
 
 Most controllers connect when you press a button on them. Two things need your permission first, and Chrome (Edge and Brave should
@@ -463,7 +463,7 @@ and mouse, 60 steps a second whatever the screen does, a smooth camera, and the 
 | `Forgiving` | Most games, and new players: every move, with roomier timing. Our course starts from it |
 | `All moves` | Every move, with the timing described above |
 | `Titanfall-inspired, multiplayer` | Wall runs, slides and grapples, without climbing or Mantle Boosts |
-| `Titanfall-inspired, campaign` | The same, floatier |
+| `Titanfall-inspired, campaign` | The same, slower and floatier |
 | `Apex-inspired` | Climbing and sliding, with one jump and no wall runs |
 
 For the web, copy `src/movement.js`, `movement.wasm`, `params.js` and `world.js`, and keep them in one folder. `World` is
@@ -478,18 +478,22 @@ only there to get you started: `step` takes any object with the same `trace()`, 
 |---|---|
 | `createPlayer(pos)`, `step(player, input, params, world)` | A player at their feet's position, and 1/60 s of movement |
 | `emptyInput()` | `yaw`, `pitch`, `forward` and `side` (-1 to 1), `crouch` and `sprint` (held), `jumpPressed` and `grapplePressed` (true for one step), `lurch` (a movement key went down this step) |
-| `launch(player, vel)` | Set the velocity: launch pads, knockback. It lets go of a wall or ledge but not a grapple, so the rope keeps pulling. To cut the rope too, set `params.grapple` to 0 for one step |
-| `moveTo(player, pos)` | Teleport, or ride a lift. A big move lets go of everything |
+| `launch(player, vel)` | Set the velocity: launch pads, knockback. It lets go of a wall or ledge but not a grapple, so the rope keeps pulling. To cut the rope too, set `params.grapple` to 0 for one step, which counts as letting go |
+| `moveTo(player, pos)` | Teleport, or ride a lift. A big move lets go of everything. If you draw between steps, forget the old position too, or the camera sweeps across |
 | `restoreAir(player)`, `keepSliding(player)` | Give back the double jump, as landing does. Keep a slide going, for boost strips |
 | `eyeHeight(player)`, `forwardVec(yaw, pitch)`, `rightVec(yaw)` | For your camera |
-| `predictWall(player, params, world)` | The wall you're about to reach, to lean the camera early, or `null` |
+| `predictWall(player, params, world)` | The wall you're about to reach, to lean the camera early: `{ normal, closeness }`, with closeness from 0 to 1, or `null` |
 | `aimGrapple(player, yaw, pitch, params, world)` | Where a grapple would land, or `null`. For a crosshair |
 | `stateName(player)`, `climbZone(player, params)` | `'slide'`, `'wall run'` and so on, and what a jump off this climb would do |
 
 **On the player,** besides `pos` and `vel`: `grounded`, `ducked`, `sliding`, `airJumps` (left), `wall`, `climb`, `mantle` and `grapple` (`null`
 when you're not on one), `stepOffset` (how far a stair moved the feet this step: take it off the camera and ease it back), `tick`, and
 `slideReadyTick` and `grappleReadyTick`. A slide boosts again, or a grapple can be thrown, once `tick` gets there. A press before
-that does nothing and makes no event.
+that does nothing and makes no event. For a wait between grapples, set `params.grappleCooldown` in seconds. It counts from letting go.
+
+To draw the rope, use `player.grapple`: `point` is where it lands, `startTick` and `travel` are when it was thrown and how many ticks it flies,
+and `attachTick` is `null` until it holds. On curved walls, add `wallTurn` to your camera's yaw each step so the view follows the bend
+([`src/follow.js`](src/follow.js) smooths it).
 
 **In `player.events`,** each with `type`, `tick` and `speed`:
 
@@ -502,24 +506,45 @@ that does nothing and makes no event.
 | `wall`, `climb`, `mantle`, `mantle boost` | |
 | `wall kick`, `wall jump` | `ticks` since touching the wall, `gain` in speed |
 | `wall bounce`, `mini-bounce`, `wall push` | `rise`, `height`. A mini-bounce has `kick` too |
-| `wall end`, `climb end`, `grapple end` | `reason` |
+| `wall end` | `reason`: `crouch`, `time`, `pushed off` or `ran out` (of wall) |
+| `climb end` | `reason`: `back`, `crouch`, `top`, `time` or `ran out` |
+| `grapple end` | `reason`: `arrived`, `passed` (the hook) or `broke` |
 | `superglide`, `superglide miss` | `gap` in ticks, `why` |
 | `grapple`, `release`, `grapple miss` | Hooked, let go, and nothing in range |
 
-It runs in Node too, at about 10 microseconds a step, so a scripted player can play hundreds of rounds of your game while you tune it.
+It runs in Node too, at a few microseconds a step, so a scripted player can play hundreds of rounds of your game while you tune it.
 Have it set `lurch` on each new movement key, as a keyboard would, or it plays by different rules from people. To test the page itself in
 headless Chrome, send `Page.bringToFront` first, or it won't capture the mouse.
 
 **Good to know when you're building levels and rules:**
 
-- **Shapes:** `world.js` makes a `box`, a `ramp` (both can be turned), a `hood` (a ramp upside down) and a `wedge` (three corners, for any
-  other slope or curve). A brush's `kind` is yours to use, such as for materials.
-- **Size:** a step takes about 2 microseconds with 100 brushes and 4 with 1,000, on a Mac laptop.
+- **Shapes** come from `world.js`. `y` is the bottom, `yaw` turns a shape about its middle in radians, and `kind` is yours to use, such as for
+  materials:
+
+  | | |
+  |---|---|
+  | `box(x, y, z, width, height, depth, kind, yaw)` | `x` and `z` are the middle |
+  | `ramp(x, y, zHigh, zLow, width, height, kind, yaw)` | Rises from `zLow` to `zHigh` |
+  | `hood(x, y, zHigh, zLow, width, height, kind, yaw)` | A ramp's opposite: a sloped underside with a flat top |
+  | `wedge([a, b, c], y, kind)` | Three corners as `[x, y, z]`, anticlockwise from above, for any other slope or curve. `y` is the flat bottom |
+
+- **Size:** a step takes about 2 microseconds with 100 brushes and 4 to 8 with 1,000, on a Mac laptop.
 - **Seams:** a grapple aimed exactly along the line where two shapes meet can pass between them. Overlap them a little.
 - **Circling in the air:** strafing round in a full circle takes about 2π × speed ÷ `airAccel` seconds. Raise `airAccel` for tighter circles.
+  Each fresh tap of a movement key in the air also lurches, which costs speed, so a game about circling may want `lurch: 0`.
 - **Crouching while slow is a crawl,** 80 hu/s. If something chases the player, that's a trap: they need speed, or a boost that's ready, to slide.
-- **Input for free:** [`src/input.js`](src/input.js) handles keys, mouse and gamepads, and works on its own in your game. Give it your canvas and a function
-  returning your params plus the `mouseSens`, `autoSprint` and `pad…` values in `src/params.js`.
+- **Input for free:** [`src/input.js`](src/input.js) handles keys, mouse and gamepads. Copy it next to the other four files:
+
+  ```js
+  const input = new Input(canvas, () => params);   // from a preset: it reads the mouse and stick settings too
+  canvas.onclick = () => canvas.requestPointerLock();
+  document.onpointerlockchange = () => { input.active = !!document.pointerLockElement; if (!input.active) input.reset(); }; // it ignores everything until active
+  // each frame, for gamepads:  input.pollPad(dt)
+  // each step:                 step(player, input.sample(), params, world)
+  // for the camera:            input.yaw, input.pitch
+  ```
+
+  WASD, Space, C or Shift, and E, Q or right click to grapple. The left button is left for your game.
 
 ### Turn moves on and off
 
