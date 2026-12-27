@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aimGrapple, createPlayer, launch, moveTo, emptyInput, restoreAir, step } from '../src/movement.js';
 import { applyPreset, defaults, PRESETS } from '../src/params.js';
-import { World, add, box, hood, ramp, len, len2 } from '../src/world.js';
+import { World, add, box, hood, ramp, wedge, len, len2 } from '../src/world.js';
 import { buildLevel } from '../src/level.js';
 import { gauntletBot } from '../scripts/scenes.mjs';
 
@@ -172,6 +172,13 @@ test('a turned ramp or hood is the same shape, facing another way', () => {
   }
   const a = sim({ brushes: [floor(), ramp(0, 0, -600, -200, 300, 150, 'ramp', Math.PI / 2)], pos: [300, 0.1, -400] });
   a.run(80, { forward: 1, yaw: Math.PI / 2 }); assert.ok(a.s.pos[1] > 60, `walks up it: ${a.s.pos}`);
+});
+
+test('a wedge is solid whichever way round its corners are given', () => {
+  const corners = [[0, 50, 0], [0, 50, 200], [200, 90, 0]];
+  for (const top of [corners, [...corners].reverse()]) {
+    const t = new World([wedge(top, 0)]).trace([50, 300, 50], [50, -50, 50]); near(t.end[1], 60, 0.5); assert.ok(t.normal[1] > 0.9);
+  }
 });
 
 test('letting go keeps your forward speed, and trims only the climb the grapple added, smoothly', () => {

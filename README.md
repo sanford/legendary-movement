@@ -526,7 +526,7 @@ headless Chrome, send `Page.bringToFront` first, or it won't capture the mouse.
   | `box(x, y, z, width, height, depth, kind, yaw)` | `x` and `z` are the middle |
   | `ramp(x, y, zHigh, zLow, width, height, kind, yaw)` | Rises from `zLow` to `zHigh` |
   | `hood(x, y, zHigh, zLow, width, height, kind, yaw)` | A ramp's opposite: a sloped underside with a flat top |
-  | `wedge([a, b, c], y, kind)` | Three corners as `[x, y, z]`, anticlockwise from above, for any other slope or curve. `y` is the flat bottom |
+  | `wedge([a, b, c], y, kind)` | Three corners as `[x, y, z]`, for any other slope or curve. `y` is the flat bottom |
 
 - **Size:** a step takes about 2 microseconds with 100 brushes and 4 to 8 with 1,000, on a Mac laptop.
 - **Seams:** a grapple aimed exactly along the line where two shapes meet can pass between them. Overlap them a little.
@@ -536,12 +536,13 @@ headless Chrome, send `Page.bringToFront` first, or it won't capture the mouse.
 - **Input for free:** [`src/input.js`](src/input.js) handles keys, mouse and gamepads. Copy it next to the other four files:
 
   ```js
+  import { Input } from './src/input.js';
   const input = new Input(canvas, () => params);   // from a preset: it reads the mouse and stick settings too
   canvas.onclick = () => canvas.requestPointerLock();
   document.onpointerlockchange = () => { input.active = !!document.pointerLockElement; if (!input.active) input.reset(); }; // it ignores everything until active
   // each frame, for gamepads:  input.pollPad(dt)
   // each step:                 step(player, input.sample(), params, world)
-  // for the camera:            input.yaw, input.pitch
+  // for the camera:            input.yaw, input.pitch (on curved walls, add player.wallTurn to input.yaw after each step)
   ```
 
   WASD, Space, C or Shift, and E, Q or right click to grapple. The left button is left for your game.
