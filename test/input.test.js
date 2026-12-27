@@ -13,11 +13,16 @@ const make = () => { const i = new Input({ addEventListener() {} }, () => COURSE
 const key = (type, code) => on[type]({ code, repeat: false, preventDefault() {} });
 
 test('on the keyboard, crouch lasts as long as you hold it', () => {
-  for (const code of ['KeyC', 'ShiftLeft', 'ShiftRight', 'ControlLeft']) {
+  for (const code of ['KeyC', 'ShiftLeft', 'ShiftRight']) {
     const i = make();
     key('keydown', code); assert.equal(i.sample().crouch, true); assert.equal(i.sample().crouch, true); assert.ok(i.using('crouch'));
     key('keyup', code); assert.equal(i.sample().crouch, false, code);
   }
+});
+
+test('Ctrl does nothing, because Ctrl+W closes the tab', () => {
+  const i = make();
+  key('keydown', 'ControlLeft'); assert.equal(i.sample().crouch, false); key('keyup', 'ControlLeft');
 });
 
 test('Shift sprints instead when auto-sprint is off', () => {

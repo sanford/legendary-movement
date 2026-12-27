@@ -419,7 +419,8 @@ direction, and wall runs of up to 3.5 s so the long curves don't drop you.
 | Grapple (tactical) | Mouse wheel click | LB |
 
 Our demo also crouches while you hold C or Shift, and on a gamepad while you hold LT. B is still a toggle. Shift goes back to
-sprinting if you switch auto-sprint off.
+sprinting if you switch auto-sprint off. Ctrl isn't used, and is best left out of your own web game: Ctrl+W
+closes the tab on Windows and Linux.
 
 Most controllers connect when you press a button on them. Two things need your permission first, and Chrome (Edge and Brave should
 work too). Neither needs Steam:
@@ -506,6 +507,19 @@ that does nothing and makes no event.
 | `grapple`, `release`, `grapple miss` | Hooked, let go, and nothing in range |
 
 It runs in Node too, at about 10 microseconds a step, so a scripted player can play hundreds of rounds of your game while you tune it.
+Have it set `lurch` on each new movement key, as a keyboard would, or it plays by different rules from people. To test the page itself in
+headless Chrome, send `Page.bringToFront` first, or it won't capture the mouse.
+
+**Good to know when you're building levels and rules:**
+
+- **Shapes:** `world.js` makes a `box`, a `ramp` (both can be turned), a `hood` (a ramp upside down) and a `wedge` (three corners, for any
+  other slope or curve). A brush's `kind` is yours to use, such as for materials.
+- **Size:** a step takes about 2 microseconds with 100 brushes and 4 with 1,000, on a Mac laptop.
+- **Seams:** a grapple aimed exactly along the line where two shapes meet can pass between them. Overlap them a little.
+- **Circling in the air:** strafing round in a full circle takes about 2π × speed ÷ `airAccel` seconds. Raise `airAccel` for tighter circles.
+- **Crouching while slow is a crawl,** 80 hu/s. If something chases the player, that's a trap: they need speed, or a boost that's ready, to slide.
+- **Input for free:** [`src/input.js`](src/input.js) handles keys, mouse and gamepads, and works on its own in your game. Give it your canvas and a function
+  returning your params plus the `mouseSens`, `autoSprint` and `pad…` values in `src/params.js`.
 
 ### Turn moves on and off
 

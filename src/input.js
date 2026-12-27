@@ -1,9 +1,10 @@
 // Turns keyboard, mouse and gamepad into the per-tick input the movement core expects.
 import { emptyInput } from './movement.js';
 
+// No Ctrl: Ctrl+W closes the tab on Windows and Linux, and W is always down.
 export const KEYS = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  shift: ['ShiftLeft', 'ShiftRight'], jump: ['Space'], crouch: ['KeyC', 'ControlLeft'], grapple: ['KeyE', 'KeyQ'],
+  shift: ['ShiftLeft', 'ShiftRight'], jump: ['Space'], crouch: ['KeyC'], grapple: ['KeyE', 'KeyQ'],
 };
 // Standard gamepad indices: 0 A, 1 B, 4 LB, 5 RB, 6 LT, 10 left stick click
 export const PADS = {
