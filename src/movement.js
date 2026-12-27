@@ -75,7 +75,7 @@ function take(s) {
   open();
   s.pos = three(0); s.vel = three(3);
   s.grounded = io[6] === 1; s.ducked = io[7] === 1; s.sliding = io[8] === 1; s.airJumps = io[9];
-  s.tick = io[10]; s.stepOffset = io[11]; s.wallTurn = io[12]; s.slideReadyTick = io[13]; s.climbBase = io[14]; s.jumpTick = io[15]; s.wallCoyoteUntil = io[46];
+  s.tick = io[10]; s.stepOffset = io[11]; s.wallTurn = io[12]; s.slideReadyTick = io[13]; s.climbBase = io[14]; s.jumpTick = io[15]; s.wallCoyoteUntil = io[46]; s.grappleReadyTick = io[47];
   s.wall = io[16] ? { normal: three(17), startTick: io[20] } : null;
   s.lastWall = io[21] ? { normal: three(22), y: io[25] } : null;
   s.climb = io[26] ? { normal: three(27), startTick: io[30], y: io[31] } : null;
@@ -107,7 +107,7 @@ export const stateName = (s) => s.mantle ? 'mantle' : s.climb ? 'climb' : s.grap
 /** Change pos, vel, grounded, ducked, sliding or airJumps as you like between steps. The rest is for reading. */
 export function createPlayer(pos = [0, 0, 0]) {
   const made = rust.lm_player_new(...pos);
-  const s = Object.defineProperty({ pos: [...pos], vel: [0, 0, 0], grounded: false, ducked: false, sliding: false, airJumps: 0, tick: 0, stepOffset: 0, wallTurn: 0, slideReadyTick: 0, climbBase: pos[1], jumpTick: -1e6, wallCoyoteUntil: -1, wall: null, lastWall: null, climb: null, mantle: null, grapple: null, events: [] }, RUST, { value: made });
+  const s = Object.defineProperty({ pos: [...pos], vel: [0, 0, 0], grounded: false, ducked: false, sliding: false, airJumps: 0, tick: 0, stepOffset: 0, wallTurn: 0, slideReadyTick: 0, grappleReadyTick: 0, climbBase: pos[1], jumpTick: -1e6, wallCoyoteUntil: -1, wall: null, lastWall: null, climb: null, mantle: null, grapple: null, events: [] }, RUST, { value: made });
   players.register(s, made);
   return s;
 }

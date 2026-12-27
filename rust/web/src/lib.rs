@@ -6,7 +6,7 @@ use std::cell::UnsafeCell;
 
 /// Numbers passed either way: what a call needs, then what it answers.
 const ROOM: usize = 512;
-/// Numbers for each event, and the most that fit after the player's own 47.
+/// Numbers for each event, and the most that fit after the player's own 48.
 const EVENT: usize = 9;
 const EVENTS: usize = (ROOM - 48) / EVENT;
 

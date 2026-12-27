@@ -15,10 +15,13 @@ some guesswork, and it will differ from the real thing.
 
 - **[Speed course](https://sanford.github.io/legendary-movement/):** a neon loop in thirteen sections, with medals, a ghost of your best lap, and a link to dare your friends
 - **[Practice world](https://sanford.github.io/legendary-movement/#practice):** eight stations for single moves, live tuning, and feedback on your timing
+- **[Experiments](https://sanford.github.io/legendary-movement/experiments/):** small games that AI agents made with only these files, and what
+  they thought of it
 - **Reference:** every move below, with its rules and values
 - **Code:** [`movement.rs`](rust/legendary-movement/src/movement.rs), every rule in one Rust file, with no engine and no dependencies.
   Everything below runs it
-- **For the web:** [`src/movement.js`](src/movement.js), a 40 KB download (WebAssembly) with no build step. There's also a
+- **For the web:** [`src/movement.js`](src/movement.js), WebAssembly with no build step (108 KB, about 40 KB if your
+  server compresses it). [Start here](#use-the-code). There's also a
   [plain JavaScript](engines/javascript) port
 - **Godot, Bevy and Unreal:** [`engines/`](engines), ready to use and tested against each engine's own collision. The Unreal project
   is also the whole speed course, playable
@@ -446,15 +449,63 @@ const player = createPlayer([0, 1, 0]);
 
 // Call exactly 60 times per simulated second. Y is up; yaw 0 faces -Z; angles are in radians.
 step(player, { ...emptyInput(), forward: 1, yaw: 0 }, params, world);
-// player.pos, player.vel, and player.events: 'slide', 'wall kick', 'superglide', ...
+// player.pos, player.vel, and player.events: what happened this step, such as { type: 'slide', boost: 150 }
 // launch(player, velocity) for launch pads and knockback, moveTo(player, position) to teleport
 ```
 
-Presets: `All moves`, `Titanfall-inspired, multiplayer`, `Titanfall-inspired, campaign`, `Apex-inspired`, `Forgiving`.
+**For a web game, start from [`examples/web/index.html`](examples/web/index.html).** It's one small page with everything around `step`: keys
+and mouse, 60 steps a second whatever the screen does, a smooth camera, and the lean on walls. Run `npm start` and open
+`/examples/web/index.html`.
+
+| Preset | Pick it for |
+|---|---|
+| `Forgiving` | Most games, and new players: every move, with roomier timing. Our course starts from it |
+| `All moves` | Every move, with the timing described above |
+| `Titanfall-inspired, multiplayer` | Wall runs, slides and grapples, without climbing or Mantle Boosts |
+| `Titanfall-inspired, campaign` | The same, floatier |
+| `Apex-inspired` | Climbing and sliding, with one jump and no wall runs |
 
 For the web, copy `src/movement.js`, `movement.wasm`, `params.js` and `world.js`, and keep them in one folder. `World` is
 only there to get you started: `step` takes any object with the same `trace()`, so you can use your own collision. If you do use
 `World`, make a new one when the level changes.
+
+### What the web version gives you
+
+**From `movement.js`:**
+
+| | |
+|---|---|
+| `createPlayer(pos)`, `step(player, input, params, world)` | A player at their feet's position, and 1/60 s of movement |
+| `emptyInput()` | `yaw`, `pitch`, `forward` and `side` (-1 to 1), `crouch` and `sprint` (held), `jumpPressed` and `grapplePressed` (true for one step), `lurch` (a movement key went down this step) |
+| `launch(player, vel)` | Set the velocity: launch pads, knockback. It lets go of a wall or ledge but not a grapple, so the rope keeps pulling. To cut the rope too, set `params.grapple` to 0 for one step |
+| `moveTo(player, pos)` | Teleport, or ride a lift. A big move lets go of everything |
+| `restoreAir(player)`, `keepSliding(player)` | Give back the double jump, as landing does. Keep a slide going, for boost strips |
+| `eyeHeight(player)`, `forwardVec(yaw, pitch)`, `rightVec(yaw)` | For your camera |
+| `predictWall(player, params, world)` | The wall you're about to reach, to lean the camera early, or `null` |
+| `aimGrapple(player, yaw, pitch, params, world)` | Where a grapple would land, or `null`. For a crosshair |
+| `stateName(player)`, `climbZone(player, params)` | `'slide'`, `'wall run'` and so on, and what a jump off this climb would do |
+
+**On the player,** besides `pos` and `vel`: `grounded`, `ducked`, `sliding`, `airJumps` (left), `wall`, `climb`, `mantle` and `grapple` (`null`
+when you're not on one), `stepOffset` (how far a stair moved the feet this step: take it off the camera and ease it back), `tick`, and
+`slideReadyTick` and `grappleReadyTick`. A slide boosts again, or a grapple can be thrown, once `tick` gets there. A press before
+that does nothing and makes no event.
+
+**In `player.events`,** each with `type`, `tick` and `speed`:
+
+| `type` | Also has |
+|---|---|
+| `jump`, `hop`, `slide jump`, `double jump` | |
+| `land` | `fall`, the speed you hit at |
+| `slide` | `boost`, 0 while it's cooling down |
+| `lurch` | `turn`, in degrees |
+| `wall`, `climb`, `mantle`, `mantle boost` | |
+| `wall kick`, `wall jump` | `ticks` since touching the wall, `gain` in speed |
+| `wall bounce`, `mini-bounce`, `wall push` | `rise`, `height`. A mini-bounce has `kick` too |
+| `wall end`, `climb end`, `grapple end` | `reason` |
+| `superglide`, `superglide miss` | `gap` in ticks, `why` |
+| `grapple`, `release`, `grapple miss` | Hooked, let go, and nothing in range |
+
+It runs in Node too, at about 10 microseconds a step, so a scripted player can play hundreds of rounds of your game while you tune it.
 
 ### Turn moves on and off
 

@@ -150,6 +150,9 @@ pub unsafe extern "C" fn sm_player_climb_gauge(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn sm_player_grapple_cooldown(player: *const Player) -> f64 { player.as_ref().map_or(0.0, Player::grapple_cooldown) }
+
+#[no_mangle]
 pub unsafe extern "C" fn sm_player_state(player: *const Player, out: *mut SmState) {
     let (Some(p), false) = (player.as_ref(), out.is_null()) else { return };
     let hook = p.grapple_point();

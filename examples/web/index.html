@@ -1,0 +1,79 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Legendary Movement: the smallest playable page</title>
+<style>body { margin: 0; overflow: hidden; background: #0b1020; color: #cfe; font: 16px system-ui } canvas { display: block; width: 100vw; height: 100vh } p { position: fixed; left: 20px; top: 8px }</style>
+<canvas id="view"></canvas>
+<p>Click to play. WASD, mouse, Space to jump, Shift or C to slide, E to grapple. <b id="says"></b></p>
+<script type="module">
+// Everything a page needs: keys and mouse in, 60 steps a second, a smooth camera out. The drawing is only lines, so swap in your own.
+// In your game, copy movement.js, movement.wasm, params.js and world.js into one folder and import them from there.
+import { createPlayer, emptyInput, eyeHeight, forwardVec, predictWall, rightVec, step } from '../../src/movement.js';
+import { applyPreset, TICK } from '../../src/params.js';
+import { World, box, ramp } from '../../src/world.js';
+
+const world = new World([box(0, -64, 0, 4000, 64, 4000), box(-260, 0, -700, 24, 300, 900), box(200, 0, -700, 24, 300, 900), box(0, 0, -1500, 500, 110, 300), ramp(600, 0, -900, -300, 300, 200)]);
+const params = applyPreset('Forgiving'), player = createPlayer([0, 1, 0]);
+const canvas = document.getElementById('view'), g = canvas.getContext('2d'), says = document.getElementById('says');
+
+// Input. Presses are kept until a step uses them, so a tap shorter than a step still counts.
+const held = new Set(), pressed = new Set();
+let yaw = 0, pitch = 0;
+const MOVES = ['KeyW', 'KeyA', 'KeyS', 'KeyD'], on = (...keys) => keys.some((k) => held.has(k) || pressed.has(k));
+canvas.onclick = () => canvas.requestPointerLock();
+addEventListener('keydown', (e) => { if (!e.repeat) { held.add(e.code); pressed.add(e.code); } if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', (e) => held.delete(e.code));
+addEventListener('blur', () => held.clear());
+addEventListener('mousemove', (e) => {
+  if (!document.pointerLockElement) return;
+  yaw -= e.movementX * 0.001;
+  pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.001));
+});
+function takeInput() {
+  const input = { ...emptyInput(), yaw, pitch, forward: on('KeyW') - on('KeyS'), side: on('KeyD') - on('KeyA'), jumpPressed: pressed.has('Space'),
+    crouch: on('ShiftLeft', 'KeyC'), sprint: true, grapplePressed: pressed.has('KeyE'), lurch: MOVES.some((k) => pressed.has(k)) };
+  pressed.clear();
+  return input;
+}
+
+// The loop. Steps are always 1/60 s, whatever the screen does, and drawing happens part of the way between the last two.
+let last = performance.now(), spare = 0, before = [...player.pos], eye = 60, bump = 0, lean = 0, normal = [0, 0, 0];
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000), ease = (rate) => 1 - Math.exp(-rate * dt);
+  last = now;
+  for (spare += dt; spare >= TICK; spare -= TICK) {
+    before = [...player.pos];
+    step(player, takeInput(), params, world);
+    bump -= player.stepOffset; // a stair moved the feet at once: hide it from the camera, then ease it away
+    for (const e of player.events) says.textContent = e.type; // sounds and effects go here
+  }
+  eye += (eyeHeight(player) - eye) * ease(16);
+  bump *= 1 - ease(14);
+  const wall = player.wall ? { normal: player.wall.normal, closeness: 1 } : predictWall(player, params, world); // lean away just before touching
+  if (wall) normal = wall.normal;
+  lean += ((wall?.closeness ?? 0) - lean) * ease(8);
+  const at = before.map((v, i) => v + (player.pos[i] - v) * spare / TICK), right = rightVec(yaw);
+  draw([at[0], at[1] + eye + bump, at[2]], lean * (right[0] * normal[0] + right[2] * normal[2]) * params.wallTilt * Math.PI / 180);
+  requestAnimationFrame(frame);
+});
+
+// A camera made of lines. fov is measured on a 4:3 screen, so it goes with the height of yours, not the width.
+function draw(from, roll) {
+  const w = canvas.width = innerWidth, h = canvas.height = innerHeight, zoom = h / 2 * (4 / 3) / Math.tan(params.fov * Math.PI / 360);
+  const f = forwardVec(yaw, pitch), r = rightVec(yaw), u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const see = (p) => [r, u, f].map((axis) => axis.reduce((sum, v, i) => sum + v * (p[i] - from[i]), 0));
+  const line = (a, b) => {
+    a = see(a); b = see(b);
+    if (a[2] < 1 && b[2] < 1) return;
+    const cut = (p, q) => (p[2] >= 1 ? p : p.map((v, i) => v + (q[i] - v) * (1 - p[2]) / (q[2] - p[2]))); // the part behind you
+    for (const [i, p] of [cut(a, b), cut(b, a)].entries()) g[i ? 'lineTo' : 'moveTo'](p[0] / p[2] * zoom, -p[1] / p[2] * zoom);
+  };
+  g.translate(w / 2, h / 2); g.rotate(roll);
+  g.strokeStyle = '#1d4a66'; g.beginPath();
+  for (let i = -2000; i <= 2000; i += 100) { line([i, 0, -2000], [i, 0, 2000]); line([-2000, 0, i], [2000, 0, i]); }
+  g.stroke();
+  g.strokeStyle = '#6ff'; g.lineWidth = 2; g.beginPath();
+  for (const b of world.brushes.slice(1)) for (const { pts } of b.faces) pts.forEach((p, i) => line(p, pts[(i + 1) % pts.length]));
+  if (player.grapple) line([from[0], from[1] - 12, from[2]], player.grapple.point);
+  g.stroke();
+}
+</script>

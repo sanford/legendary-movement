@@ -348,6 +348,9 @@ impl Player {
     /// Seconds until a slide gives a boost again. 0 means ready.
     pub fn slide_cooldown(&self) -> f64 { seconds((self.slide_ready_tick - self.tick).max(0)) }
 
+    /// Seconds until the grapple can be thrown again, with `grapple_cooldown` set. It counts from when the last one ended. 0 means ready.
+    pub fn grapple_cooldown(&self) -> f64 { seconds((self.grapple_ready_tick - self.tick).max(0)) }
+
     /// Height of the feet above the last footing, which decides what a jump off a climb does.
     pub fn climb_height(&self) -> f64 { self.pos[1] - self.climb_base }
 
@@ -378,9 +381,9 @@ impl Player {
 
     /// Everything a renderer might want, as plain numbers for `rust/web`. src/movement.js reads them in this order.
     #[doc(hidden)]
-    pub fn numbers(&self) -> [f64; 47] {
+    pub fn numbers(&self) -> [f64; 48] {
         const NOT_YET: f64 = f64::NAN;
-        let mut out = [0.0; 47];
+        let mut out = [0.0; 48];
         let mut at = 0;
         let mut put = |values: &[f64]| { out[at..at + values.len()].copy_from_slice(values); at += values.len(); };
         let flag = |b: bool| if b { 1.0 } else { 0.0 };
@@ -394,7 +397,7 @@ impl Player {
         put(&self.mantle.map_or([0.0; 2], |m| [1.0, m.t]));
         put(&self.grapple.map_or([0.0; 12], |g| [1.0, g.point[0], g.point[1], g.point[2], g.start_tick as f64, g.travel as f64,
             g.attach_tick.map_or(NOT_YET, |t| t as f64), g.entry_rise, g.rope, g.base_speed, flag(g.closing), flag(g.reeled)]));
-        put(&[self.wall_coyote_until as f64]);
+        put(&[self.wall_coyote_until as f64, self.grapple_ready_tick as f64]);
         out
     }
 

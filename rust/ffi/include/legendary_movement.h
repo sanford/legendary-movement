@@ -125,6 +125,8 @@ int32_t sm_player_predict_wall(const SmPlayer *player, const SmParams *params, d
  * last footing, and what a jump there does: 0 mini-bounce, 1 wall bounce (the "green zone"), 2 only a push. The green zone runs
  * from "bounceLow" to "bounceHigh". Returns 0 otherwise, or with "climb" or "wallBounce" off. */
 int32_t sm_player_climb_gauge(const SmPlayer *player, const SmParams *params, SmTraceFn trace, void *user, double *height, int32_t *zone);
+/* Seconds until the grapple can be thrown again, with "grappleCooldown" set. It counts from when the last one ended. 0 means ready. */
+double sm_player_grapple_cooldown(const SmPlayer *player);
 /* Returns 1, or 0 if there is no such event. */
 int32_t sm_player_event(const SmPlayer *player, int32_t index, SmEvent *out);
 

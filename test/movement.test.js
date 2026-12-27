@@ -153,6 +153,14 @@ test('passing a hook in the open keeps the rope, so you can still swing', () => 
   assert.ok(past > 5, `held on past the hook for ${past} ticks`);
 });
 
+test('a page can see when the grapple is ready again, counted from letting go', () => {
+  const a = sim({ brushes: [floor(), box(0, 0, -900, 600, 900, 40)], P: { ...defaults(), grappleCooldown: 2 } });
+  a.run(1, { pitch: 0.4, grapplePressed: true }); a.run(30); a.run(1, { jumpPressed: true }); assert.equal(a.s.grapple, null);
+  assert.equal(a.s.grappleReadyTick - a.s.tick, 120);
+  a.run(118); a.run(1, { pitch: 0.4, grapplePressed: true }); assert.equal(a.s.grapple, null, 'a tick early does nothing');
+  a.run(1, { pitch: 0.4, grapplePressed: true }); assert.ok(a.s.grapple, 'thrown on the tick it said');
+});
+
 test('letting go keeps your forward speed, and trims only the climb the grapple added, smoothly', () => {
   const leave = (keep, vel, how) => {
     const a = sim({ brushes: [box(0, 0, -1000, 400, 1000, 40)], pos: [0, 500, 0], P: { ...defaults(), grappleLaunch: keep } });

@@ -7,7 +7,8 @@
 - Code: `rust/legendary-movement/src/movement.rs`. Pure function, fixed 60 Hz. Y is up, yaw 0 faces -Z, units are inches.
 - Only want some of the moves, or want players to unlock them? Each has an on/off switch you can change mid-game: "Turn moves on and
   off" in `README.md`.
-- Web: import `src/movement.js`. It runs the Rust from `src/movement.wasm`, so take both files. Plain JavaScript without wasm: `engines/javascript/`.
+- Web: import `src/movement.js`. Take four files and keep them together: `movement.js`, `movement.wasm`, `params.js`, `world.js`.
+  A whole small page to start from: `examples/web/index.html`. Plain JavaScript without wasm: `engines/javascript/`.
 - Godot, Bevy or Unreal: use `engines/`. Any other engine: read "Writing one for another engine" in `engines/README.md` first.
 - Rust, or an engine that can load a C library: use `rust/` instead of porting. Guides: `rust/README.md`, `rust/legendary-movement/README.md`.
 - Porting: read "Porting to another engine" in the README before you start, and replay `conformance/runs.json` from the start.
