@@ -79,6 +79,9 @@ int main(void) {
     if (sm_player_predict_wall(flying, params, 0.05, wall_trace, NULL, &normal, &close)) return 1; /* too soon to see it */
     double height = -1;
     int32_t zone = -1;
+    if (sm_player_climb_gauge(flying, params, wall_trace, NULL, &height, &zone)) return 1; /* this preset doesn't climb */
+    sm_params_set(params, "climb", 1);
+    sm_params_set(params, "wallBounce", 1);
     if (!sm_player_climb_gauge(flying, params, wall_trace, NULL, &height, &zone) || height < 0 || zone < 0 || zone > 2) return 1;
     sm_params_set(params, "wallBounce", 0);
     if (sm_player_climb_gauge(flying, params, wall_trace, NULL, &height, &zone)) return 1; /* nothing to show */
